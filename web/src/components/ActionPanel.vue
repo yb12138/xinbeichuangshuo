@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useInterruptStore } from '../stores/interrupt.store'
 import { useSessionStore } from '../stores/session.store'
 import { useSnapshotStore } from '../stores/snapshot.store'
-import { useBattleInteractionState } from '../composables/useBattleInteractionState'
+import { canPlayAsActiveMagic, useBattleInteractionState } from '../composables/useBattleInteractionState'
 import { useSubmitAction } from '../composables/useSubmitAction'
 import { useInteractionController } from '../composables/useInteractionController'
 import {
@@ -38,6 +38,7 @@ const interaction = useInteractionController()
 const {
     myPlayer,
     myHand,
+    myPlayableCards,
     targetablePlayers,
     effectiveAvailableSkills,
     canConfirmSkill,
@@ -115,7 +116,7 @@ const SPECIAL_ACTION_CATALOG: SpecialActionMeta[] = [
 ]
 const isMyTurn = computed(() => snapshotStore.currentPlayer === sessionStore.myPlayerId)
 // 服务端下发：行动阶段不能使用法术牌（魔枪黑暗束缚、魔剑士暗影抗拒等）
-const cannotCastMagic = computed(() => !!myPlayer.value?.cannot_cast_magic)
+const cannotCastMagic = computed(() => !!myPlayer.value?.cannot_cast_magic || !myPlayableCards.value.some(({ card }) => canPlayAsActiveMagic(card)))
 /** 等待面板文案："封印师（测试玩家4）"；拿不到角色名时只显示玩家名 */
 function seatLabel(playerId?: string): string {
     if (!playerId) return ''
@@ -1176,7 +1177,7 @@ function elementName(el: string): string {
                             data-testid="action-magic-card"
                             :disabled="cannotCastMagic"
                             :aria-disabled="cannotCastMagic"
-                            :title="cannotCastMagic ? '你的行动阶段不能使用法术牌' : '打出法术牌'"
+                            :title="cannotCastMagic ? '当前没有可主动使用的法术牌' : '打出法术牌'"
                             @click="!cannotCastMagic && interruptStore.setMagicSubChoice('card')"
                         >
                             <span class="dock-medal-ring">

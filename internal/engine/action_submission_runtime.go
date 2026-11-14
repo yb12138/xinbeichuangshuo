@@ -148,8 +148,8 @@ func (e *GameEngine) HandleActionSelectionAttackOrMagic(act model.PlayerAction, 
 	if act.Type == model.CmdAttack && card.Type != model.CardTypeAttack {
 		return fmt.Errorf("只能使用攻击牌进行攻击")
 	}
-	if act.Type == model.CmdMagic && card.Type != model.CardTypeMagic {
-		return fmt.Errorf("只能使用法术牌进行法术")
+	if act.Type == model.CmdMagic && !card.CanPlayAsActiveMagic() {
+		return fmt.Errorf("请选择可主动使用的法术牌（圣光仅限响应）")
 	}
 	if act.Type == model.CmdMagic && !e.canCastMagicInAction(player) {
 		return fmt.Errorf("当前形态不能在行动阶段使用法术牌")
@@ -347,6 +347,10 @@ func (e *GameEngine) checkExtraActionCards(p *model.Player, mustType string, mus
 		return e.checkExtraActionCards(p, string(model.ActionAttack), mustElement) ||
 			e.checkExtraActionCards(p, string(model.ActionMagic), mustElement)
 	}
+	return e.hasActionCard(p, mustType, mustElement) || (mustType == "Magic" && e.hasUsableActionSkillForExtraMagic(p))
+}
+
+func (e *GameEngine) hasActionCard(p *model.Player, mustType string, mustElement []model.Element) bool {
 	total := e.playableCardCount(p)
 	for idx := 0; idx < total; idx++ {
 		card, _, _, ok := e.getPlayableCardByIndex(p, idx)
@@ -356,7 +360,7 @@ func (e *GameEngine) checkExtraActionCards(p *model.Player, mustType string, mus
 		if mustType == "Attack" && card.Type != model.CardTypeAttack {
 			continue
 		}
-		if mustType == "Magic" && card.Type != model.CardTypeMagic {
+		if mustType == "Magic" && !card.CanPlayAsActiveMagic() {
 			continue
 		}
 		if mustType == "Magic" && !e.canCastMagicInAction(p) {
@@ -378,9 +382,6 @@ func (e *GameEngine) checkExtraActionCards(p *model.Player, mustType string, mus
 				continue
 			}
 		}
-		return true
-	}
-	if mustType == "Magic" && e.hasUsableActionSkillForExtraMagic(p) {
 		return true
 	}
 	return false

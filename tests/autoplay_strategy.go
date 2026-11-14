@@ -2014,7 +2014,7 @@ func collectPlayableCards(player *model.Player) (attackIdx []int, magicIdx []int
 		if card.Type == model.CardTypeAttack {
 			attackIdx = append(attackIdx, idx)
 		}
-		if card.Type == model.CardTypeMagic {
+		if card.CanPlayAsActiveMagic() {
 			magicIdx = append(magicIdx, idx)
 		}
 	}
@@ -2026,7 +2026,7 @@ func collectPlayableCards(player *model.Player) (attackIdx []int, magicIdx []int
 		if card.Type == model.CardTypeAttack {
 			attackIdx = append(attackIdx, playIdx)
 		}
-		if card.Type == model.CardTypeMagic {
+		if card.CanPlayAsActiveMagic() {
 			magicIdx = append(magicIdx, playIdx)
 		}
 	}
@@ -2657,6 +2657,25 @@ func chooseChoiceInterruptSelections(game *engine.GameEngine, intr *model.Interr
 	case "plague_death_touch_cards":
 		// 死亡之触一次选出 ≥2 张同系牌；候选里混着多种系别，不能按顺序取前两张。
 		return pickSameElementSelections(player, prompt)
+	case "hom_glyph_fusion_cards":
+		var picked []int
+		seen := make(map[model.Element]bool)
+		for _, option := range prompt.Options {
+			index, err := strconv.Atoi(option.ID)
+			if err != nil || player == nil || index < 0 || index >= len(player.Hand) || option.Disabled {
+				continue
+			}
+			element := player.Hand[index].Element
+			if element == "" || seen[element] {
+				continue
+			}
+			seen[element] = true
+			picked = append(picked, index)
+			if len(picked) == prompt.Min {
+				return picked, nil
+			}
+		}
+		return nil, fmt.Errorf("魔纹融合需要 %d 种不同元素", prompt.Min)
 	case "mb_magic_pierce_hit_confirm":
 		// 魔贯冲击命中后默认吃满收益。
 		return []int{0}, nil

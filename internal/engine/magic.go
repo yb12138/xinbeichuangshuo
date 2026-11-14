@@ -48,8 +48,8 @@ func (e *GameEngine) PerformMagicByID(sourceID, targetID, cardID string) error {
 	if !ok {
 		return errors.New("无效的卡牌ID")
 	}
-	if card.Type != model.CardTypeMagic {
-		return errors.New("只能使用法术牌")
+	if !card.CanPlayAsActiveMagic() {
+		return errors.New("请选择可主动使用的法术牌（圣光仅限响应）")
 	}
 
 	if len(player.TurnState.CurrentExtraElement) > 0 {
@@ -198,11 +198,6 @@ func (e *GameEngine) PerformMagicByID(sourceID, targetID, cardID string) error {
 		e.emitBuffAddedDispatch(player.ID, target.ID, fc.Effect)
 		placedOnField = true
 		e.Log(fmt.Sprintf("[Magic] %s 获得了【圣盾】保护", target.Name))
-
-	case "圣光":
-		// 即时效果：无法主动使用产生Buff，通常用于响应阶段的防御
-		// 如果是在主动阶段打出（极为罕见，通常是误操作或特殊技能），这里仅做记录或视为空放
-		e.Log(fmt.Sprintf("[Magic] %s 展示了圣光", player.Name))
 
 	default:
 		// 如果是未知的法术，默认进弃牌堆，防止卡牌消失

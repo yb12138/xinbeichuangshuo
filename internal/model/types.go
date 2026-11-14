@@ -19,6 +19,11 @@ type Card struct {
 	ExclusiveSkill2 string `json:"exclusive_skill2,omitempty"` // 独有技2
 }
 
+// CanPlayAsActiveMagic reports whether this card can itself be cast as a magic action.
+func (c Card) CanPlayAsActiveMagic() bool {
+	return c.Type == CardTypeMagic && c.Name != "圣光"
+}
+
 type BuffType int
 
 const (

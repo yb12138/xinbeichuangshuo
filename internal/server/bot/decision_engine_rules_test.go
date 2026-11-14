@@ -102,3 +102,18 @@ func TestDecideAction_ChooseCardsByCardIDWhenOptionIDsAreNotHandIndexes(t *testi
 		t.Fatalf("expected select by card id c0, got %+v", action)
 	}
 }
+
+func TestDecideAction_FighterKeepsHolyLightForResponse(t *testing.T) {
+	state := StateSnapshot{CurrentPlayer: "p1", Players: map[string]PlayerSnapshot{
+		"p1": {ID: "p1", Camp: "Blue", Role: "fighter", Hand: []model.Card{
+			{ID: "holy", Name: "圣光", Type: model.CardTypeMagic},
+			{ID: "shield", Name: "圣盾", Type: model.CardTypeMagic},
+		}},
+		"p2": {ID: "p2", Camp: "Red"},
+	}}
+	prompt := &model.Prompt{Type: model.PromptConfirm, Options: []model.PromptOption{{ID: "attack"}, {ID: "magic"}}}
+	action, ok := DecideAction(DecisionInput{PlayerID: "p1", State: state, Prompt: prompt})
+	if !ok || action.Type != model.CmdMagic || action.CardID != "shield" || action.TargetID != "p1" {
+		t.Fatalf("expected to cast Holy Shield and keep Holy Light, got %+v", action)
+	}
+}

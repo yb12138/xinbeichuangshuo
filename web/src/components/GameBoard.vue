@@ -25,7 +25,7 @@ import BattleMarkIcon from './marks/BattleMarkIcon.vue'
 import { seatCoverMarks, seatStatusMarks, seatTokenMarks } from '../constants/seatMarks'
 import { COVER_MARKS } from '../constants/battleMarks'
 import { useSubmitAction } from '../composables/useSubmitAction'
-import { useBattleInteractionState } from '../composables/useBattleInteractionState'
+import { canPlayAsActiveMagic, useBattleInteractionState } from '../composables/useBattleInteractionState'
 import StageOverlay from './StageOverlay.vue'
 import DecisionDock from './DecisionDock.vue'
 import SoundToggle from './SoundToggle.vue'
@@ -1727,9 +1727,9 @@ function onTargetClick(playerId: string) {
     logTargetDebug('action_attack_send', { playerId, cardIdx, cardName: selectedItem.card.name })
     actions.submitAttack(playerId, selectedItem.card.id)
   } else if (actionMode.value === 'magic') {
-    if (selectedItem.card.type !== 'Magic') {
+    if (!canPlayAsActiveMagic(selectedItem.card)) {
       interruptStore.setSelectedHandIndexForAction(null)
-      interruptStore.showError('所选卡牌不是法术牌，请重新选择')
+      interruptStore.showError('请选择可主动使用的法术牌（圣光仅限响应）')
       logTargetDebug('action_target_blocked_card_not_magic', { playerId, cardIdx, cardType: selectedItem.card.type })
       return
     }
@@ -2235,7 +2235,7 @@ function isCardSelectableForAction(idx: number): boolean {
   }
   if (actionMode.value === 'magic' && magicSubChoice.value === 'card') {
     const card = myPlayableCards.value.find(item => item.index === idx)?.card
-    return !!card && card.type === 'Magic'
+    return canPlayAsActiveMagic(card)
   }
   if (isPromptForMe.value) return promptCardSelectionState(idx).selectable
   return isMyTurn.value
@@ -2271,8 +2271,8 @@ function onCardClick(idx: number) {
   // 优先级：actionMode > skillMode(选牌/弃牌) > prompt 选牌 > 默认
   if (actionMode.value !== 'none') {
     const card = myPlayableCards.value.find(item => item.index === idx)?.card
-    if (actionMode.value === 'magic' && card && card.type !== 'Magic') {
-      interruptStore.showError('请选择法术牌')
+    if (actionMode.value === 'magic' && !canPlayAsActiveMagic(card)) {
+      interruptStore.showError('请选择可主动使用的法术牌（圣光仅限响应）')
       return
     }
     if (actionMode.value === 'attack' && card && card.type !== 'Attack') {

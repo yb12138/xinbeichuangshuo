@@ -737,3 +737,30 @@ func TestActionSelectionPrompt_MagicSwordsmanShadowForm_StillShowsMagicWhenSkill
 		t.Fatalf("did not expect cannot_act when shadow meteor is usable, got %+v", obs.lastPrompt.Options)
 	}
 }
+
+func TestHolyLightCannotBePlayedAsAnActiveSpell(t *testing.T) {
+	for _, extra := range []string{"", "Magic", model.ExtraActionAny} {
+		t.Run("extra="+extra, func(t *testing.T) {
+			game, _ := buildActionSelectionEngine(t, extra)
+			p := game.State.Players["p1"]
+			p.Hand = []model.Card{{ID: "holy", Name: "圣光", Type: model.CardTypeMagic, Element: model.ElementLight}}
+			options := game.BuildActionSelectionOptions(p.ID, p).ValidOptions
+			available := promptOptionSet(&model.Prompt{Options: options})
+			if available["magic"] || !available["cannot_act"] {
+				t.Fatalf("unexpected choices with only Holy Light: %v", options)
+			}
+			discards := len(game.State.DiscardPile)
+			action := model.PlayerAction{Type: model.CmdMagic, PlayerID: p.ID, TargetID: p.ID, CardID: "holy"}
+			if err := game.HandleAction(action); err == nil {
+				t.Fatal("accepted active Holy Light")
+			}
+			if err := game.PerformMagicByID(p.ID, p.ID, "holy"); err == nil {
+				t.Fatal("resolved active Holy Light")
+			}
+			if len(p.Hand) != 1 || p.Hand[0].ID != "holy" || len(game.State.DiscardPile) != discards ||
+				len(game.State.ActionQueue) != 0 || game.State.TurnStage != model.TurnStageActionExecution || p.TurnState.CurrentExtraAction != extra {
+				t.Fatal("rejecting Holy Light changed the hand, discard pile or action")
+			}
+		})
+	}
+}

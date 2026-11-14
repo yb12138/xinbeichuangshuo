@@ -111,7 +111,7 @@ func (e *GameEngine) buildActionSelectionState(currentPID string, player *model.
 	state.currentExtraAction = player.TurnState.CurrentExtraAction
 	state.isFlexibleExtraAction = state.currentExtraAction == model.ExtraActionAny
 	state.isRestrictedExtraAction = state.currentExtraAction == "Attack" || state.currentExtraAction == "Magic"
-	state.canMagicAction = e.canCastMagicInAction(player)
+	state.canMagicAction = e.hasActionCard(player, string(model.ActionMagic), nil)
 	state.canMagicSkillAction = e.hasUsableActionSkillForExtraMagic(player)
 	state.hasRestrictedExtraAction = true
 	if state.isRestrictedExtraAction || state.isFlexibleExtraAction {

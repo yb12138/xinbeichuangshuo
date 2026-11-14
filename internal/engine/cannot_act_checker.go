@@ -12,25 +12,13 @@ import (
 // DefaultCannotActChecker 默认无法行动判断。
 // 检查玩家是否有可用的攻击牌或法术牌，或是否有可用的行动技能。
 func DefaultCannotActChecker(e *GameEngine, player *model.Player) (bool, string) {
-	// 1. 检查手牌是否有可执行动作
-	if len(player.Hand) > 0 {
-		canUseMagic := e.canCastMagicInAction(player)
-		total := e.playableCardCount(player)
-		for idx := 0; idx < total; idx++ {
-			card, _, _, ok := e.getPlayableCardByIndex(player, idx)
-			if !ok {
-				continue
-			}
-			if card.Type == model.CardTypeAttack {
-				return false, "有攻击牌可用"
-			}
-			if card.Type == model.CardTypeMagic && canUseMagic {
-				return false, "有法术牌可用"
-			}
-		}
+	if e.hasActionCard(player, string(model.ActionAttack), nil) {
+		return false, "有攻击牌可用"
+	}
+	if e.hasActionCard(player, string(model.ActionMagic), nil) {
+		return false, "有法术牌可用"
 	}
 
-	// 2. 其他情况：可以宣告无法行动
 	return true, "没有可用的攻击牌、法术牌或行动技能"
 }
 

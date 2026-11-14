@@ -11,7 +11,7 @@ import {
   isSkillTargetSelectionValid,
   legalSkillTargets,
 } from '../constants/skillTargetRules'
-import type { AvailableSkill, CharacterView, SkillView } from '../types/game'
+import type { AvailableSkill, Card, CharacterView, SkillView } from '../types/game'
 
 const BASIC_EFFECT_BY_MAGIC_CARD_NAME: Record<string, string> = {
   '中毒': 'Poison',
@@ -19,6 +19,10 @@ const BASIC_EFFECT_BY_MAGIC_CARD_NAME: Record<string, string> = {
   '圣盾': 'Shield'
 }
 const ELF_BLESSING_EFFECT = 'ElfBlessing'
+
+export function canPlayAsActiveMagic(card: Card | undefined): boolean {
+  return card?.type === 'Magic' && card.name !== '圣光'
+}
 
 export function useBattleInteractionState() {
   const sessionStore = useSessionStore()

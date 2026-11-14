@@ -247,6 +247,9 @@ func pickBestMagic(playerID string, state StateSnapshot, me PlayerSnapshot, magi
 	bestScore := -999.0
 	for _, cardIdx := range magicCards {
 		card := hand[cardIdx]
+		if !card.CanPlayAsActiveMagic() {
+			continue
+		}
 		targets := pickMagicTargets(state, me, card)
 		for _, targetID := range targets {
 			target := state.Players[targetID]
@@ -256,7 +259,7 @@ func pickBestMagic(playerID string, state StateSnapshot, me PlayerSnapshot, magi
 			if strings.Contains(name, "虚弱") || strings.Contains(name, "中毒") || strings.Contains(name, "封印") {
 				score += 1.4 + 0.4*enemyThreat*roleThreatWeight(target.Role)
 			}
-			if strings.Contains(name, "圣盾") || strings.Contains(name, "圣光") {
+			if strings.Contains(name, "圣盾") {
 				// 防御向法术：对自己或高威胁局面价值更高
 				if targetID == playerID {
 					score += 1.2 + enemyThreat*0.6
@@ -825,7 +828,7 @@ func estimateBerserkerBonus(me PlayerSnapshot, card model.Card, target PlayerSna
 
 func pickMagicTargets(state StateSnapshot, me PlayerSnapshot, card model.Card) []string {
 	// 默认：伤害/控制打敌人，防御类打自己。
-	if strings.Contains(card.Name, "圣盾") || strings.Contains(card.Name, "圣光") {
+	if strings.Contains(card.Name, "圣盾") {
 		return []string{me.ID}
 	}
 	var enemyIDs []string

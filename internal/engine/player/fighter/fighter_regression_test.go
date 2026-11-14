@@ -312,7 +312,7 @@ func TestFighterPsiBullet_TargetChoiceAndSelfDamage(t *testing.T) {
 	p1.IsActive = true
 	p1.TurnState = model.NewPlayerTurnState()
 	p1.Hand = []model.Card{
-		fighterTestCard("m1", "圣光", model.CardTypeMagic, model.ElementLight, 0),
+		fighterTestCard("m1", "圣盾", model.CardTypeMagic, model.ElementEarth, 0),
 	}
 	p2.Heal = 0
 	game.State.Deck = []model.Card{

@@ -1,7 +1,7 @@
 import { useWebSocket } from './useWebSocket'
 import { useInterruptStore } from '../stores/interrupt.store'
 import { useSessionStore } from '../stores/session.store'
-import { useBattleInteractionState } from './useBattleInteractionState'
+import { canPlayAsActiveMagic, useBattleInteractionState } from './useBattleInteractionState'
 import type { PlayerAction } from '../types/game'
 
 export function useSubmitAction() {
@@ -162,9 +162,9 @@ export function useSubmitAction() {
     }
 
     if (interruptStore.actionMode === 'magic') {
-      if (selectedItem.card.type !== 'Magic') {
+      if (!canPlayAsActiveMagic(selectedItem.card)) {
         interruptStore.setSelectedHandIndexForAction(null)
-        interruptStore.showError('所选卡牌不是法术牌，请重新选择')
+        interruptStore.showError('请选择可主动使用的法术牌（圣光仅限响应）')
         return false
       }
       if (selectedItem.card.name === '魔弹') {

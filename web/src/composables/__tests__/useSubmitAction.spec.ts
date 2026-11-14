@@ -158,6 +158,17 @@ describe('useSubmitAction', () => {
     expect(wsMock.attack).not.toHaveBeenCalled()
   })
 
+  it('rejects Holy Light as an active spell before submitting', () => {
+    const card = useSnapshotStore().players.p1!.hand![1]!
+    card.name = '圣光'
+    const interrupt = useInterruptStore()
+    interrupt.setActionMode('magic')
+    interrupt.setSelectedHandIndexForAction(1)
+
+    expect(useSubmitAction().submitSelectedBoardTarget('p1')).toBe(false)
+    expect(wsMock.magic).not.toHaveBeenCalled()
+  })
+
   it('sends the selected attack card to the clicked target', () => {
     const interruptStore = useInterruptStore()
     const actions = useSubmitAction()
