@@ -1,8 +1,8 @@
 import { test, expect } from '../../../fixtures/protocolHarness.fixture';
 import {
   soulAmpScenario,
-  soulAmpConfirmPrompt,
-  SS_PLAYER_ID,
+  soulAmpStartupPrompt,
+
   SS_SOUL_AMP_SKILL_ID,
 } from '../../../scenarios/soulSorcerer';
 
@@ -10,20 +10,13 @@ test.describe('soulSorcerer soulAmp protocol harness', () => {
   test('activate soulAmp with gem', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(soulAmpScenario({ gems: 1 }));
 
-    // Click skill button (startup skill)
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${SS_SOUL_AMP_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: SS_SOUL_AMP_SKILL_ID,
-    });
+    // Open the real startup selection window
 
-    // Server pushes confirm prompt (branch_select overlay)
-    await protocolHarness.pushServerMessage(soulAmpConfirmPrompt());
-    await expect(page.getByTestId('decision-overlay')).toBeVisible();
-    // Click "发动" (branch-option-0)
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-0').click();
+    // Server offers the startup skill before payment
+    await protocolHarness.pushServerMessage(soulAmpStartupPrompt());
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    // Confirm the startup activation
+    await page.getByTestId('decision-confirm-btn').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -32,17 +25,10 @@ test.describe('soulSorcerer soulAmp protocol harness', () => {
 
   test('activate soulAmp with multiple gems', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(soulAmpScenario({ gems: 2 }));
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${SS_SOUL_AMP_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: SS_SOUL_AMP_SKILL_ID,
-    });
 
-    await protocolHarness.pushServerMessage(soulAmpConfirmPrompt());
-    await expect(page.getByTestId('decision-overlay')).toBeVisible();
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-0').click();
+    await protocolHarness.pushServerMessage(soulAmpStartupPrompt());
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('decision-confirm-btn').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -51,17 +37,10 @@ test.describe('soulSorcerer soulAmp protocol harness', () => {
 
   test('decline soulAmp activation', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(soulAmpScenario({ gems: 1 }));
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${SS_SOUL_AMP_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: SS_SOUL_AMP_SKILL_ID,
-    });
 
-    await protocolHarness.pushServerMessage(soulAmpConfirmPrompt());
-    // Click "不发动" (branch-option-1)
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-1').click();
+    await protocolHarness.pushServerMessage(soulAmpStartupPrompt());
+    // Decline before activating or paying the skill
+    await page.getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],

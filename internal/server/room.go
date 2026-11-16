@@ -13,11 +13,19 @@ import (
 
 // Room represents a game room.
 type Room struct {
-	Code    string
-	Clients map[string]*Client
-	Engine  *engine.GameEngine
-	Started bool
-	HostID  string
+	tutorial              *tutorialSession
+	matchID               string
+	promptSequence        uint64
+	recentActionSummaries []string // public, guarded by timelineMu
+	activePrompt          *model.Prompt
+	promptSignature       string
+	forceNewPrompt        bool
+	actionReceipts        map[string]actionReceipt
+	Code                  string
+	Clients               map[string]*Client
+	Engine                *engine.GameEngine
+	Started               bool
+	HostID                string
 	// SeatOrder 为座次（用于前端固定展示顺序）。开局后按该顺序广播 player_list。
 	SeatOrder []string
 
@@ -40,6 +48,9 @@ type Room struct {
 	timelineSeq int64
 	// timelineHistory 保存最近公共时间线，用于刷新/重连后重建当前战斗叙事层。
 	timelineHistory         []TimelineEvent
+	battleTurns             map[int][]TimelineEvent
+	battleFlowIndex         map[string][]battleEventRef
+	battleWindowIndex       map[string][]battleEventRef
 	activeNarrativeWindowID string
 	// publicTimelineSnapshot 是 timeline state_delta 的公共可见状态基线。
 	publicTimelineSnapshot *publicTimelineSnapshot
@@ -59,6 +70,8 @@ type Room struct {
 func NewRoom(code string) *Room {
 	return &Room{
 		Code:           code,
+		matchID:        generateReconnectToken(),
+		actionReceipts: make(map[string]actionReceipt),
 		Clients:        make(map[string]*Client),
 		Register:       make(chan *Client),
 		Unregister:     make(chan *Client),

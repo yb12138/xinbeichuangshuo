@@ -407,7 +407,7 @@ func handleHundredNightExcludePick(rt engineplayer.ChoiceRuntime, ctxData map[st
 		rt.NotifyInterruptPrompt()
 		return nil
 	}
-	resolveHundredNightFireAOE(rt, user, selected, 0)
+	resolveHundredNightFireAOE(rt, user, hundredNightFireTargets(rt, user, selected), 0)
 	rt.PopInterrupt()
 	if rt.GetPendingInterrupt() == nil {
 		if len(rt.GetPendingDamageQueue()) > 0 {
@@ -454,20 +454,33 @@ func handleSpiritualCollapseConfirm(rt engineplayer.ChoiceRuntime, ctxData map[s
 	if user == nil {
 		return fmt.Errorf("玩家不存在")
 	}
+	if selectionIndex != 0 && selectionIndex != 1 {
+		return fmt.Errorf("无效的选项索引: %d", selectionIndex)
+	}
 	bonus := 0
-	if selectionIndex == 0 {
-		if !rt.ConsumeCrystalCost(user.ID, 1) {
+	applyModifier := func(targetIDs []string) error {
+		if selectionIndex == 1 {
+			return nil
+		}
+		rt.WithSkillCause("sc_spiritual_collapse", user.ID, func() {
+			if rt.ConsumeCrystalCost(user.ID, 1) {
+				bonus = 1
+				engineplayer.NotifySkillActivated(rt, user, user.ID, "sc_spiritual_collapse", targetIDs...)
+				rt.Log(fmt.Sprintf("%s 发动 [灵力崩解]：本次每段伤害额外+1", user.Name))
+			}
+		})
+		if bonus == 0 {
 			return fmt.Errorf("灵力崩解需要1点水晶（红宝石可替代）")
 		}
-		bonus = 1
-		rt.Log(fmt.Sprintf("%s 发动 [灵力崩解]：本次每段伤害额外+1", user.Name))
-	} else if selectionIndex != 1 {
-		return fmt.Errorf("无效的选项索引: %d", selectionIndex)
+		return nil
 	}
 	mode, _ := ctxData["mode"].(string)
 	switch mode {
 	case "sc_talisman_thunder":
 		targetIDs := runtimeutil.DedupeIDs(runtimeutil.ParseStringSliceContextValue(ctxData["target_ids"]))
+		if err := applyModifier(targetIDs); err != nil {
+			return err
+		}
 		rt.PopInterrupt()
 		resolveThunderDamage(rt, user, targetIDs, bonus)
 	case "sc_hundred_night_single":
@@ -475,14 +488,25 @@ func handleSpiritualCollapseConfirm(rt engineplayer.ChoiceRuntime, ctxData map[s
 		if targetID == "" {
 			return fmt.Errorf("百鬼夜行目标缺失")
 		}
-		resolveHundredNightSingle(rt, user, targetID, bonus)
+		if err := applyModifier([]string{targetID}); err != nil {
+			return err
+		}
+		rt.WithSkillCause("sc_hundred_night", user.ID, func() {
+			resolveHundredNightSingle(rt, user, targetID, bonus)
+		})
 		rt.PopInterrupt()
 	case "sc_hundred_night_fire_aoe":
 		excludeIDs := runtimeutil.DedupeIDs(runtimeutil.ParseStringSliceContextValue(ctxData["exclude_ids"]))
 		if len(excludeIDs) != 2 {
 			return fmt.Errorf("百鬼夜行火系分支需要2名排除目标")
 		}
-		resolveHundredNightFireAOE(rt, user, excludeIDs, bonus)
+		targetIDs := hundredNightFireTargets(rt, user, excludeIDs)
+		if err := applyModifier(targetIDs); err != nil {
+			return err
+		}
+		rt.WithSkillCause("sc_hundred_night", user.ID, func() {
+			resolveHundredNightFireAOE(rt, user, targetIDs, bonus)
+		})
 		rt.PopInterrupt()
 	default:
 		return fmt.Errorf("灵力崩解上下文无效")
@@ -735,6 +759,7 @@ func resolveHundredNightSingle(rt engineplayer.ChoiceRuntime, user *model.Player
 		return fmt.Errorf("目标不存在")
 	}
 	damage := 1 + bonus
+	rt.ConfirmSkillTargets(user.ID, "sc_hundred_night", []string{target.ID}, false)
 	rt.AddPendingDamage(model.PendingDamage{
 		SourceID:   user.ID,
 		TargetID:   target.ID,
@@ -745,34 +770,29 @@ func resolveHundredNightSingle(rt engineplayer.ChoiceRuntime, user *model.Player
 	return nil
 }
 
-// resolveHundredNightFireAOE deals magic damage to all players except the
-// excluded ones.
-func resolveHundredNightFireAOE(rt engineplayer.ChoiceRuntime, user *model.Player, excludeIDs []string, bonus int) error {
-	if user == nil {
-		return fmt.Errorf("玩家不存在")
+func hundredNightFireTargets(rt engineplayer.ChoiceRuntime, user *model.Player, excludeIDs []string) []string {
+	exclude := runtimeutil.IDsToSet(excludeIDs)
+	var targets []string
+	for _, id := range engineplayer.ReversePlayerIDsFromRuntime(rt, user.ID, engineplayer.ReverseOrderOption{IncludeSelf: true}) {
+		if !exclude[id] && rt.GetPlayers()[id] != nil {
+			targets = append(targets, id)
+		}
 	}
-	exclude := runtimeutil.IDsToSet(runtimeutil.DedupeIDs(excludeIDs))
+	return targets
+}
+
+func resolveHundredNightFireAOE(rt engineplayer.ChoiceRuntime, user *model.Player, targetIDs []string, bonus int) {
+	rt.ConfirmSkillTargets(user.ID, "sc_hundred_night", targetIDs, true)
 	damage := 1 + bonus
-	ordered := engineplayer.ReversePlayerIDsFromRuntime(rt, user.ID, engineplayer.ReverseOrderOption{IncludeSelf: true})
-	hitCount := 0
-	for _, playerID := range ordered {
-		if exclude[playerID] {
-			continue
-		}
-		target := rt.GetPlayers()[playerID]
-		if target == nil {
-			continue
-		}
+	for _, id := range targetIDs {
 		rt.AddPendingDamage(model.PendingDamage{
 			SourceID:   user.ID,
-			TargetID:   target.ID,
+			TargetID:   id,
 			Damage:     damage,
 			DamageType: model.MagicAttack,
 		})
-		hitCount++
 	}
-	rt.Log(fmt.Sprintf("%s 发动 [百鬼夜行·火]：对除2名指定角色外的其他角色各造成%d点法术伤害（命中%d名）", user.Name, damage, hitCount))
-	return nil
+	rt.Log(fmt.Sprintf("%s 发动 [百鬼夜行·火]：对除2名指定角色外的其他角色各造成%d点法术伤害（命中%d名）", user.Name, damage, len(targetIDs)))
 }
 
 // ===========================================================================

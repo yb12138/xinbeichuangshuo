@@ -138,6 +138,7 @@ export function magicLancerScenario(options: {
   turnStage?: string;
   form?: string[];
   tokens?: Record<string, number>;
+  indicators?: Record<string, number>;
 } = {}): ProtocolHarnessScenario {
   const hand = options.hand ?? magicLancerHand();
   const players = [
@@ -153,6 +154,7 @@ export function magicLancerScenario(options: {
       is_active: true,
       form: options.form?.[0] ?? undefined,
       tokens: options.tokens ?? {},
+      indicators: options.indicators ?? {},
     }),
     playerView({
       id: ENEMY_PLAYER_ID,
@@ -203,6 +205,14 @@ export function magicLancerScenario(options: {
 // ============================================================
 // Dark Release (暗之解放) 场景
 // ============================================================
+
+export function magicLancerStartupPrompt(skillID: typeof ML_DARK_RELEASE_SKILL_ID | typeof ML_PHANTOM_STARDUST_SKILL_ID): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: ML_PLAYER_ID, message: '请选择启动技能，或跳过',
+    options: [{ id: skillID, label: skillID === ML_DARK_RELEASE_SKILL_ID ? '暗之解放' : '幻影星尘', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    min: 1, max: 1, presentation: { kind: 'skill_choice', layout: 'overlay', numeric_base: 0 },
+  } satisfies Prompt);
+}
 
 export function darkReleaseScenario(): ProtocolHarnessScenario {
   return magicLancerScenario({

@@ -813,6 +813,7 @@ func handleLightBurstModeATarget(rt engineplayer.ChoiceRuntime, selectionIndex i
 	if user.Heal < 1 {
 		return fmt.Errorf("治疗不足，无法发动分支①")
 	}
+	rt.ConfirmSkillTargets(user.ID, "hb_light_burst", []string{targetID}, false)
 	rt.DrawCards(user.ID, 1)
 	user.Heal--
 	faith := AddFaith(user, 1)
@@ -979,6 +980,7 @@ func handleLightBurstModeBDiscard(rt engineplayer.ChoiceRuntime, selectionIndex 
 	rt.AppendToDiscard(removed)
 	user.Heal -= xValue
 	targetIDs := runtimeutil.DedupeIDs(flow.Selection(lightBurstStepModeBTarget).TargetIDs)
+	rt.ConfirmSkillTargets(user.ID, "hb_light_burst", targetIDs, len(targetIDs) > 1)
 	yValue := 0
 	for _, tid := range targetIDs {
 		if t := rt.GetPlayers()[tid]; t != nil && t.Heal > 0 {
@@ -1039,6 +1041,7 @@ func handleMeteorBulletTarget(rt engineplayer.ChoiceRuntime, selectionIndex int,
 	default:
 		return fmt.Errorf("流星圣弹资源选择无效")
 	}
+	rt.ConfirmSkillTargets(userID, "hb_meteor_bullet", []string{targetID}, false)
 	rt.Heal(targetID, 1)
 	targetName := targetID
 	if target := rt.GetPlayers()[targetID]; target != nil {
@@ -1099,7 +1102,9 @@ func handleRadiantCannonSide(rt engineplayer.ChoiceRuntime, selectionIndex int, 
 
 	// 所有角色将手牌调整为4张：不足的摸到4张；超出的由该角色自己选择弃置（暗弃，不展示）。
 	discardNeeds := make([]radiantCannonDiscardNeed, 0)
-	for _, pid := range rt.GetPlayerOrder() {
+	order := rt.GetPlayerOrder()
+	rt.ConfirmSkillTargets(user.ID, "hb_radiant_cannon", order, true)
+	for _, pid := range order {
 		p := rt.GetPlayers()[pid]
 		if p == nil {
 			continue

@@ -1,0 +1,462 @@
+{
+  "role_id": "sealer",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "magic_surge",
+      "flow": [
+        "封印师完成一次法术行动并到 ActionEnd 时，通用响应技能收集/handler.CanUse 检查 EventCtx.ActionType 必须为Magic；攻击、购买、合成、提炼结束不触发。主动法术技能也可构成该法术行动。",
+        "向封印师本人询问是否发动法术激荡；这是通用ResponseSkill中断，没有本技能单独choice_type、选牌或目标步骤。可跳过，不能向另一人索要决定。",
+        "本人确认后 MagicSurgeHandler 给自己追加1个不限制系别的攻击行动标记；不自动打牌、不让法术目标获得行动，也不把它改成额外法术。",
+        "原ActionEnd响应完成后按额外行动队列继续，由本人决定该额外攻击的合法牌/目标；若后续无法/不愿执行，遵守额外行动放弃规则，不回退本次已经完成的法术。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无能量/弃牌费用。通用响应确认前可跳过，跳过不追加攻击；确认后追加到自己的行动队列，没有撤销原法术、退回牌或重新选法术目标的接口。",
+      "visibility": "法术行动结束、是否追加攻击及其来源“法术激荡”公开；等待确认期间仅本人获得响应选择控件，不向他人展示其后将打出的攻击牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 152
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 16
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 24
+        },
+        {
+          "file": "internal/engine/runtime/skill/runtime.go",
+          "line": 206
+        },
+        {
+          "file": "internal/engine/skill_dispatcher.go",
+          "line": 167
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "seal_break",
+      "flow": [
+        "行动阶段声明封印破碎，支付1水晶费用；可以先指定1名有基础效果的任意角色，或不指定角色而从全场选。角色policy允许0..1个目标，并要求所选范围至少有可取回的基础效果。",
+        "UseSkill校验后先扣能量，再由handler枚举该范围内所有公开FieldEffect且IsBasicEffect的牌；只剩一张时不弹窗，直接TakeFieldCard移离原宿主并加入封印师手牌。",
+        "候选多于一张时向封印师本人推出共享basic_effect_pick，operation=take，逐项关联原宿主/field_index/effect，选择完成才收回该张，不把整名角色的全部状态移除。",
+        "收牌后公开说明从谁面前取了哪种效果，检查封印师手牌上限；若新增这张牌导致超限则进入system_discard_cards隐藏弃牌并按规则扣士气。完成后按声明的resume_phase恢复法术行动。",
+        "共享basic_effect_pick也被天使等其他技能使用；本技能的归属必须依据skill_name=封印破碎、operation=take/当前技能因果，不可把全部共享移除流程算作封印破碎。"
+      ],
+      "choice_types": [
+        "basic_effect_pick",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "最终UseSkill通过后、枚举效果/弹候选前即扣个人1水晶（优先水晶，缺额可用宝石替代）；没有弃手牌代价。未提交前可本地取消；多候选basic_effect_pick未提供cancel_policy，其系统Cancel处理明确拒绝，不能假装可退费返回。收回后发生的超限弃牌是强制步骤。",
+      "visibility": "候选都是已经公开的场上效果，收回的原牌及原宿主可公开追踪；加入本人手牌不意味着公开其他手牌。由本人看到新增牌和爆牌候选；隐藏超限弃牌只公开数量/士气，不把该张被收回牌永远强制亮给所有人。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 162
+        },
+        {
+          "file": "internal/engine/player/sealer/module.go",
+          "line": 53
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 111
+        },
+        {
+          "file": "internal/engine/basic_effect_choice.go",
+          "line": 75
+        },
+        {
+          "file": "internal/engine/basic_effect_choice.go",
+          "line": 103
+        },
+        {
+          "file": "internal/engine/basic_effect_choice.go",
+          "line": 138
+        },
+        {
+          "file": "internal/engine/choice_bindings_catalog.go",
+          "line": 47
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 71
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/assassin/role_skill_bugfix_regression_test.go",
+        "internal/engine/player/sealer/sealer_status_resolver_regression_test.go",
+        "web/src/composables/__tests__/useBattleInteractionState.spec.ts"
+      ]
+    },
+    {
+      "skill_id": "five_elements_bind",
+      "flow": [
+        "封印师开局获得放在专属卡区的五系束缚，不混作基础手牌。行动阶段声明本技能，指定恰好1名敌方角色，必须仍持有该专属卡并能支付1水晶费用。",
+        "UseSkill完整校验后consumeExclusiveSkillCard从本人专属区消费那张卡，placeSkillFieldCard把它明置于目标面前，SourceID保留封印师，Effect=FiveElementsBind、Hook=OnBeforeAction；随后通用费用函数扣1水晶费用。FiveElementsBindHandler只记录宣告，不重复消费或再次放牌。",
+        "等该宿主下次BeforeAction钩子触发，遍历全场尚在场的五系封印牌数X并封顶2，向宿主本人推出five_elements_bind，显示现在的摸牌数2+X（2..4），不是在放置时锁定X，也不是只数该宿主的封印。",
+        "宿主选“摸2+X张”：移除五系束缚，再进行该数量强制普通摸牌；不属于伤害，不能治疗抵消，超限按system_discard_cards处理；完成且无其他中断后恢复ActionStart/启动窗口。",
+        "宿主选“放弃行动”：同样移除束缚，设置ActionPhaseSkippedThisTurn并进入TurnEnd，不再给其正常行动选择。两个分支都消耗这张场牌，不把它还到封印师专属区。",
+        "模块中的sealer_five_elements_bind_pick仅有遗留路由声明；当前BuildPrompt/HandleChoice及推中断代码没有这一实际选择步骤，因此不列为本技能可操作choice_type。"
+      ],
+      "choice_types": [
+        "five_elements_bind",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "发动时消费本人专属区卡而不是再弃1张手牌；场牌落地后、handler前扣1水晶，水晶不足可由宝石替代。前端未提交的目标选择可取消；提交放牌后无撤销。受束缚者之后的“摸牌取消束缚”是效果分支，不是取消原技能/退能量；该分支提示只接0/1，无返回发动者的步骤。",
+      "visibility": "专属卡离区、明置场牌、来源/宿主、公开场上封印计数X、摸牌数或跳过行动均可见；只有当前宿主作答且只本人看新摸牌与超限弃牌候选，普通超限弃牌不公开身份。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 171
+        },
+        {
+          "file": "internal/engine/player/sealer/module.go",
+          "line": 30
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 163
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 61
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/runtime_policy_turn_hooks.go",
+          "line": 39
+        },
+        {
+          "file": "internal/engine/player/sealer/choices.go",
+          "line": 28
+        },
+        {
+          "file": "internal/engine/player/sealer/choices.go",
+          "line": 57
+        },
+        {
+          "file": "internal/engine/player/sealer/module.go",
+          "line": 78
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sealer/exclusive_skill_card_regression_test.go",
+        "internal/engine/player/sealer/sealer_status_resolver_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "water_seal",
+      "flow": [
+        "封印师在行动阶段选1张真正绑定本人“水之封印”的水系独有手牌及1名敌方角色；服务器同时校验水元素、独有技绑定、目标和同种基础效果不能重复放置。",
+        "若未在请求携带代价牌，先由system_discard_cards选1张；最终提交后把该原牌以field_effect公开展示并移出手牌，明置到敌方面前为SealWater。原牌不进入弃牌堆，也不再另造一张封印牌；Meta记录绑定的Water。",
+        "宿主之后从手牌公开打出或展示水系牌时，场状态resolver用Meta绑定元素与这次实际EventCtx.Card.Element匹配；只暗弃水牌不触发，其他系不触发。",
+        "首次匹配后立刻标记seal_triggered，防止一次展示多张水牌重复触发；以原放置者SourceID对宿主追加3点法术伤害，缺SourceID时降级为宿主自身来源。原先的打牌/展示流程等待插入伤害结算。",
+        "宿主经过共享heal及实际伤害摸牌/必要超限弃牌；伤害后置清理按EffectTypeToRemove移除SealWater，再继续被打断的原流程。封印不是一放上就造成3伤害，也不是每次水牌无限触发。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "无能量费；最终UseSkill消费且公开放置1张绑定水之封印的水系手牌，不按普通弃牌再扣士气。未执行选牌可取消，提交明置后无回手/撤销。宿主打出/展示触发后为强制3法伤，治疗可按共享额度选择0..max，但不能取消已触发封印；超限弃牌强制。",
+      "visibility": "选牌候选只封印师本人可见；被放置的水系原牌/来源/宿主和触发时公开打出/展示的牌均公开。隐藏弃牌不触发且不翻面；伤害新摸牌/超限候选仅宿主本人可见。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 188
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 355
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 179
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 262
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 287
+        },
+        {
+          "file": "internal/engine/damage_role_runtime_hooks.go",
+          "line": 98
+        },
+        {
+          "file": "internal/engine/hand_overflow_resolution.go",
+          "line": 113
+        }
+      ],
+      "tested_by": [
+        "internal/engine/cause_attribution_test.go",
+        "internal/engine/player/sealer/exclusive_skill_card_regression_test.go",
+        "internal/server/available_skill_adapter_placecard_test.go",
+        "web/src/network/__tests__/gameplayMessageHandlers.spec.ts"
+      ]
+    },
+    {
+      "skill_id": "fire_seal",
+      "flow": [
+        "行动阶段，封印师选择恰1张绑定本人“火之封印”的火系独有手牌与1名敌方；通用验证同时检查Fire元素、独有牌绑定以及目标没有同种可重复禁止的基础效果。",
+        "未携带牌时先system_discard_cards补选；提交后以field_effect公开展示该火系原牌，移出手牌并明置为SealFire，场牌Meta绑定Fire而非依赖卡面名称推测。",
+        "宿主后来公开打出或展示火系牌时才进入canResolveElementalSealStatus；水/地/风/雷牌和普通暗弃火牌不触发此封印。",
+        "匹配后给SealFire设单次触发标志，使用原放置者为来源（缺失时以宿主为来源）向宿主加入3点法术伤害；同批次多张火牌只结算一次，不把当前公开打牌事件复制成多次伤害。",
+        "处理宿主可选治疗、实际伤害摸牌及必要爆牌，后置移除EffectTypeToRemove=SealFire并恢复原打牌/展示流程。放置阶段的handler不立即伤害，也不保留已触发的封印再次生效。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "无宝石/水晶支出，花的是那张经匹配校验的火之封印手牌；公开原牌作为场牌，不同时进弃牌堆。代价选择未提交可取消，场牌落地后不可撤销。触发是强制，治疗0表示不使用治疗而非撤销；可能的超限弃牌不能取消。",
+      "visibility": "本人的未选火牌仍隐藏，选定明置火封印及后来公开触发的火牌可见。暗弃牌始终按隐藏数量处理；伤害所得新手牌与弃牌候选只给宿主。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 206
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 361
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 179
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 262
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 287
+        },
+        {
+          "file": "internal/engine/damage_role_runtime_hooks.go",
+          "line": 98
+        },
+        {
+          "file": "internal/engine/hand_overflow_resolution.go",
+          "line": 113
+        }
+      ],
+      "tested_by": [
+        "web/src/composables/__tests__/useBattleInteractionState.spec.ts"
+      ]
+    },
+    {
+      "skill_id": "earth_seal",
+      "flow": [
+        "封印师行动阶段指定1名敌方，选1张实际绑定本人“地之封印”的Earth独有牌；不接受任意地牌冒充独有牌，校验同种基础效果重置限制。",
+        "请求缺牌时先开system_discard_cards；合法提交后公开field_effect原牌，移离本人手牌并放在目标面前为SealEarth，记录原SourceID及Meta绑定Earth，原牌不作为普通弃牌再次入弃牌堆。",
+        "宿主此后公开打出或展示地系牌时才匹配触发；判断用绑定元素与事件牌元素，不能因为一张地牌被隐藏弃置就对其造成伤害。",
+        "第一张匹配地牌使封印标记已触发，防止同批多牌重复；向宿主加入原放置者造成的3法伤（来源缺失时宿主兜底），让原打牌/展示先等待该插入结算。",
+        "共享heal抵伤、最终摸牌及超限弃牌处理后，由伤害后置移除SealEarth，再恢复原流程。目标不需再选择是否触发地封印，也不能把其当普通攻击选择应战。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "不耗能量；只在UseSkill完整校验后消费并明置1张地之封印独有地牌。选牌未执行可取消；明置后无本技能返回或退款，触发的3法伤也不是目标可拒绝的分支。治疗和强制超限弃牌分别遵守共享流程。",
+      "visibility": "原牌明置、地牌公开触发、来源和目标公共可见；未提交的候选/隐藏地牌不应曝光。后续新摸牌只给宿主，普通超限暗弃只公开数量与士气。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 224
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 367
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 179
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 262
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 287
+        },
+        {
+          "file": "internal/engine/damage_role_runtime_hooks.go",
+          "line": 98
+        },
+        {
+          "file": "internal/engine/hand_overflow_resolution.go",
+          "line": 113
+        }
+      ],
+      "tested_by": [
+        "internal/engine/test/action_selection_prompt_options_test.go"
+      ]
+    },
+    {
+      "skill_id": "wind_seal",
+      "flow": [
+        "本人行动阶段选择1张绑定封印师“风之封印”的Wind独有手牌和1名敌方；通用验证要求元素/独有技匹配，并禁止同种基础效果非法重复放置。",
+        "缺少选牌输入时由system_discard_cards完成1张成本选择；最终通过才以field_effect公开展示原牌，从本人手牌移到目标场上为SealWind，Meta写Wind，SourceID保留本人。",
+        "宿主将来公开打出或展示风系牌时匹配封印；其他元素或隐藏弃置风牌不会走这个触发。一次公开多张风牌只对尚未seal_triggered的场牌触发一次。",
+        "SealWind标记已触发后，以放置者（缺失时宿主自己）为来源向宿主入队3点法术伤害；这属于场效果插入结算，不能画成封印师又主动出了一张攻击牌。",
+        "宿主治疗抵伤/最终摸牌/超限选择完成后，伤害后置移除SealWind，原风牌打出或展示的其余效果继续。场牌不能在该3点尚未结算前被重复触发。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "无能量费用；成本是校验通过后公开放到敌方面前的1张风之封印独有风牌，不重复弃置。未执行成本选择可取消，提交放牌后不可撤回。宿主触发自动强制，治疗可以不用/部分使用，强制爆牌不能取消。",
+      "visibility": "选择时其他手牌不可见；场上风封印及实际公开触发牌可公共展示。隐藏风牌弃置不翻面也不触发；新摸牌和超限候选只给当前宿主。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 242
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 373
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 179
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 262
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 287
+        },
+        {
+          "file": "internal/engine/damage_role_runtime_hooks.go",
+          "line": 98
+        },
+        {
+          "file": "internal/engine/hand_overflow_resolution.go",
+          "line": 113
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "thunder_seal",
+      "flow": [
+        "封印师行动阶段选择恰1张绑定本人“雷之封印”的Thunder独有手牌，指定1名敌方；服务器校验独有绑定、雷元素与场上同种基础效果冲突。",
+        "若没随请求提交代价牌则进入system_discard_cards；合法提交后以field_effect公开原雷牌，移出手牌明置到目标面前为SealThunder，场牌Meta绑定Thunder而非把所有雷系伤害当触发。",
+        "宿主后来从手中公开打出或展示雷系牌时触发；例如雷系应战牌的公开可触发，普通隐藏弃雷牌不能。触发依据事件牌实际元素，且已seal_triggered的封印不再响应同批后续雷牌。",
+        "先标记封印触发，再以原放置者为来源（无来源时宿主兜底）给宿主入队3法伤，插入到原公开雷牌/应战流程前；不能把雷封印的法伤误画成当前雷攻击伤害+3。",
+        "按共享治疗、实际摸牌和必要超限弃牌完成本次法伤，伤害后置移除SealThunder，再恢复原雷牌/应战后续。封印无手动激活确认，也不保持常驻造成每次+3。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "无能量费用，仅消费并明置1张雷之封印独有雷牌。未执行选牌可取消，牌明置后不能退回手牌；触发不再收费，不能取消强制3法伤。治疗选择改变最终摸牌而非命中/触发事实，超限弃牌不可取消。",
+      "visibility": "明置雷封印、公开雷牌/应战牌与结算公共可见，其他未出的雷牌仍隐藏。暗弃不触发、不展示；实际伤害摸牌仅本人见牌面，其他人见数量和士气结果。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 260
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 379
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 179
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 262
+        },
+        {
+          "file": "internal/engine/player/sealer/skill_handlers.go",
+          "line": 287
+        },
+        {
+          "file": "internal/engine/damage_role_runtime_hooks.go",
+          "line": 98
+        },
+        {
+          "file": "internal/engine/hand_overflow_resolution.go",
+          "line": 113
+        }
+      ],
+      "tested_by": []
+    }
+  ],
+  "non_skill_choice_types": {
+    "sealer_five_elements_bind_pick": "旧五行束缚标识仅保留注册；当前使用five_elements_bind，未发现该旧标识提示构造或处理器"
+  }
+}

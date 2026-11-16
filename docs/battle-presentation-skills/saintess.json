@@ -1,0 +1,248 @@
+{
+  "role_id": "saintess",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "frost_prayer",
+      "timing": [
+        "settle.card_played_revealed"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "没有额外弃牌或能量费；触发用的是已经展示的牌，不再消耗一张。该目标选择没有独立“否”分支。"
+      },
+      "flow": [
+        "圣女每次实际打出或展示水系牌、或圣光类满足规则的牌时，由真实 card_played_revealed 时点触发。",
+        "系统为圣女本人开 frost_prayer_target，列全部角色；本人必须选1名角色。",
+        "对选择者增加1治疗，弹出该提示；若来自攻击未命中子链，先 ResumePendingAttackMiss，再回原展示/出牌流程。"
+      ],
+      "branches": [
+        "一张符合条件的实际展示事件产生一次提示；不能从牌名字符串猜额外次数。"
+      ],
+      "choice_types": [
+        "frost_prayer_target"
+      ],
+      "payment_and_cancel": "没有额外弃牌或能量费；触发用的是已经展示的牌，不再消耗一张。该目标选择没有独立“否”分支。",
+      "cancel_policy": {
+        "deny": "触发后的目标选择必须完成。",
+        "abort": "无角色专属终止。",
+        "decline": "没有跳过选项。",
+        "back": "无返回到原出牌选牌的步骤。"
+      },
+      "visibility": "触发的牌已经公开；选人候选不含他人手牌，目标和实际治疗变化公开；其他响应者只见等待圣女选目标。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 476
+        },
+        {
+          "file": "internal/engine/player/saintess/module.go",
+          "line": 33
+        },
+        {
+          "file": "internal/engine/player/saintess/choices.go",
+          "line": 57
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "heal",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 1,
+          "require_exclusive": true
+        },
+        "runtime": "按定义与通用技能代价校验消费独有牌；handler 不额外丢牌或付能量。无后续技能专属选择可撤销已治疗结果。"
+      },
+      "flow": [
+        "圣女在法术行动提交治疗术，通用框架校验匹配的独有牌与1名合法目标。",
+        "框架消耗并公开本次技能所用代价牌后，handler 对已提交目标增加2治疗。",
+        "这不是立即减去待结算伤害；治疗储量由后续真实伤害抵御窗口消费。技能作为法术行动收尾。"
+      ],
+      "branches": [
+        "独有牌校验/代价属于技能框架；治疗上限由真实 Heal 规则决定，不将2强制显示为实际净增。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "按定义与通用技能代价校验消费独有牌；handler 不额外丢牌或付能量。无后续技能专属选择可撤销已治疗结果。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "选牌候选私有，提交消耗的牌、目标与实际治疗变化公开；未打出手牌不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 498
+        },
+        {
+          "file": "internal/engine/player/saintess/module.go",
+          "line": 94
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 63
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/adventurer/adventurer_priest_rules_regression_test.go",
+        "internal/engine/player/assassin/assassin_backlash_regression_test.go",
+        "internal/engine/player/assassin/role_skill_bugfix_regression_test.go",
+        "internal/engine/player/bard/bard_regression_test.go",
+        "internal/engine/player/blade_master/blademaster_response_regression_test.go",
+        "internal/engine/player/blood_priestess/blood_priestess_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "healing_light",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 1,
+          "require_exclusive": true
+        },
+        "runtime": "独有牌由框架提交时消费；不按目标个数重复收费，无角色专属后续取消窗口。"
+      },
+      "flow": [
+        "圣女在法术行动选择至多3名不重复合法角色，提交治愈之光及匹配独有牌。",
+        "框架通过代价校验后公开并消费技能牌，handler 依提交目标逐一增加1治疗。",
+        "没有分配3点的数字输入；所选每人固定1，处理完进入法术行动结束。"
+      ],
+      "branches": [
+        "选择1/2/3人都固定每人1；不能把未选目标当作“剩余治疗”自动补给。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "独有牌由框架提交时消费；不按目标个数重复收费，无角色专属后续取消窗口。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "本人见未提交技能牌；目标集合、消耗的牌和各人的实际治疗变化公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 487
+        },
+        {
+          "file": "internal/engine/player/saintess/module.go",
+          "line": 71
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 63
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "mercy",
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "1宝石在启动执行前支付，进入形态及水晶增加直接完成，不能在结果之后撤销。"
+      },
+      "flow": [
+        "圣女在启动窗口选择怜悯，框架先校验并扣1宝石；已经处于怜悯形态时不重复发动。",
+        "立即进入怜悯形态，角色手牌上限按形态覆盖为7；再按真实能量上限尝试增加1水晶。",
+        "返回当前启动/行动开始流程；没有技能专属目标、弃牌或确认链，不能把启动效果作为一次法术攻击。"
+      ],
+      "branches": [
+        "水晶已经达到容量时实际增加可为0，表现应取结算状态而不是固定+1。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "1宝石在启动执行前支付，进入形态及水晶增加直接完成，不能在结果之后撤销。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "形态、实际手牌上限与能量变化公开；不因上限改变而揭示手牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 518
+        },
+        {
+          "file": "internal/engine/player/saintess/module.go",
+          "line": 199
+        },
+        {
+          "file": "internal/engine/player/saintess/module.go",
+          "line": 219
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/saintess/saintess_config_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "saint_heal",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1
+        },
+        "runtime": "框架在 handler 前扣1水晶类资源；数字分配前已经支付。InterruptSaintHeal 只接受 CmdSelect，不提供 CmdCancel。"
+      },
+      "flow": [
+        "圣女提交圣疗并先付1水晶类费用，选1..3名不重复合法目标。",
+        "单目标直接给3；三目标直接各1；仅双目标进入 InterruptSaintHeal 的 saint_heal_allocate 数字分配。",
+        "双目标本人提交两个0..3整数，实际验证总和不超过3（允许不足3，也允许单项0），不是强制总和等于3。",
+        "按真实分配逐一治疗；追加1个 Any 额外行动并记本行动为法术，若有伤害先回 ActionEnd 归队，否则正常行动收尾。"
+      ],
+      "branches": [
+        "双目标 sum≤3 是代码事实，不能按规则文案改为 exact=3。",
+        "1人与3人没有数字分配弹窗。"
+      ],
+      "choice_types": [
+        "saint_heal_allocate"
+      ],
+      "payment_and_cancel": "框架在 handler 前扣1水晶类资源；数字分配前已经支付。InterruptSaintHeal 只接受 CmdSelect，不提供 CmdCancel。",
+      "cancel_policy": {
+        "deny": "双目标分配只接受合法 CmdSelect，取消报错且保持提示。",
+        "abort": "没有终止分配的角色分支。",
+        "decline": "无跳过圣疗分配。",
+        "back": "不能从数字分配返回已付费前。"
+      },
+      "visibility": "只有圣女能编辑数字分配；所有人见最终每人的实际治疗和获得额外行动，其他玩家不获得交互控件。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 508
+        },
+        {
+          "file": "internal/engine/player/saintess/module.go",
+          "line": 113
+        },
+        {
+          "file": "internal/engine/player/saintess/interrupt.go",
+          "line": 172
+        },
+        {
+          "file": "internal/engine/player/saintess/interrupt.go",
+          "line": 201
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/saintess/saintess_config_regression_test.go",
+        "internal/engine/skill_policy_mount_regression_test.go"
+      ]
+    }
+  ]
+}

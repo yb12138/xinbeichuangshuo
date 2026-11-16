@@ -10,7 +10,7 @@ const frontendPort = process.env.E2E_FRONTEND_PORT ?? '15173';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['room/**/*.real.test.ts'],
+  testMatch: ['room/**/*.real.test.ts', 'skills/**/*.real.test.ts'],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -24,7 +24,10 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {}),
+      },
     },
   ],
   webServer: [
@@ -35,7 +38,7 @@ export default defineConfig({
       env: {
         ...process.env,
         PORT: backendPort,
-        STARCUP_TEST_MODE: '1',
+        STARCUP_TEST_MODE: process.env.E2E_STARCUP_TEST_MODE ?? '1',
       },
       reuseExistingServer: false,
       timeout: 120_000,

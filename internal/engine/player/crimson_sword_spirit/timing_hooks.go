@@ -21,20 +21,25 @@ func afterApplyHook(rt player.HookRuntime, ctx player.TimingHookContext) player.
 }
 
 // healResistHook 血蔷薇庭院：场上效果在场期间，所有伤害均不可被治疗抵伤。
-func healResistHook(rt player.HookRuntime, ctx player.TimingHookContext) player.TimingHookResult {
-	if ctx.PendingDamage == nil || ctx.PendingDamage.IgnoreHeal {
-		return player.TimingHookResult{}
+func healingRestriction(players map[string]*model.Player, pd *model.PendingDamage) string {
+	if pd == nil {
+		return ""
 	}
-	for _, p := range rt.GetPlayers() {
+	for _, p := range players {
 		if p == nil || !player.IsCharacter(p, "crimson_sword_spirit") {
 			continue
 		}
 		for _, fc := range p.Field {
 			if fc != nil && fc.Mode == model.FieldEffect && fc.Effect == model.EffectRoseCourtyard {
-				ctx.PendingDamage.IgnoreHeal = true
-				return player.TimingHookResult{}
+				return "血蔷薇庭院：所有治疗暂时无法抵伤"
 			}
 		}
+	}
+	return ""
+}
+func healResistHook(rt player.HookRuntime, ctx player.TimingHookContext) player.TimingHookResult {
+	if ctx.PendingDamage != nil && !ctx.PendingDamage.IgnoreHeal && healingRestriction(rt.GetPlayers(), ctx.PendingDamage) != "" {
+		ctx.PendingDamage.IgnoreHeal = true
 	}
 	return player.TimingHookResult{}
 }

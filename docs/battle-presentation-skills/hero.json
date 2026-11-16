@@ -1,0 +1,361 @@
+{
+  "role_id": "hero",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "hero_calm_mind",
+      "flow": [
+        "主动攻击前确认移除4知性",
+        "挂载本次攻击不可应战",
+        "该攻击结束时再给个人水晶，不能提前到账"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2017
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 45,
+          "symbol": "starcup-engine/internal/engine/player/hero.postActionEndHook"
+        },
+        {
+          "file": "internal/engine/player/hero/module.go",
+          "line": 35
+        },
+        {
+          "file": "internal/engine/player/hero/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/hero/hero_audit_1105_regression_test.go",
+        "internal/engine/player/hero/hero_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "hero_dead_duel",
+      "flow": [
+        "自己承受法术伤害时可确认宝石费用",
+        "怒气+3并为本次实际士气损失挂载恒为1的修正",
+        "若本次没有士气损失则不制造1点损失"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2042
+        },
+        {
+          "file": "internal/engine/player/hero/module.go",
+          "line": 85
+        },
+        {
+          "file": "internal/engine/player/hero/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/hero/hero_regression_test.go",
+        "internal/engine/player/soul_sorcerer/soul_sorcerer_regression_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "hero_exhaustion",
+      "flow": [
+        "禁断之力发动后强制横置并追加攻击",
+        "手牌上限固定4，立即处理超限",
+        "持续至下次行动阶段开始，转正后插入3法术自伤"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2010
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 84,
+          "symbol": "starcup-engine/internal/engine/player/hero.turnStartExhaustionReleaseHook"
+        },
+        {
+          "file": "internal/engine/player/hero/module.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/player/hero/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 102
+        },
+        {
+          "file": "internal/engine/player/hero/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/hero/hero_skill_activated_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "hero_forbidden_power",
+      "flow": [
+        "主动攻击命中或未命中后的指定时点可发动并支付水晶",
+        "展示弃置全部手牌，按其中法术牌增加怒气",
+        "未命中按水牌加知性；命中按火牌加伤并插入同量自伤",
+        "随后强制进入精疲力竭流程"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1998
+        },
+        {
+          "file": "internal/engine/player/hero/module.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/player/hero/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/hero/hero_regression_test.go"
+      ],
+      "timing": [
+        "attack.hit",
+        "attack.miss"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "hero_heart",
+      "flow": [
+        "游戏初始自动获得2个人水晶",
+        "显示个人能量，不放入团队战绩区"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1981
+        },
+        {
+          "file": "internal/engine/player/hero/module.go",
+          "line": 79
+        },
+        {
+          "file": "internal/engine/player/hero/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "hero_roar",
+      "flow": [
+        "主动攻击前确认移除1怒气",
+        "选择摸0或1牌，先处理摸牌与超限",
+        "本次攻击伤害+2；未命中再+1知性"
+      ],
+      "choice_types": [
+        "hero_roar_draw"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1988
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 13,
+          "symbol": "starcup-engine/internal/engine/player/hero.damageCalculateHook"
+        },
+        {
+          "file": "internal/engine/player/hero/miss_hooks.go",
+          "line": 11,
+          "symbol": "starcup-engine/internal/engine/player/hero.attackMissHook"
+        },
+        {
+          "file": "internal/engine/player/hero/module.go",
+          "line": 31
+        },
+        {
+          "file": "internal/engine/player/hero/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/skill_handlers.go",
+          "line": 58
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/hero/hero_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "hero_roar_draw",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "hero_taunt",
+      "flow": [
+        "选择敌方目标并确认移除1怒气",
+        "挑衅场牌放到对手，自己知性+1",
+        "对手下次行动仅能主动攻击来源者，否则跳过",
+        "触发后移除挑衅，选项由引擎限制"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2027
+        },
+        {
+          "file": "internal/engine/player/hero/module.go",
+          "line": 84
+        },
+        {
+          "file": "internal/engine/player/hero/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/hero/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/hero/hero_audit_1105_regression_test.go",
+        "internal/engine/player/hero/hero_regression_test.go",
+        "internal/server/available_skill_adapter_placecard_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {}
+}

@@ -20,7 +20,7 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 
@@ -33,9 +33,11 @@ test.describe('archer snipe protocol harness', () => {
     await protocolHarness.bootGame(snipeScenario());
 
     await activatePanelSkill(page, ARCHER_SNipe_ID);
+    await selectTarget(page, 'enemy_1');
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: ARCHER_SNipe_ID,
+      targets: [{ target_user_id: 'enemy_1' }],
     });
   });
 

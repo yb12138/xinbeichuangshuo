@@ -28,20 +28,20 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 
 async function clickSkillChoiceOption(page: Page, index: number) {
   await page
-    .getByTestId('skill-branch-overlay')
+    .getByTestId('skill-choice-docked')
     .getByTestId(`branch-option-${index}`)
     .click();
 }
 
 async function clickSkillChoiceSkip(page: Page) {
   await page
-    .getByTestId('skill-branch-overlay')
+    .getByTestId('skill-choice-docked')
     .getByTestId('prompt-option-skip')
     .click();
 }

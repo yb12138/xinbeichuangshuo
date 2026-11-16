@@ -52,7 +52,7 @@ const holyLancerCharacter = characterView({
       title: '惩戒',
       description: '（弃1张法术牌［展示］）将其他角色的1点［治疗］转移给你，额外+1［攻击行动］。',
       type: 2, // 法术
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 1,
     },
     {
@@ -218,7 +218,7 @@ export function punishmentScenario(): ProtocolHarnessScenario {
       holyLancerAvailableSkill({
         id: HOLY_LANCER_PUNISHMENT_ID, title: '惩戒',
         cost_discards: 1, discard_type: 'Magic',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });

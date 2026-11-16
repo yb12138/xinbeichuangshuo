@@ -10,7 +10,8 @@ import (
 
 // 神官-5：神圣领域伤害分支文案为"目标角色"，可以指定自己。
 func TestPriestDivineDomain_DamageBranchCanTargetSelf(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
 	if err := game.AddPlayer("p1", "Priest", "priest", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -34,6 +35,7 @@ func TestPriestDivineDomain_DamageBranchCanTargetSelf(t *testing.T) {
 	idx := testutils.ChoiceIndexForTarget(t, ctx, "p1")
 	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p1", Type: model.CmdSelect, Selections: []int{idx}})
 
+	testutils.RequireSingleSkillTargetConfirmation(t, observer, "priest_divine_domain", "p1")
 	if p1.Heal != 1 {
 		t.Fatalf("expected priest to remove 1 heal, got %d", p1.Heal)
 	}

@@ -1,0 +1,469 @@
+{
+  "role_id": "holy_bow",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "hb_auto_fill",
+      "flow": [
+        "回合结束且本回合未特殊行动时可发动",
+        "先选真实支付资源；蓝水晶分支支付1，红宝石分支支付1并返个人水晶1",
+        "再选择获得对应数量信仰或治疗",
+        "先选付款后不能把收益步骤当成未支付的整体取消"
+      ],
+      "choice_types": [
+        "hb_auto_fill_gain",
+        "hb_auto_fill_resource"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2187
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 25,
+          "symbol": "starcup-engine/internal/engine/player/holy_bow.turnEndAutoFillHook"
+        },
+        {
+          "file": "internal/engine/player/holy_bow/module.go",
+          "line": 24
+        },
+        {
+          "file": "internal/engine/player/holy_bow/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 20
+        },
+        {
+          "file": "internal/engine/player/holy_bow/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_bow/holy_bow_regression_test.go",
+        "internal/server/action_flow_cause_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "hb_auto_fill_gain",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_auto_fill_resource",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "hb_heavenly_bow",
+      "flow": [
+        "开局自动给炮、水晶及治疗上限",
+        "主动非圣命格攻击按实际规则减伤",
+        "圣命格主动命中后信仰+1；分别显示来源与结果"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2140
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 61,
+          "symbol": "starcup-engine/internal/engine/player/holy_bow.damageCalculateHook"
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 76,
+          "symbol": "starcup-engine/internal/engine/player/holy_bow.postAttackHitHook"
+        },
+        {
+          "file": "internal/engine/player/holy_bow/module.go",
+          "line": 22
+        },
+        {
+          "file": "internal/engine/player/holy_bow/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 92
+        },
+        {
+          "file": "internal/engine/player/holy_bow/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_bow/heavenly_bow_skill_activated_test.go",
+        "internal/server/action_flow_cause_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "hb_holy_shard_storm",
+      "flow": [
+        "选2张同系攻击牌并展示弃置，再选攻击目标",
+        "引擎产生一张同系圣命格虚拟主动攻击并正常响应",
+        "未命中时可选择移除0–2治疗并选有足够手牌的队友",
+        "由队友本人弃对应数量，恢复该次攻击结束"
+      ],
+      "choice_types": [
+        "hb_holy_shard_combo",
+        "hb_holy_shard_miss_ally_target",
+        "hb_holy_shard_miss_confirm",
+        "hb_holy_shard_miss_x",
+        "hb_holy_shard_target",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2147
+        },
+        {
+          "file": "internal/engine/player/holy_bow/miss_hooks.go",
+          "line": 12,
+          "symbol": "starcup-engine/internal/engine/player/holy_bow.attackMissHook"
+        },
+        {
+          "file": "internal/engine/player/holy_bow/module.go",
+          "line": 25
+        },
+        {
+          "file": "internal/engine/player/holy_bow/choices.go",
+          "line": 19
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_bow/holy_bow_regression_test.go",
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go",
+        "internal/server/action_flow_cause_test.go",
+        "internal/server/elementalist_available_skills_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "hb_holy_shard_combo",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_holy_shard_miss_ally_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_holy_shard_miss_confirm",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_holy_shard_miss_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_holy_shard_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "system_discard_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "hb_light_burst",
+      "flow": [
+        "圣煌形态选择分支",
+        "分支①先摸1与处理超限，再移除1治疗、+1信仰、给另一我方角色治疗",
+        "分支②选X移除治疗、选X手牌弃置，再选至多X名满足手牌门槛的敌方",
+        "按所选数量Y确定各自Y+2攻击伤害，逐目标完成响应"
+      ],
+      "choice_types": [
+        "hb_light_burst_mode",
+        "hb_light_burst_mode_a_target",
+        "hb_light_burst_mode_b_discard",
+        "hb_light_burst_mode_b_targets",
+        "hb_light_burst_mode_b_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2161
+        },
+        {
+          "file": "internal/engine/player/holy_bow/module.go",
+          "line": 59
+        },
+        {
+          "file": "internal/engine/player/holy_bow/choices.go",
+          "line": 23
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_bow/holy_bow_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "hb_light_burst_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_light_burst_mode_a_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_light_burst_mode_b_discard",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_light_burst_mode_b_targets",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_light_burst_mode_b_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "hb_meteor_bullet",
+      "flow": [
+        "圣煌形态主动攻击前选择消耗治疗或信仰",
+        "先选一种支付资源，再选我方角色（包括本人）；此时不公开攻击对手为技能接收者，也尚未支付",
+        "确认合法目标后才扣1治疗或信仰，公开该接收者并给其1治疗，恢复原攻击"
+      ],
+      "choice_types": [
+        "hb_meteor_bullet_cost",
+        "hb_meteor_bullet_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2168
+        },
+        {
+          "file": "internal/engine/player/holy_bow/module.go",
+          "line": 60
+        },
+        {
+          "file": "internal/engine/player/holy_bow/choices.go",
+          "line": 1018
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/skill_handlers.go",
+          "line": 342
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_bow/holy_bow_regression_test.go",
+        "internal/engine/player/holy_bow/presentation_paths_meteor_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "hb_meteor_bullet_cost",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_meteor_bullet_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "hb_radiant_cannon",
+      "flow": [
+        "确认炮与4+实际士气落后值的信仰费用",
+        "全体依各自手牌数补到或弃到4，由实际持有者选弃",
+        "己方星杯+1后按服务端胜负与后续流程决定是否继续",
+        "选择士气调整的一方，最终结果与胜利以引擎顺序显示"
+      ],
+      "choice_types": [
+        "hb_radiant_cannon_side",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2180
+        },
+        {
+          "file": "internal/engine/player/holy_bow/module.go",
+          "line": 61
+        },
+        {
+          "file": "internal/engine/player/holy_bow/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_bow/holy_bow_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "hb_radiant_cannon_side",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "system_discard_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "hb_radiant_descent",
+      "flow": [
+        "选择消耗2治疗或2信仰并确认",
+        "进入圣煌形态并增加额外法术行动",
+        "持续显示形态限制；执行特殊行动时退出并获得1治疗"
+      ],
+      "choice_types": [
+        "hb_radiant_descent_cost",
+        "hb_radiant_descent_pick"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2154
+        },
+        {
+          "file": "internal/engine/player/holy_bow/module.go",
+          "line": 58
+        },
+        {
+          "file": "internal/engine/player/holy_bow/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_bow/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_bow/holy_bow_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "hb_radiant_descent_cost",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "hb_radiant_descent_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "hb_holy_shard_miss_confirm": "历史确认步骤：当前attackMissHook从holyShardMissStepX开始，X步骤包含可不发动语义，不先进入本确认"
+  }
+}

@@ -78,7 +78,7 @@ function glyphElement(element: string): string {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 8, 15, 0.85);
+  background: var(--sc-scrim);
   padding:
     max(16px, calc(var(--safe-top, 0px) + 8px))
     max(16px, calc(var(--safe-right, 0px) + 8px))
@@ -91,14 +91,12 @@ function glyphElement(element: string): string {
   width: min(860px, calc(100 * var(--vw, 1vw) - 40px));
   max-height: calc(100 * var(--vh, 1vh) - 40px);
   overflow: auto;
-  border-radius: 14px;
-  border: 1px solid rgba(146, 183, 207, 0.42);
-  background:
-    linear-gradient(180deg, rgba(9, 20, 34, 0.96), rgba(6, 14, 24, 0.97));
-  box-shadow:
-    0 18px 34px rgba(2, 8, 18, 0.52),
-    inset 0 1px 0 rgba(236, 246, 254, 0.12);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-line);
+  background: var(--sc-surface);
+  box-shadow: var(--sc-frame-shadow);
   padding: 10px;
+  color: var(--sc-paper);
 }
 
 .prompt-fraud-dialog {
@@ -115,7 +113,7 @@ function glyphElement(element: string): string {
 .prompt-fraud-title {
   font-size: 13px;
   line-height: 1.4;
-  color: rgba(225, 238, 249, 0.96);
+  color: var(--sc-paper);
   text-align: center;
   letter-spacing: 0.01em;
 }

@@ -11,9 +11,9 @@ test.describe('fighter bullet protocol harness', () => {
     await protocolHarness.bootGame(bulletScenario());
 
     await protocolHarness.pushServerMessage(bulletConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -26,9 +26,9 @@ test.describe('fighter bullet protocol harness', () => {
     await protocolHarness.bootGame(bulletScenario());
 
     await protocolHarness.pushServerMessage(bulletConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('prompt-option-skip')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -43,9 +43,9 @@ test.describe('fighter bullet protocol harness', () => {
 
     // 1. 发动确认
     await protocolHarness.pushServerMessage(bulletConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -71,7 +71,7 @@ test.describe('fighter bullet protocol harness', () => {
     // 1. 发动确认
     await protocolHarness.pushServerMessage(bulletConfirmPrompt());
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({

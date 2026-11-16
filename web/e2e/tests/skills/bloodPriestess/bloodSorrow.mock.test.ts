@@ -4,6 +4,7 @@ import {
   ENEMY_PLAYER_ID,
   bloodSorrowBranchPrompt,
   bloodSorrowScenario,
+  bloodSorrowStartupPrompt,
   bloodSorrowTargetPrompt,
 } from '../../../scenarios/bloodPriestess';
 
@@ -13,13 +14,9 @@ test.describe('blood priestess blood sorrow protocol harness', () => {
     await protocolHarness.bootGame(bloodSorrowScenario());
 
 
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${BP_BLOOD_SORROW_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: BP_BLOOD_SORROW_SKILL_ID,
-    });
+    await protocolHarness.pushServerMessage(bloodSorrowStartupPrompt());
+    await page.getByTestId('decision-confirm-btn').click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
 
     // Branch selection: 转移 = option_indexes[1]
     await protocolHarness.pushServerMessage(bloodSorrowBranchPrompt());
@@ -43,13 +40,9 @@ test.describe('blood priestess blood sorrow protocol harness', () => {
   // 不再下发目标选择 prompt。本用例只验证 branch select 提交移除即流程结束。
   test('blood sorrow: choose remove (no target prompt)', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(bloodSorrowScenario());
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${BP_BLOOD_SORROW_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: BP_BLOOD_SORROW_SKILL_ID,
-    });
+    await protocolHarness.pushServerMessage(bloodSorrowStartupPrompt());
+    await page.getByTestId('decision-confirm-btn').click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
 
     // Branch selection: 移除 = option_indexes[0]
     await protocolHarness.pushServerMessage(bloodSorrowBranchPrompt());
@@ -63,15 +56,11 @@ test.describe('blood priestess blood sorrow protocol harness', () => {
     // 当前 harness 里不会继续下发下一步 prompt，校验提交成功即可。
   });
 
-  test('blood sorrow: skip', async ({ page, protocolHarness }) => {
+  test('blood sorrow: committed mode cannot cancel and selects remove', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(bloodSorrowScenario());
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${BP_BLOOD_SORROW_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: BP_BLOOD_SORROW_SKILL_ID,
-    });
+    await protocolHarness.pushServerMessage(bloodSorrowStartupPrompt());
+    await page.getByTestId('decision-confirm-btn').click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
 
     await protocolHarness.pushServerMessage(bloodSorrowBranchPrompt());
     await expect(page.getByTestId('decision-overlay')).toBeVisible();

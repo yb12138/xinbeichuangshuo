@@ -209,8 +209,18 @@ export function asuraComboDiscardPrompt(): WsMessage {
 // Shadow Gather (暗影凝聚) - 启动技能
 // ============================================================
 
+
+export function shadowGatherStartupPrompt(): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: MAGIC_SWORDMAN_PLAYER_ID, message: '请选择启动技能，或跳过',
+    options: [{ id: MAGIC_SWORDMAN_SHADOW_GATHER_ID, label: '暗影凝聚', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    min: 1, max: 1, presentation: { kind: 'skill_choice', layout: 'overlay', numeric_base: 0 },
+  } satisfies Prompt);
+}
+
 export function shadowGatherScenario(): ProtocolHarnessScenario {
   return magicSwordmanScenario({
+    turnStage: 'ActionStart',
     availableSkills: [
       magicSwordmanAvailableSkill({
         id: MAGIC_SWORDMAN_SHADOW_GATHER_ID, title: '暗影凝聚',

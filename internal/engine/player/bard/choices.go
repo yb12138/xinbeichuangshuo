@@ -579,6 +579,7 @@ func handleDissonanceTarget(rt engineplayer.ChoiceRuntime, ctxData map[string]in
 		OptionIndexes: []int{selectionIndex},
 		TargetIDs:     []string{targetID},
 	})
+	rt.ConfirmSkillTargets(user.ID, "bd_dissonance_chord", []string{targetID}, false)
 	if mode == 0 {
 		if n > 0 {
 			rt.DrawCards(user.ID, n)
@@ -815,7 +816,7 @@ func handleRousingTargets(rt engineplayer.ChoiceRuntime, ctxData map[string]inte
 		rt.AddPendingDamage(model.PendingDamage{SourceID: bard.ID, TargetID: targetID, Damage: 1, DamageType: model.MagicAttack})
 	}
 	rt.Log(fmt.Sprintf("%s 发动 [激昂狂想曲]（%s 触发）：对2名目标各造成1点法术伤害", bard.Name, holder.Name))
-	engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_rousing_rhapsody", holder.ID, bard.ID)
+	engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_rousing_rhapsody", selected...)
 	resolveBardForbiddenVerseAfterSong(rt, bard, "激昂狂想曲")
 	rt.PopInterrupt()
 	if rt.GetPendingInterrupt() == nil {
@@ -872,7 +873,7 @@ func handleRousingDiscardCards(rt engineplayer.ChoiceRuntime, ctxData map[string
 	rt.NotifyCardRevealed(holder.ID, removed, "discard")
 	rt.AppendToDiscard(removed)
 	rt.Log(fmt.Sprintf("%s 发动 [激昂狂想曲]（%s 触发）：选择弃2张牌", bard.Name, holder.Name))
-	engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_rousing_rhapsody", holder.ID, bard.ID)
+	engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_rousing_rhapsody", holder.ID)
 	resolveBardForbiddenVerseAfterSong(rt, bard, "激昂狂想曲")
 	rt.PopInterrupt()
 	if rt.GetPendingInterrupt() == nil {
@@ -980,7 +981,7 @@ func handleVictoryMode(rt engineplayer.ChoiceRuntime, ctxData map[string]interfa
 		addCampResource(rt, camp, "gem")
 		rt.Heal(holder.ID, 1)
 		rt.Log(fmt.Sprintf("%s 发动 [胜利交响诗]（%s 触发）：我方战绩区+1宝石，%s+1治疗", bard.Name, holder.Name, holder.Name))
-		engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_victory_symphony", holder.ID, bard.ID)
+		engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_victory_symphony", holder.ID)
 	default:
 		return fmt.Errorf("无效的选项索引: %d", selectionIndex)
 	}
@@ -1035,7 +1036,7 @@ func handleVictoryExtractStone(rt engineplayer.ChoiceRuntime, ctxData map[string
 		addCrystal = engineplayer.AddPlayerCrystalCapped(holder, addCrystal, maxEnergy)
 	}
 	rt.Log(fmt.Sprintf("%s 发动 [胜利交响诗]（%s 触发）：提炼1个星石为个人能量（+%d宝石 +%d水晶）", bard.Name, holder.Name, addGem, addCrystal))
-	engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_victory_symphony", holder.ID, bard.ID)
+	engineplayer.NotifySkillActivated(rt, bard, holder.ID, "bd_victory_symphony", holder.ID)
 	resolveBardForbiddenVerseAfterSong(rt, bard, "胜利交响诗")
 	rt.PopInterrupt()
 	if rt.GetPendingInterrupt() == nil {
@@ -1324,6 +1325,12 @@ func resolveBardForbiddenVerseAfterSong(rt engineplayer.ChoiceRuntime, bard *mod
 	if bard == nil {
 		return
 	}
+	rt.WithSkillCause("bd_forbidden_verse", bard.ID, func() {
+		applyBardForbiddenVerse(rt, bard, songName)
+	})
+}
+
+func applyBardForbiddenVerse(rt engineplayer.ChoiceRuntime, bard *model.Player, songName string) {
 	engineplayer.EnsurePlayerTokensMap(bard)
 	engineplayer.NotifySkillActivated(rt, bard, bard.ID, "bd_forbidden_verse", bard.ID)
 	if bardInspiration(bard) < bardInspirationCap {

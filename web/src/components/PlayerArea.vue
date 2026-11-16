@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormPortraitGlow from './FormPortraitGlow.vue'
 import { stagePortalTarget, stageViewport, toStagePx } from '../composables/useStageScale'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -13,19 +14,21 @@ import BattleMarkIcon from './marks/BattleMarkIcon.vue'
 import CoverCard from './card/CoverCard.vue'
 import { seatCoverMarks, seatTokenMarks } from '../constants/seatMarks'
 import { seatPersistentEffects } from '../constants/persistentEffects'
-import { FORM_DISPLAY } from '../constants/forms'
-import { characterArtSrc, characterFullCardSrc } from '../constants/characterArt'
+import { cannotBeActiveAttackTarget, hasFieldEffect, STEALTH_FORM } from '../constants/skillTargetRules'
+import { portraitForm } from '../constants/forms'
+import { characterArtSrc, characterFullCardSrc, playerArtSrc } from '../constants/characterArt'
 
 const battleFxStore = useBattleFxStore()
 const battleReviewStore = useBattleReviewStore()
 const interruptStore = useInterruptStore()
 const uiStore = useUiStore()
 const { damageEffects } = storeToRefs(battleFxStore)
-const { currentPrompt, actionMode, selectedHandIndexForAction, skillMode, counterFlowStage } = storeToRefs(interruptStore)
+const { presentedPrompt: currentPrompt, actionMode, selectedHandIndexForAction, skillMode, counterFlowStage } = storeToRefs(interruptStore)
 const { skillModalCharacterId } = storeToRefs(uiStore)
 const { getCharacter, getRoleDisplayName, isPromptForMe } = useBattleInteractionState()
 
 const props = defineProps<{
+  animateForm?: boolean
   player: PlayerView
   isMe?: boolean
   isOpponent?: boolean
@@ -55,21 +58,14 @@ const charInfo = computed(() => (props.player.role ? getCharacter(props.player.r
 const roleDisplayName = computed(() => getRoleDisplayName(props.player.role))
 const playerDisplayName = computed(() => props.player.name || props.player.id)
 
-// 座位用裁掉原卡框的插画；加载失败时先回退到完整卡图，再失败才显示占位
-const useFullCardFallback = ref(false)
-const characterImageSrc = computed(() => (useFullCardFallback.value ? characterFullCardSrc(props.player.role) : characterArtSrc(props.player.role)))
-
-const showCharacterImage = ref(true)
-watch(() => props.player.role, () => {
-  showCharacterImage.value = true
-  useFullCardFallback.value = false
-})
+const portraitSources = computed(() => [...new Set([
+  playerArtSrc(props.player), characterArtSrc(props.player.role), characterFullCardSrc(props.player.role),
+])].filter(Boolean))
+const portraitIndex = ref(0)
+const characterImageSrc = computed(() => portraitSources.value[portraitIndex.value])
+watch(() => playerArtSrc(props.player), () => { portraitIndex.value = 0 })
 function onCharImageError() {
-  if (!useFullCardFallback.value) {
-    useFullCardFallback.value = true
-    return
-  }
-  showCharacterImage.value = false
+  portraitIndex.value++
 }
 
 function openSkillModal(event?: MouseEvent) {
@@ -187,7 +183,7 @@ const activeOverlays = computed(() => {
 })
 
 const hasStealth = computed(() =>
-  props.player.field?.some(fc => fc.mode === 'Effect' && fc.effect === 'Stealth') ?? false
+  props.player.form === STEALTH_FORM || hasFieldEffect(props.player, 'Stealth')
 )
 
 // 需要显示图标的状态效果（排除场地效果）
@@ -283,7 +279,7 @@ const portraitBadges = computed(() => {
 
 // 当前玩家身上的伤害特效（暴血）
 const myDamageEffects = computed(() =>
-  damageEffects.value.filter(d => d.targetId === props.player.id)
+  uiStore.stageOverlayEnabled ? [] : damageEffects.value.filter(d => d.targetId === props.player.id)
 )
 
 
@@ -330,35 +326,14 @@ const allIndicators = computed(() => tokenIndicators.value)
 /** 持续中的公开效果（凋零、额外回合、下击加伤……）：比普通指示物醒目，悬停看规则。 */
 const persistentEffects = computed(() => seatPersistentEffects(props.player))
 
-/** 未登记形态的光环色（与舞台形态动画的默认色一致）。 */
-const FORM_FALLBACK_ACCENT = '#ffb15c'
-
-const formIndicator = computed(() => {
-  const form = props.player.form
-  if (!form) return null
-  const cfg = FORM_DISPLAY[form]
-  if (!cfg) {
-    return {
-      key: form,
-      label: '形态',
-      cls: 'bg-gray-700/70 text-gray-100 border-gray-500/40',
-      accent: FORM_FALLBACK_ACCENT,
-    }
-  }
-  return {
-    key: form,
-    label: cfg.label,
-    cls: cfg.cls,
-    accent: cfg.accent,
-  }
-})
+const formIndicator = computed(() => portraitForm(props.player.role, props.player.form))
 
 const showStealthBlockedHint = computed(() => {
   if (props.selectable) return false
   if (!props.isOpponent) return false
   if (actionMode.value !== 'attack') return false
   if (selectedHandIndexForAction.value === null) return false
-  return !!props.player.field?.some((fc) => fc.mode === 'Effect' && fc.effect === 'Stealth')
+  return hasStealth.value && cannotBeActiveAttackTarget(props.player)
 })
 
 const targetDebugEnabled = computed(() => {
@@ -388,7 +363,7 @@ function logTargetDebug(stage: string, payload?: Record<string, unknown>) {
   )
 }
 
-function handleClick(e: MouseEvent) {
+function handleClick(e: MouseEvent | KeyboardEvent) {
   logTargetDebug('click_received')
   if (props.selectable) {
     // 点击技能按钮不触发选目标
@@ -401,6 +376,12 @@ function handleClick(e: MouseEvent) {
     return
   }
   logTargetDebug('click_blocked_not_selectable')
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (!props.selectable || event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return
+  event.preventDefault()
+  handleClick(event)
 }
 </script>
 
@@ -415,7 +396,6 @@ function handleClick(e: MouseEvent) {
       isMe ? 'player-area--me' : '',
       isActive ? 'player-area--active' : '',
       isTargetBlocked ? 'player-area--target-blocked' : '',
-      showStealthBlockedHint && !isActive ? 'opacity-60 grayscale saturate-75' : '',
       hasStealth ? 'player-area--stealth' : '',
       selectable ? 'player-area--targetable cursor-pointer hover:scale-[1.03]' : '',
       selected ? 'player-area--selected' : '',
@@ -423,18 +403,24 @@ function handleClick(e: MouseEvent) {
     ]"
     :style="formIndicator ? { '--form-accent': formIndicator.accent } : undefined"
     :data-testid="`player-area-${player.id}${testIdSuffix ? `-${testIdSuffix}` : ''}`"
+    :role="selectable ? 'button' : undefined"
+    :tabindex="selectable ? 0 : undefined"
+    :aria-label="selectable ? `选择${player.name || player.id}` : undefined"
+    :aria-pressed="selectable ? !!selected : undefined"
     @click="handleClick"
+    @keydown="handleKeydown"
   >
     <!-- 形态常驻光环：处于形态期间一直包裹座位，脱离形态即消失 -->
-    <div v-if="formIndicator" class="seat-form-aura" data-testid="seat-form-aura" />
+    <FormPortraitGlow :accent="formIndicator?.accent" :animate="animateForm" data-testid="seat-form-aura" />
 
     <!-- 立绘区：填满名牌条以上的空间 -->
     <div class="seat-portrait">
       <img
-        v-if="characterImageSrc && showCharacterImage"
+        v-if="characterImageSrc"
         :src="characterImageSrc"
         :alt="charInfo?.name || player.name"
         class="character-portrait-fill"
+        :class="{ 'stealth-blocked-art': showStealthBlockedHint && !isActive }"
         @error="onCharImageError"
       >
       <div
@@ -459,8 +445,8 @@ function handleClick(e: MouseEvent) {
       />
 
       <div class="player-state-badges">
+        <span v-if="isActive" class="seat-active-turn" title="当前行动">当前行动</span>
         <span v-if="isMe" class="player-state-badge player-state-badge--me">你</span>
-        <span v-if="isActive" class="player-state-badge player-state-badge--active">当前行动</span>
         <span v-if="selectable" class="player-state-badge player-state-badge--targetable">可选</span>
       </div>
 
@@ -562,6 +548,9 @@ function handleClick(e: MouseEvent) {
     </div>
 
     <div class="player-overlay">
+      <div class="mobile-seat-meta">
+        <span>{{ campLabel }}</span><span v-if="turnOrder"> / {{ String(turnOrder).padStart(2, '0') }}</span>
+      </div>
       <!-- 阵营色名牌条 -->
       <div class="player-overlay-title-row">
         <span class="sr-only">{{ campLabel }}</span>
@@ -572,7 +561,7 @@ function handleClick(e: MouseEvent) {
           class="btn-show-skills"
           @click.stop="openSkillModal($event)"
         >
-          技能
+          <span>技能</span>
         </button>
       </div>
 
@@ -672,7 +661,9 @@ function handleClick(e: MouseEvent) {
 </template>
 
 <style scoped>
-/* ===== 座位卡：黑漆底板 + 镀铬细边框（颜色只取 battle-theme.css 的 --bt-*） ===== */
+.mobile-seat-meta { display: none; }
+
+/* ===== 座位卡：暗绿底板、旧铜边和清楚的规则标记 ===== */
 .player-area {
   padding: 0;
   isolation: isolate;
@@ -719,18 +710,17 @@ function handleClick(e: MouseEvent) {
 .seat-corner--bl { bottom: -2px; left: -2px; border-bottom-width: 1.5px; border-left-width: 1.5px; border-bottom-left-radius: 3px; }
 .seat-corner--br { bottom: -2px; right: -2px; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 3px; }
 
-/* ===== 状态：当前行动（金框）/ 可选（冷光）/ 选中 / 我 ===== */
+/* ===== 状态：当前行动实线 / 可选虚线 / 选中双框 / 我 ===== */
 .player-area--me {
   border-color: var(--bt-chrome);
 }
 
-/* GameBoard 会把 --active 座位的 box-shadow 清空，这里用 !important 保住金色光晕 */
+/* GameBoard 会清空 active 座位阴影，保留当前行动的窄铜框。 */
 .player-area--active {
   border-color: var(--bt-active) !important;
   box-shadow:
     0 0 0 1px var(--bt-active),
-    0 0 14px var(--bt-active-glow),
-    0 0 26px var(--bt-active-glow) !important;
+    0 5px 12px rgba(0, 0, 0, 0.4) !important;
 }
 
 .player-area--active .seat-frame {
@@ -743,9 +733,8 @@ function handleClick(e: MouseEvent) {
 
 .player-area--targetable {
   border-color: var(--bt-select);
-  box-shadow:
-    0 0 0 1px var(--bt-select-glow),
-    0 0 14px var(--bt-select-glow);
+  border-style: dashed;
+  box-shadow: 0 0 0 1px var(--bt-bg-0), 0 5px 12px rgba(0, 0, 0, 0.35);
 }
 
 .player-area--targetable .seat-corner {
@@ -753,12 +742,13 @@ function handleClick(e: MouseEvent) {
 }
 
 .player-area--selected {
-  transform: scale(1.05);
+  transform: scale(1.015);
   border-color: var(--bt-select) !important;
+  border-style: solid;
   box-shadow:
     0 0 0 1px var(--bt-select),
-    0 0 16px var(--bt-select-glow),
-    0 0 28px var(--bt-select-glow);
+    inset 0 0 0 2px var(--bt-select),
+    0 6px 12px rgba(0, 0, 0, 0.45);
 }
 
 .player-area--selected .seat-frame,
@@ -766,45 +756,24 @@ function handleClick(e: MouseEvent) {
   border-color: var(--bt-select);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .player-area--active {
-    animation: seatActiveGlow 2.4s ease-in-out infinite;
-  }
-
-  .player-area--selected {
-    animation: seatSelectGlow 1.8s ease-in-out infinite;
-  }
-}
-
-@keyframes seatActiveGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 1px var(--bt-active), 0 0 10px var(--bt-active-glow), 0 0 20px var(--bt-active-glow);
-  }
-  50% {
-    box-shadow: 0 0 0 1px var(--bt-active), 0 0 18px var(--bt-active-glow), 0 0 32px var(--bt-active-glow);
-  }
-}
-
-@keyframes seatSelectGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 1px var(--bt-select), 0 0 12px var(--bt-select-glow), 0 0 22px var(--bt-select-glow);
-  }
-  50% {
-    box-shadow: 0 0 0 1px var(--bt-select), 0 0 20px var(--bt-select-glow), 0 0 34px var(--bt-select-glow);
-  }
-}
-
 .player-area--target-blocked {
-  filter: grayscale(0.35) saturate(0.72) brightness(0.82);
+  border-style: dashed;
 }
 
-/* 潜行整卡变灰 */
-.player-area--stealth {
+.player-area--target-blocked .character-portrait-fill {
+  filter: grayscale(0.25) saturate(0.6) brightness(0.86);
+}
+
+.player-area--stealth:not(.player-area--active) .character-portrait-fill {
   filter: grayscale(0.7) brightness(0.85);
 }
 
-.player-area--active.player-area--target-blocked,
-.player-area--active.player-area--stealth {
+.player-area--stealth .character-portrait-fill.stealth-blocked-art {
+  opacity: .6;
+  filter: grayscale(1) brightness(.85);
+}
+
+.player-area--active.player-area--target-blocked .character-portrait-fill {
   filter: none;
 }
 
@@ -859,17 +828,12 @@ function handleClick(e: MouseEvent) {
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
+  /* 状态一直存在时只保留静态色纹，避免六个座位同时转动。 */
+  animation: none !important;
+  opacity: 0.22 !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .effect-overlay-layer {
-    animation: none !important;
-  }
-}
-
-/* ===== 状态小徽章（你 / 当前行动 / 可选） ===== */
+/* ===== 状态小徽章（你 / 可选） ===== */
 .player-state-badges {
   position: absolute;
   top: 5px;
@@ -901,13 +865,21 @@ function handleClick(e: MouseEvent) {
   color: var(--bt-chrome-hi);
 }
 
-.player-state-badge--active {
-  border-color: var(--bt-active);
+.seat-active-turn {
+  flex: none;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: var(--bt-panel);
   color: var(--bt-active);
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .player-state-badge--targetable {
   border-color: var(--bt-select);
+  border-style: dashed;
   color: var(--bt-select);
 }
 
@@ -956,7 +928,7 @@ function handleClick(e: MouseEvent) {
   flex-shrink: 0;
 }
 
-/* 行动序号：镀铬圆章 + 衬线数字 */
+/* 行动序号：铜色圆章 + 衬线数字 */
 .player-portrait-badge--turn-order {
   min-width: 22px;
   justify-content: center;
@@ -978,7 +950,7 @@ function handleClick(e: MouseEvent) {
 
 .player-portrait-badge--fighter-hundred-dragon-source,
 .player-portrait-badge--blood-shared-life-source {
-  box-shadow: 0 0 0 1px var(--bt-bg-0), 0 0 8px var(--bt-red-soft);
+  box-shadow: 0 0 0 1px var(--bt-bg-0);
 }
 
 .player-portrait-badge--fighter-hundred-dragon-bound,
@@ -1003,19 +975,12 @@ function handleClick(e: MouseEvent) {
   pointer-events: auto;
 }
 
-/* 持续效果：金色描边 + 缓慢呼吸光，区别于静态计数指示物。 */
-.seat-chip--effect {
-  color: #fff3d0;
-  border-color: rgba(227, 196, 106, 0.7);
-  background: linear-gradient(180deg, rgba(92, 70, 24, 0.85), rgba(40, 30, 10, 0.9));
-  animation: seat-effect-glow 2.4s ease-in-out infinite;
-}
-@keyframes seat-effect-glow {
-  0%, 100% { box-shadow: 0 0 0 rgba(227, 196, 106, 0); }
-  50% { box-shadow: 0 0 8px rgba(227, 196, 106, 0.55); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .seat-chip--effect { animation: none; }
+/* 持续效果通过铜色实边区别于计数指示物，无常驻呼吸光。 */
+.seat-chip.seat-chip--effect {
+  color: var(--bt-paper-light);
+  border-color: var(--bt-chrome);
+  border-left-width: 3px;
+  background: var(--bt-panel-raised);
 }
 .seat-chip {
   display: inline-flex;
@@ -1043,34 +1008,9 @@ function handleClick(e: MouseEvent) {
 }
 
 .player-area--in-form .form-badge {
-  border-color: var(--form-accent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--form-accent) 45%, #120c06), rgba(16, 10, 6, 0.92));
-  color: #fff;
-  text-shadow: 0 0 4px var(--form-accent);
-}
-
-/* ===== 形态常驻光环：内发光描边，压在立绘与名牌之上，不吃点击 ===== */
-.seat-form-aura {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  border-radius: inherit;
-  border: 1.5px solid color-mix(in srgb, var(--form-accent) 85%, #fff);
-  box-shadow:
-    inset 0 0 12px color-mix(in srgb, var(--form-accent) 55%, transparent),
-    inset 0 0 26px color-mix(in srgb, var(--form-accent) 22%, transparent);
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .seat-form-aura {
-    animation: seat-form-breathe 2.6s ease-in-out infinite;
-  }
-}
-
-@keyframes seat-form-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
+  border-color: color-mix(in srgb, var(--form-accent) 65%, var(--bt-chrome-mid));
+  background: color-mix(in srgb, var(--form-accent) 16%, var(--bt-bg-0));
+  color: var(--bt-text);
 }
 
 .player-overlay-resource,
@@ -1120,7 +1060,7 @@ function handleClick(e: MouseEvent) {
   position: absolute;
   inset: -14px -24px;
   z-index: -1;
-  background: radial-gradient(closest-side, rgba(3, 7, 16, 0.92), rgba(3, 7, 16, 0.72) 60%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--sc-ink) 96%, transparent), color-mix(in srgb, var(--sc-ink) 80%, transparent) 60%, transparent);
   filter: blur(4px);
 }
 
@@ -1143,7 +1083,7 @@ function handleClick(e: MouseEvent) {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  color: #eef3fb;
+  color: var(--bt-text);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -1153,12 +1093,12 @@ function handleClick(e: MouseEvent) {
 
 .seat-cover-popover__count {
   margin-left: -4px;
-  color: rgba(210, 225, 245, 0.85);
+  color: var(--bt-text-sub);
   font-variant-numeric: tabular-nums;
 }
 
 .seat-cover-popover__sub {
-  color: rgba(170, 192, 222, 0.7);
+  color: var(--bt-text-sub);
   font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.04em;
@@ -1193,7 +1133,7 @@ function handleClick(e: MouseEvent) {
 }
 .seat-mark-pip--on {
   background: var(--bt-chrome-hi);
-  box-shadow: 0 0 3px var(--bt-select-glow);
+  box-shadow: none;
 }
 
 .seat-chip--gem,
@@ -1277,13 +1217,16 @@ function handleClick(e: MouseEvent) {
   background: linear-gradient(180deg, var(--bt-red), var(--bt-red-soft));
 }
 
+.player-area--in-form .player-overlay-title-row { background: #171c25; }
+
 .player-overlay-role {
   min-width: 0;
   font-size: 12px;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--bt-text);
+  color: var(--portrait-name-color, var(--bt-text));
+  font-family: var(--font-ui-title);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1405,7 +1348,7 @@ function handleClick(e: MouseEvent) {
   font-weight: 900;
   font-family: var(--bt-font-num);
   color: var(--bt-danger);
-  text-shadow: 0 0 8px var(--bt-red-soft), 0 1px 2px var(--bt-bg-0);
+  text-shadow: 0 1px 2px var(--bt-bg-0);
   animation: numberPop 0.44s ease-out;
 }
 .damage-splash {
@@ -1434,6 +1377,30 @@ function handleClick(e: MouseEvent) {
 @keyframes effectSealRotate {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-area,
+  .seat-frame,
+  .seat-corner,
+  .btn-show-skills {
+    transition: none !important;
+  }
+
+  .player-area--selected,
+  .player-area--targetable:hover {
+    transform: none;
+  }
+
+  .damage-burst-inner,
+  .damage-number,
+  .damage-splash {
+    animation: none;
+  }
+
+  .damage-splash {
+    display: none;
+  }
 }
 
 /* ===== 尺寸断点（保持原有高度） ===== */
@@ -1528,6 +1495,10 @@ function handleClick(e: MouseEvent) {
   .player-overlay-role {
     font-size: 15px;
     letter-spacing: 0.02em;
+  }
+
+  .seat-active-turn {
+    font-size: 12px;
   }
 
   .btn-show-skills {

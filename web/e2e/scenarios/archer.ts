@@ -51,7 +51,7 @@ const archerCharacter = characterView({
       title: '狙击',
       description: '［水晶］目标角色手牌补到5张［强制］，额外+1［攻击行动］。',
       type: 2, // 法术(大招)
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
     {
@@ -67,7 +67,7 @@ const archerCharacter = characterView({
       title: '闪光陷阱',
       description: '对目标角色造成2点法术伤害③。',
       type: 2, // 法术(独有)
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
   ],
@@ -222,7 +222,7 @@ export function snipeScenario(): ProtocolHarnessScenario {
     availableSkills: [
       archerAvailableSkill({
         id: ARCHER_SNipe_ID, title: '狙击',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });

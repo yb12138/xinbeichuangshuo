@@ -24,11 +24,8 @@ type ArbiterDoomsdayHandler struct{ engineplayer.BaseHandler }
 
 type ArbiterBalanceHandler struct{ engineplayer.BaseHandler }
 
-func (h *ArbiterLawHandler) Execute(ctx *model.Context) error {
-	gained := engineplayer.AddPlayerCrystalWithCap(ctx.Game, ctx.User, 2)
-	ctx.Game.Log(fmt.Sprintf("%s 的 [仲裁法则] 生效，获得%d个蓝水晶", ctx.User.Name, gained))
-	return nil
-}
+// ApplyDefaults grants the starting crystals. Timing dispatch must never grant them again.
+func (*ArbiterLawHandler) CanUse(*model.Context) bool { return false }
 
 func (h *ArbiterJudgmentTideHandler) Execute(ctx *model.Context) error {
 	if ctx.EventCtx != nil && ctx.EventCtx.DamageVal != nil && *ctx.EventCtx.DamageVal <= 0 {

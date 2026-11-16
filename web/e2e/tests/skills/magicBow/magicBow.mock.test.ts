@@ -18,6 +18,7 @@ import {
   demonEyeScenario,
   demonEyeTargetPrompt,
   magicBowScenario,
+  magicBowStartupPrompt,
   magicPierceChargePrompt,
   magicPierceHitBonusPrompt,
   magicPierceHitChargePrompt,
@@ -59,8 +60,8 @@ test.describe('magic bow protocol harness', () => {
     });
 
     await protocolHarness.pushServerMessage(magicPierceResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -76,7 +77,7 @@ test.describe('magic bow protocol harness', () => {
 
     await protocolHarness.pushServerMessage(magicPierceHitBonusPrompt());
     await expect(page.getByTestId('decision-overlay')).toBeVisible();
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('decision-overlay').getByTestId('prompt-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -96,7 +97,7 @@ test.describe('magic bow protocol harness', () => {
 
     await protocolHarness.pushServerMessage(magicPierceHitBonusPrompt());
     await expect(page.getByTestId('decision-overlay')).toBeVisible();
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-1').click();
+    await page.getByTestId('decision-overlay').getByTestId('prompt-option-1').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],
@@ -153,8 +154,8 @@ test.describe('magic bow protocol harness', () => {
     await protocolHarness.bootGame(magicBowScenario());
 
     await protocolHarness.pushServerMessage(multiShotResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -180,10 +181,11 @@ test.describe('magic bow protocol harness', () => {
   test('charge: discard to four -> draw X -> multi-select charge cards (new simplified flow)', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(chargeScenario());
 
-    await activatePanelSkill(page, MB_CHARGE_SKILL_ID);
+    await protocolHarness.pushServerMessage(magicBowStartupPrompt(MB_CHARGE_SKILL_ID));
+    await page.getByTestId('decision-confirm-btn').click();
     await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: MB_CHARGE_SKILL_ID,
+      action_type: 'Select',
+      option_indexes: [0],
     });
 
     await protocolHarness.pushServerMessage(chargeDiscardPrompt());
@@ -214,10 +216,11 @@ test.describe('magic bow protocol harness', () => {
   test('demon eye branch 1: select discard target then charge one hand card', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(demonEyeScenario());
 
-    await activatePanelSkill(page, MB_DEMON_EYE_SKILL_ID);
+    await protocolHarness.pushServerMessage(magicBowStartupPrompt(MB_DEMON_EYE_SKILL_ID));
+    await page.getByTestId('decision-confirm-btn').click();
     await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: MB_DEMON_EYE_SKILL_ID,
+      action_type: 'Select',
+      option_indexes: [0],
     });
 
     await protocolHarness.pushServerMessage(demonEyeModePrompt());

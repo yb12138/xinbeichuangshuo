@@ -78,6 +78,11 @@ func (e *GameEngine) choiceSkillCause(actorID string) (skillID, ownerID string) 
 		p := e.State.Players[pid]
 		return p != nil && p.Character != nil && (spec.Role == "" || p.Character.ID == spec.Role)
 	}
+	// Song choices can be delegated to the ally carrying Eternal Movement.
+	// Resolve their effect under the bard who actually placed it.
+	if bardID, ok := data["bard_id"].(string); spec.Role == "bard" && ok && isOwner(bardID) {
+		return spec.SkillID, bardID
+	}
 	candidates := []string{actorID}
 	for _, key := range []string{"user_id", "actor_id", "player_id", "source_id"} {
 		if v, ok := data[key].(string); ok {

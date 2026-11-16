@@ -1,0 +1,155 @@
+{
+  "role_id": "assassin",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "backlash",
+      "flow": [
+        "暗杀者作为承受者到达 damage.resolved⑥时检查实际伤害：必须大于0、不是法术伤害、SourceID 非空且不是自己；被治疗完全抵掉、法术伤害或自伤均不触发。",
+        "原攻击伤害的治疗/实际摸牌处理后，反噬静默触发，来源始终取造成这次实际伤害的攻击者，不由暗杀者选新目标。",
+        "向该攻击者强制追加摸1张牌；这是普通强制摸牌，不是1点反击伤害，不能用治疗抵御。攻击者仍可触发自身摸牌前响应并在超限时执行 system_discard_cards，处理完返回原流程。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "无代价、无确认或取消；满足实际攻击伤害条件即自动执行。被迫摸牌方的强制超限弃牌不能取消，也不能把反噬解释成双方各自再次攻击。",
+      "visibility": "反噬发动者、被迫摸牌的来源攻击者和张数公开；新摸的具体牌只有该攻击者本人可见；普通爆牌是隐藏弃置，只公开数量和士气结果。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 427
+        },
+        {
+          "file": "internal/engine/player/assassin/skill_handlers.go",
+          "line": 19
+        },
+        {
+          "file": "internal/engine/player/assassin/skill_handlers.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/hand_overflow_resolution.go",
+          "line": 113
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/assassin/assassin_backlash_regression_test.go",
+        "internal/engine/player/fighter/fighter_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "water_shadow",
+      "flow": [
+        "仅在暗杀者本人正要摸正数张牌的 settle.draw 窗口检查：至少持有1张水系牌，且原行动不是购买/合成/提炼；即使潜行且有法术牌，缺水系牌仍不能发动。",
+        "先由本人确认可选响应技；确认后通用 system_discard_cards 仅列出水系牌，潜行时另列法术牌。至少选1张水系牌；非潜行不能额外选非水法术，潜行时最多额外选1张非水法术，水系法术按水牌计。",
+        "提交后 handler 校验重复索引/类型/数量，再实际移除并公开展示全部所选牌，通用恢复器将其加入弃牌堆；公开弃牌会触发对应封印，相关插入伤害按引擎时序处理。",
+        "恢复保存的原摸牌流程，原 DrawCount 不减：水影只是提前清手牌，不是减伤或取消摸牌。随后照常摸原定数量、处理超限与士气，再恢复原伤害或回合阶段。",
+        "响应窗口跳过或在尚未执行的技能弃牌步骤取消时，SkipResponse 恢复原 PendingDraw/伤害流程，不得卡住或重置剩余伤害摸牌。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "无能量费用；真正代价是在合法选择执行时公开弃掉X张水系及潜行可选的最多1张非水法术。确认发动但未提交牌可取消/跳过；已展示弃掉的牌不回手，不能用返回改变原伤害数量。",
+      "visibility": "选择候选与尚未提交牌只本人可见，实际弃牌是全部公开展示；潜行可追加的法术也公开。原摸牌的新牌只归本人，旁观者只见张数变化。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 438
+        },
+        {
+          "file": "internal/engine/player/assassin/skill_handlers.go",
+          "line": 53
+        },
+        {
+          "file": "internal/engine/player/assassin/skill_handlers.go",
+          "line": 75
+        },
+        {
+          "file": "internal/engine/player/assassin/skill_handlers.go",
+          "line": 89
+        },
+        {
+          "file": "internal/engine/runtime/skill/runtime.go",
+          "line": 206
+        },
+        {
+          "file": "internal/engine/discard_skill_runtime.go",
+          "line": 126
+        },
+        {
+          "file": "internal/engine/skill_flow_system_choices.go",
+          "line": 242
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/assassin/assassin_config_regression_test.go",
+        "internal/engine/player/assassin/assassin_water_shadow_skip_regression_test.go",
+        "internal/server/protocol_adapter_test.go"
+      ]
+    },
+    {
+      "skill_id": "stealth",
+      "flow": [
+        "本人回合启动窗口可选择潜行；CanUse 要求至少1宝石且当前未在潜行形态。跳过启动技不扣费，按启动窗口继续。",
+        "确认潜行时通用启动框架先扣1宝石，再由 StealthHandler 推出 assassin_stealth_draw：本人必须在“摸1张牌”“不摸牌”两个真实分支中选一个。",
+        "选摸牌：先登记 after_draw continuation，再 StartDraw(1)；允许该摸牌引发水影等响应和超限处理，全部完成才 applyStealth。选不摸：立即 applyStealth。两分支均进入潜行、横置、手牌上限−1并检查新上限，必要时强制隐藏弃牌。",
+        "潜行期间本人不能成为主动攻击目标；自己的主动攻击附加无法应战，并在 damage.source_deal 增加当前剩余宝石+水晶数的伤害（不把启动时已支付的宝石算回去），非主动/应战攻击不享受该增伤。",
+        "后续 ActionStart 的 release hook 在仍潜行且本次尚未使用启动技时清除形态并转正；当前回合已确认潜行时 HasUsedActionSkill 防止立刻被清除。恢复原等待阶段，不把“不摸牌”误认为撤销潜行。"
+      ],
+      "choice_types": [
+        "assassin_stealth_draw",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "确认启动技时即扣1宝石；不能用水晶替代宝石。后续“不摸牌”只是效果分支，不退还宝石；该分支提示未声明取消策略且 handler 只接受0/1，没有返回到启动确认的接口。进入潜行后因上限降低产生的强制弃牌不可取消。",
+      "visibility": "宝石消耗、是否摸牌、潜行形态/横置/上限、不能被主动攻击和增伤结果公开；摸到的1张牌与上限弃牌身份仅按本人/隐藏弃置视角处理，不能公开整手牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 455
+        },
+        {
+          "file": "internal/engine/player/assassin/skill_handlers.go",
+          "line": 169
+        },
+        {
+          "file": "internal/engine/player/assassin/skill_handlers.go",
+          "line": 182
+        },
+        {
+          "file": "internal/engine/player/assassin/choices.go",
+          "line": 49
+        },
+        {
+          "file": "internal/engine/player/assassin/flow_handlers.go",
+          "line": 13
+        },
+        {
+          "file": "internal/engine/player/assassin/hooks.go",
+          "line": 13
+        },
+        {
+          "file": "internal/engine/player/assassin/hooks.go",
+          "line": 33
+        },
+        {
+          "file": "internal/engine/player/assassin/hooks.go",
+          "line": 47
+        },
+        {
+          "file": "internal/engine/runtime/skill/runtime.go",
+          "line": 119
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/assassin/assassin_config_regression_test.go",
+        "internal/engine/player/magic_swordsman/combat_magic_role_fix_regression_test.go",
+        "internal/engine/test/stage_timing_regression_test.go",
+        "internal/server/state_view_indicators_test.go",
+        "web/src/components/__tests__/GameBoard.spec.ts",
+        "web/src/composables/__tests__/useBattleInteractionState.spec.ts",
+        "web/src/constants/__tests__/skillTargetRules.spec.ts",
+        "web/e2e/tests/skills/assassin/responseSkills.mock.test.ts"
+      ]
+    }
+  ]
+}

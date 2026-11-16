@@ -6,6 +6,8 @@
 
 对战页布局参考图：[`docs/battle_page_reference.png`](docs/battle_page_reference.png)（可编辑源文件 [`docs/battle_page_reference.html`](docs/battle_page_reference.html)）。
 
+完整对战表现与交互方案：[`流程规范`](docs/battle-presentation-flow-spec.md)、[`37角色／219技能逐项规格`](docs/battle-presentation-skills/)、[`覆盖与真实测试验收`](docs/battle-presentation-validation.md)、[`规则资料差异`](docs/battle-presentation-rule-differences.md)。
+
 ## 功能特性
 
 *   **纯后端逻辑**：Go 语言实现，无外部依赖。

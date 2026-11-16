@@ -5,6 +5,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"time"
 
 	"starcup-engine/internal/model"
 	"starcup-engine/internal/server/prompting"
@@ -39,6 +40,10 @@ func (r *Room) handleRegister(client *Client) {
 		return
 	}
 
+	if r.tutorial != nil {
+		r.sendRoomErrorToClient(client, "教学席位不可加入或已过期，请从新手教学重新开课")
+		return
+	}
 	if r.Started {
 		r.sendRoomEventToClient(client, RoomEvent{Action: "error", Message: "游戏已开始，无法加入"})
 		return
@@ -67,6 +72,7 @@ func (r *Room) handleRegister(client *Client) {
 
 	client.Room = r
 	r.Clients[client.PlayerID] = client
+	r.clearLobbyReadyLocked()
 	if r.HostID == "" {
 		r.HostID = client.PlayerID
 	}
@@ -101,8 +107,11 @@ func (r *Room) handleUnregister(client *Client) {
 		return
 	}
 
-	// 开局后真人离线：保留席位等待重连，不再自动切换为机器人。
-	if r.Started && existing != nil && !existing.IsBot {
+	// A configured lineup also keeps its seats while players are getting ready.
+	if !existing.IsBot && (r.Started || r.validateLineupLocked() == nil) {
+		if !r.Started {
+			existing.Ready = false
+		}
 		oldSend := existing.Send
 		existing.Disconnected = true
 		// 更换发送队列，避免旧 WritePump 退出时影响离线席位后续状态广播。
@@ -114,17 +123,23 @@ func (r *Room) handleUnregister(client *Client) {
 			r.ensureHostLocked()
 		}
 
+		message := fmt.Sprintf("%s 离线，可通过房间号+玩家名重连；房主可选择是否启用机器人托管", client.Name)
+		if !r.Started {
+			message = fmt.Sprintf("%s 已离线，准备席位保留 1 分钟", client.Name)
+			time.AfterFunc(time.Minute, func() { r.expireLobbySeat(existing) })
+		}
 		r.broadcastRoomEvent(RoomEvent{
 			Action:     "left",
 			RoomCode:   r.Code,
 			PlayerID:   client.PlayerID,
 			PlayerName: client.Name,
-			Message:    fmt.Sprintf("%s 离线，可通过房间号+玩家名重连；房主可选择是否启用机器人托管", client.Name),
+			Message:    message,
 		})
 		r.broadcastPlayerList()
 		log.Printf("Player %s disconnected and kept reconnectable seat in room %s", client.Name, r.Code)
 	} else {
 		delete(r.Clients, client.PlayerID)
+		r.clearLobbyReadyLocked()
 		delete(r.botPromptCache, client.PlayerID)
 		safeCloseBytesChan(existing.Send)
 
@@ -144,6 +159,20 @@ func (r *Room) handleUnregister(client *Client) {
 		r.broadcastPlayerList()
 		log.Printf("Player %s left room %s", client.Name, r.Code)
 	}
+}
+
+// A lobby refresh can reclaim the configured seat. An abandoned seat eventually frees up
+// without starting a smaller match. Reconnection replaces the Client pointer.
+func (r *Room) expireLobbySeat(seat *Client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Started || !seat.Disconnected || r.Clients[seat.PlayerID] != seat {
+		return
+	}
+	delete(r.Clients, seat.PlayerID)
+	safeCloseBytesChan(seat.Send)
+	r.clearLobbyReadyLocked()
+	r.broadcastPlayerList()
 }
 
 func (r *Room) tryReconnectLocked(client *Client) bool {
@@ -254,6 +283,7 @@ func (r *Room) reconnectIntoSeatLocked(client *Client, existing *Client, success
 	client.Name = existing.Name
 	client.Camp = existing.Camp
 	client.CharRole = existing.CharRole
+	client.Ready = existing.Ready
 	client.IsBot = false
 	client.BotMode = ""
 	client.Disconnected = false
@@ -261,7 +291,6 @@ func (r *Room) reconnectIntoSeatLocked(client *Client, existing *Client, success
 	client.ReconnectToken = generateReconnectToken()
 
 	r.Clients[client.PlayerID] = client
-	cachedPrompt := r.botPromptCache[client.PlayerID]
 	delete(r.botPromptCache, client.PlayerID)
 
 	// 发送重连分配信息。
@@ -279,16 +308,21 @@ func (r *Room) reconnectIntoSeatLocked(client *Client, existing *Client, success
 	// 立即补发当前状态与提示。
 	if r.Engine != nil {
 		r.engineMu.Lock()
-		var prompt *model.Prompt
-		if p := r.Engine.GetCurrentPrompt(); p != nil && p.PlayerID == client.PlayerID {
-			prompt = prompting.ClonePrompt(p)
-		} else if cachedPrompt != nil {
-			prompt = prompting.ClonePrompt(cachedPrompt)
-		}
+		prompt := r.reconnectPromptLocked()
 		r.engineMu.Unlock()
 
-		r.sendSyncStateToClient(client)
+		snapshot := r.buildSyncStatePayload(client.PlayerID)
+		r.timelineMu.Lock()
+		snapshot.RecentActionSummaries = append([]string(nil), r.recentActionSummaries...)
+		r.timelineMu.Unlock()
+		r.sendToClient(client, CmdSyncState, snapshot)
 		r.sendTimelineReplayToClient(client)
+		// Seed the table after reconnect even when the current window is empty.
+		for turn := max(0, snapshot.TurnNumber-1); turn <= snapshot.TurnNumber; turn++ {
+			page := r.battleTurnPage(turn)
+			page.Restore = true
+			r.sendToClient(client, CmdBattleTurn, page)
+		}
 		if prompt != nil {
 			r.sendRequireActionToClient(client, prompt)
 		}
@@ -304,8 +338,31 @@ func (r *Room) reconnectIntoSeatLocked(client *Client, existing *Client, success
 	})
 	r.broadcastPlayerList()
 
+	if r.tutorial != nil && r.Engine != nil {
+		go r.scheduleAnyBotIfPrompt()
+	}
 	log.Printf("Player %s (%s) reconnected to room %s", client.Name, client.PlayerID, r.Code)
 	return true
+}
+
+// Rebuilt interrupt/combat prompts are authoritative. Ordinary action hubs are
+// not rebuilt by GetCurrentPrompt, so retain their identified decision while
+// the engine is still waiting in that same player's action-selection window.
+func (r *Room) reconnectPromptLocked() *model.Prompt {
+	if r.Engine == nil || r.Engine.State == nil || r.Engine.State.GameOver {
+		return nil
+	}
+	if prompt := r.Engine.GetCurrentPrompt(); prompt != nil {
+		return prompting.ClonePrompt(prompt)
+	}
+	prompt := r.activePrompt
+	if prompt == nil || prompt.MatchID != r.matchID || prompt.Presentation == nil ||
+		prompt.Presentation.Kind != model.PresentationActionHub ||
+		!r.Engine.IsActionSelectionWindow() || r.Engine.State.PendingInterrupt != nil ||
+		len(r.Engine.State.CombatStack) != 0 || currentTurnPlayerID(r.Engine.State) != prompt.PlayerID {
+		return nil
+	}
+	return prompting.ClonePrompt(prompt)
 }
 
 func (r *Room) isHost(client *Client) bool {
@@ -313,13 +370,22 @@ func (r *Room) isHost(client *Client) bool {
 }
 
 func (r *Room) nextAvailablePlayerIDLocked() (string, error) {
+	open := r.openSeatIDsLocked()
+	if len(open) == 0 {
+		return "", fmt.Errorf("房间已满")
+	}
+	return open[0], nil
+}
+
+func (r *Room) openSeatIDsLocked() []string {
+	var open []string
 	for i := 1; i <= 6; i++ {
 		playerID := fmt.Sprintf("p%d", i)
 		if _, exists := r.Clients[playerID]; !exists {
-			return playerID, nil
+			open = append(open, playerID)
 		}
 	}
-	return "", fmt.Errorf("房间已满")
+	return open
 }
 
 func (r *Room) ensureHostLocked() {
@@ -355,6 +421,12 @@ func safeCloseBytesChan(ch chan []byte) {
 	close(ch)
 }
 
+func (r *Room) clearLobbyReadyLocked() {
+	for _, seat := range r.Clients {
+		seat.Ready = false
+	}
+}
+
 func (r *Room) broadcastPlayerList() {
 	r.ensureHostLocked()
 
@@ -369,7 +441,7 @@ func (r *Room) broadcastPlayerList() {
 			Name:     client.Name,
 			Camp:     string(client.Camp),
 			CharRole: client.CharRole,
-			Ready:    client.Camp != "" && client.CharRole != "",
+			Ready:    client.lobbyReady(),
 			IsOnline: client.IsBot || !client.Disconnected,
 			IsBot:    client.IsBot,
 			IsHost:   client.PlayerID == r.HostID,
@@ -378,10 +450,11 @@ func (r *Room) broadcastPlayerList() {
 	}
 
 	r.broadcastRoomEvent(RoomEvent{
-		Action:     "player_list",
-		RoomCode:   r.Code,
-		Players:    players,
-		Characters: buildCharacterViews(),
+		Action:         "player_list",
+		TutorialLesson: r.lessonID(),
+		RoomCode:       r.Code,
+		Players:        players,
+		Characters:     buildCharacterViews(),
 	})
 }
 

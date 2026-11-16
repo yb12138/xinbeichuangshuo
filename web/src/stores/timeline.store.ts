@@ -1,3 +1,4 @@
+import { publicStateChange } from '../constants/publicStateChange'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { TimelineEvent, TimelineNotifyPayload } from '../network/protocol'
@@ -59,6 +60,8 @@ export const useTimelineStore = defineStore('timeline', () => {
     if (!delta) return '状态变化'
     const actor = event.actor_name || delta.target_user_id || campLabel(delta.camp) || '状态'
     const fieldCardName = delta.field_card?.card?.name || delta.after_text || delta.before_text || '场上牌'
+    const transition = publicStateChange(delta)
+    if (transition) return `${actor} ${transition}`.trim()
     switch (delta.type) {
       case 'morale':
         return `${campLabel(delta.camp)}士气 ${signed(delta.value)}`

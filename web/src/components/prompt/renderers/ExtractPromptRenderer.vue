@@ -10,6 +10,7 @@ const props = defineProps<{
   visible: boolean
   options: ExtractOption[]
   selectedIndexes: number[]
+  submitBlocked?: boolean
   min: number
   max: number
 }>()
@@ -20,7 +21,7 @@ const emit = defineEmits<{
 }>()
 
 const selectedCount = computed(() => props.selectedIndexes.length)
-const confirmDisabled = computed(() => selectedCount.value < props.min || selectedCount.value > props.max)
+const confirmDisabled = computed(() => !!props.submitBlocked || selectedCount.value < props.min || selectedCount.value > props.max)
 const confirmAriaTitle = computed(() => `确认提炼（${selectedCount.value}/${props.max}）`)
 
 function isSelected(index: number): boolean {

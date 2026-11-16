@@ -33,6 +33,9 @@ type publicTimelinePlayerSnapshot struct {
 	Gem                int
 	Crystal            int
 	HandCount          int
+	MaxHand            int
+	MaxHeal            int
+	EnergyCap          int
 	ExclusiveCardCount int
 	Form               string
 	Orientation        string
@@ -107,6 +110,9 @@ func (r *Room) capturePublicTimelineSnapshot() *publicTimelineSnapshot {
 			Gem:                p.Gem,
 			Crystal:            p.Crystal,
 			HandCount:          len(p.Hand),
+			MaxHand:            r.previewMaxHand(p),
+			MaxHeal:            p.MaxHeal,
+			EnergyCap:          r.Engine.GetPlayerEnergyCap(p),
 			ExclusiveCardCount: len(p.ExclusiveCards),
 			Form:               r.Engine.GetPlayerForm(pid),
 			Orientation:        string(r.Engine.GetPlayerOrientation(pid)),
@@ -216,6 +222,9 @@ func diffPublicTimelinePlayer(prev, next publicTimelinePlayerSnapshot, reason st
 	addPlayerDelta("player_crystal", "crystal", prev.Crystal, next.Crystal)
 	addPlayerDelta("heal", "heal", prev.Heal, next.Heal)
 	addPlayerDelta("hand_count", "hand_count", prev.HandCount, next.HandCount)
+	addPlayerDelta("max_hand", "max_hand", prev.MaxHand, next.MaxHand)
+	addPlayerDelta("max_heal", "max_heal", prev.MaxHeal, next.MaxHeal)
+	addPlayerDelta("energy_cap", "energy_cap", prev.EnergyCap, next.EnergyCap)
 	addPlayerDelta("exclusive_count", "exclusive_count", prev.ExclusiveCardCount, next.ExclusiveCardCount)
 	addPlayerTextDelta("form", "form", prev.Form, next.Form)
 	addPlayerTextDelta("orientation", "orientation", prev.Orientation, next.Orientation)
@@ -263,6 +272,7 @@ func diffIntMapDeltas(deltaType, scope, playerID, camp string, prev, next map[st
 }
 
 func diffFieldCardDeltas(playerID, camp string, prev, next []publicTimelineFieldSnapshot, reason string) []protocol.TimelineDelta {
+	ordered := make([]string, 0, len(prev)+len(next))
 	prevCounts := map[string]int{}
 	nextCounts := map[string]int{}
 	prevCards := map[string]publicTimelineFieldSnapshot{}
@@ -272,6 +282,7 @@ func diffFieldCardDeltas(playerID, camp string, prev, next []publicTimelineField
 		prevCounts[key]++
 		if _, ok := prevCards[key]; !ok {
 			prevCards[key] = item
+			ordered = append(ordered, key)
 		}
 	}
 	for _, item := range next {
@@ -279,21 +290,11 @@ func diffFieldCardDeltas(playerID, camp string, prev, next []publicTimelineField
 		nextCounts[key]++
 		if _, ok := nextCards[key]; !ok {
 			nextCards[key] = item
+			if prevCounts[key] == 0 {
+				ordered = append(ordered, key)
+			}
 		}
 	}
-	keys := map[string]struct{}{}
-	for key := range prevCounts {
-		keys[key] = struct{}{}
-	}
-	for key := range nextCounts {
-		keys[key] = struct{}{}
-	}
-	ordered := make([]string, 0, len(keys))
-	for key := range keys {
-		ordered = append(ordered, key)
-	}
-	sort.Strings(ordered)
-
 	var deltas []protocol.TimelineDelta
 	for _, key := range ordered {
 		beforeCount := prevCounts[key]
@@ -345,14 +346,16 @@ func publicTimelineField(p *model.Player) []publicTimelineFieldSnapshot {
 		return nil
 	}
 	out := make([]publicTimelineFieldSnapshot, 0, len(p.Field))
-	for index, fc := range p.Field {
+	for _, fc := range p.Field {
 		if fc == nil {
 			continue
 		}
 		card := maskPublicTimelineFieldCard(fc)
 		text := publicTimelineFieldText(card)
 		out = append(out, publicTimelineFieldSnapshot{
-			Key:       fmt.Sprintf("%s|%02d|%s", p.ID, index, publicTimelineFieldKey(card)),
+			// The diff counts identical public copies. A surviving card changes
+			// position when an earlier card leaves the field, but is not placed again.
+			Key:       publicTimelineFieldKey(card),
 			Text:      text,
 			FieldCard: card,
 		})

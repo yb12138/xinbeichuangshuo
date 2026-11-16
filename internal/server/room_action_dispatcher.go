@@ -7,6 +7,7 @@ import (
 
 	"starcup-engine/internal/model"
 	"starcup-engine/internal/server/bot"
+	"starcup-engine/internal/server/protocol"
 )
 
 func (r *Room) handleRoomAction(client *Client, payload json.RawMessage) {
@@ -18,7 +19,34 @@ func (r *Room) handleRoomAction(client *Client, payload json.RawMessage) {
 		return
 	}
 
+	if roomAction.Action == protocol.RoomActionTutorialContinue {
+		r.engineMu.Lock()
+		s := r.tutorial
+		if s != nil && s.seats[0] == client.PlayerID && s.checkpoint != 0 && r.matchID == roomAction.MatchID && r.activePrompt != nil && r.activePrompt.PromptID == roomAction.PromptID {
+			s.acknowledged = s.checkpoint
+			s.checkpoint = 0
+			r.handleStateUpdateGameEvent()
+			r.sendRequireActionToClient(client, r.activePrompt)
+			go r.scheduleAnyBotIfPrompt()
+		}
+		r.engineMu.Unlock()
+		return
+	}
+	if r.tutorial != nil && roomAction.Action != RoomActionReady && roomAction.Action != RoomActionStart && roomAction.Action != RoomActionDissolveRoom {
+		r.sendRoomErrorToClient(client, "教学房已安排好双方角色")
+		return
+	}
 	switch roomAction.Action {
+	case RoomActionTutorial:
+		r.mu.Lock()
+		err := r.prepareTutorial(client)
+		if err == nil {
+			r.broadcastPlayerList()
+		}
+		r.mu.Unlock()
+		if err != nil {
+			r.sendRoomErrorToClient(client, err.Error())
+		}
 	case RoomActionDissolveRoom:
 		r.handleDissolveRoomAction(client)
 	case RoomActionAddBot:
@@ -31,8 +59,20 @@ func (r *Room) handleRoomAction(client *Client, payload json.RawMessage) {
 		r.handleChangeCampRoomAction(client, roomAction)
 	case RoomActionChangeRole:
 		r.handleChangeRoleRoomAction(client, roomAction)
-	case RoomActionStart:
-		r.handleStartRoomAction(client)
+	case RoomActionQuickStart:
+		r.mu.Lock()
+		err := r.prepareQuickStartLocked(client, roomAction.CharRole)
+		if err == nil {
+			r.broadcastPlayerList()
+		}
+		r.mu.Unlock()
+		if err != nil {
+			r.sendRoomErrorToClient(client, err.Error())
+		}
+	case RoomActionReady, RoomActionStart: // Old clients' start button can only ready its own seat.
+		if err := r.readyForGame(client); err != nil {
+			r.sendRoomErrorToClient(client, err.Error())
+		}
 	default:
 		r.sendProtocolErrorToClient(client, protocolErrorCodeUnknownRoomAction, "未知房间动作", CmdRoomAction, map[string]interface{}{
 			"action":    roomAction.Action,
@@ -50,6 +90,10 @@ func (r *Room) handleDissolveRoomAction(client *Client) {
 	var toClose []*Client
 
 	r.mu.Lock()
+	if client == nil || r.Clients[client.PlayerID] != client {
+		r.mu.Unlock()
+		return
+	}
 	if !r.isHost(client) {
 		r.mu.Unlock()
 		r.sendRoomErrorToClient(client, "仅房主可解散房间")
@@ -66,6 +110,7 @@ func (r *Room) handleDissolveRoomAction(client *Client) {
 	})
 	for _, c := range r.Clients {
 		if c != nil {
+			c.Disconnected = !c.IsBot
 			toClose = append(toClose, c)
 		}
 	}
@@ -80,12 +125,13 @@ func (r *Room) handleDissolveRoomAction(client *Client) {
 	r.mu.Unlock()
 
 	r.engineMu.Lock()
+	r.tutorial = nil
 	r.Engine = nil
 	r.engineMu.Unlock()
 
+	// WritePump drains the final room event before closing the websocket.
 	for _, c := range toClose {
 		safeCloseBytesChan(c.Send)
-		safeCloseConn(c.connSnapshot())
 	}
 }
 
@@ -111,11 +157,16 @@ func (r *Room) handleAddBotRoomAction(client *Client, roomAction RoomActionReque
 		r.sendRoomErrorToClient(client, err.Error())
 		return
 	}
-	botName := roomAction.BotName
+	r.Clients[pid] = r.newRoomBot(pid, roomAction.BotName)
+	r.clearLobbyReadyLocked()
+	r.broadcastPlayerList()
+}
+
+func (r *Room) newRoomBot(pid, botName string) *Client {
 	if botName == "" {
 		botName = fmt.Sprintf("机器人%s", pid)
 	}
-	bot := &Client{
+	return &Client{
 		Room:     r,
 		Send:     make(chan []byte, 256),
 		PlayerID: pid,
@@ -125,8 +176,6 @@ func (r *Room) handleAddBotRoomAction(client *Client, roomAction RoomActionReque
 		IsBot:    true,
 		BotMode:  "added",
 	}
-	r.Clients[pid] = bot
-	r.broadcastPlayerList()
 }
 
 func (r *Room) handleRemoveBotRoomAction(client *Client, roomAction RoomActionRequest) {
@@ -152,6 +201,7 @@ func (r *Room) handleRemoveBotRoomAction(client *Client, roomAction RoomActionRe
 		return
 	}
 	delete(r.Clients, targetID)
+	r.clearLobbyReadyLocked()
 	delete(r.botPromptCache, targetID)
 	safeCloseBytesChan(target.Send)
 	r.broadcastPlayerList()
@@ -268,9 +318,9 @@ func (r *Room) handleChangeCampRoomAction(client *Client, roomAction RoomActionR
 		r.sendRoomErrorToClient(client, "该阵营人数已满")
 		return
 	}
+	r.clearLobbyReadyLocked()
 	target.Camp = camp
 	r.broadcastPlayerList()
-	go r.autoStartIfReady()
 }
 
 func (r *Room) handleChangeRoleRoomAction(client *Client, roomAction RoomActionRequest) {
@@ -310,26 +360,37 @@ func (r *Room) handleChangeRoleRoomAction(client *Client, roomAction RoomActionR
 			return
 		}
 	}
+	if target.CharRole == roomAction.CharRole {
+		return
+	}
+	r.clearLobbyReadyLocked()
 	target.CharRole = roomAction.CharRole
 	r.broadcastPlayerList()
-	go r.autoStartIfReady()
 }
 
-func (r *Room) handleStartRoomAction(client *Client) {
+// Called on the room actor so membership, edits and competing ready clicks cannot interleave with startup.
+func (r *Room) readyForGame(client *Client) error {
 	r.mu.Lock()
 	if r.Started {
 		r.mu.Unlock()
-		r.sendRoomErrorToClient(client, "游戏已开始")
-		return
+		return nil
 	}
-	if len(r.Clients) < 2 {
+	if client == nil || r.Clients[client.PlayerID] != client || client.Disconnected || client.IsBot {
 		r.mu.Unlock()
-		r.sendRoomErrorToClient(client, "至少需要2名玩家才能开始")
-		return
+		return fmt.Errorf("只能为自己的在线席位准备")
+	}
+	if err := r.validateLineupLocked(); err != nil {
+		r.mu.Unlock()
+		return err
+	}
+	client.Ready = true
+	for _, seat := range r.Clients {
+		if !seat.lobbyReady() {
+			r.broadcastPlayerList()
+			r.mu.Unlock()
+			return nil
+		}
 	}
 	r.mu.Unlock()
-
-	if err := r.startGame(); err != nil {
-		r.sendRoomErrorToClient(client, err.Error())
-	}
+	return r.startGame()
 }

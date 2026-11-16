@@ -1,0 +1,234 @@
+{
+  "role_id": "elf_archer",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "elf_animal_companion",
+      "flow": [
+        "自身回合造成伤害且目标已承受后触发",
+        "本人强制摸1；超限先弃到上限",
+        "再本人额外弃1牌，保留与爆牌不同的弃牌原因"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 971
+        },
+        {
+          "file": "internal/engine/player/elf_archer/timing_hooks_post_damage.go",
+          "line": 17,
+          "symbol": "starcup-engine/internal/engine/player/elf_archer.postDamageResolvedHook"
+        },
+        {
+          "file": "internal/engine/player/elf_archer/module.go",
+          "line": 22
+        },
+        {
+          "file": "internal/engine/player/elf_archer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elf_archer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elf_archer/skill_handlers.go",
+          "line": 109
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elf_archer/elf_animal_companion_test.go",
+        "internal/engine/player/elf_archer/elf_any_damage_companion_regression_test.go",
+        "internal/engine/player/elf_archer/elf_holy_lancer_bugfix_regression_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "elf_elemental_shot",
+      "flow": [
+        "主动非暗系攻击宣告时选合法法术牌或祝福支付",
+        "依有效元素挂载本次效果：火加伤、雷不可应战、风行动后追加攻击",
+        "水或地在命中后进入对应目标选择／治疗或法伤步骤",
+        "场区支付与手牌展示弃置有不同来源动画，完成后恢复本次攻击"
+      ],
+      "choice_types": [
+        "elf_archer_elemental_shot_pick",
+        "elf_elemental_shot_earth_target",
+        "elf_elemental_shot_water_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 959
+        },
+        {
+          "file": "internal/engine/player/elf_archer/module.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/player/elf_archer/choices.go",
+          "line": 76
+        },
+        {
+          "file": "internal/engine/player/elf_archer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elf_archer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elf_archer/elf_archer_skill_regression_test.go",
+        "internal/engine/player/elf_archer/elf_holy_lancer_bugfix_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "elf_archer_elemental_shot_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "elf_elemental_shot_earth_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "elf_elemental_shot_water_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "elf_pet_empower",
+      "flow": [
+        "动物伙伴时可确认额外蓝水晶费用",
+        "把本次摸1弃1执行人改为受伤对手",
+        "对手先摸1并处理超限，再本人额外弃1",
+        "仅传递决策身份，不泄露对手手牌"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 993
+        },
+        {
+          "file": "internal/engine/player/elf_archer/module.go",
+          "line": 55
+        },
+        {
+          "file": "internal/engine/player/elf_archer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elf_archer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elf_archer/skill_handlers.go",
+          "line": 167
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elf_archer/elf_any_damage_companion_regression_test.go",
+        "internal/engine/player/elf_archer/elf_holy_lancer_bugfix_regression_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "elf_ritual",
+      "flow": [
+        "启动确认红宝石费用并进入祝福形态",
+        "牌库顶3张进入祝福区，其他人只见盖牌",
+        "祝福按角色允许范围可作为牌打出，不计普通手牌",
+        "退出时按当前角色释放目标与伤害流程清算"
+      ],
+      "choice_types": [
+        "elf_ritual_release_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 982
+        },
+        {
+          "file": "internal/engine/player/elf_archer/timing_hooks.go",
+          "line": 75,
+          "symbol": "starcup-engine/internal/engine/player/elf_archer.turnEndHook"
+        },
+        {
+          "file": "internal/engine/player/elf_archer/module.go",
+          "line": 23
+        },
+        {
+          "file": "internal/engine/player/elf_archer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elf_archer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elf_archer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elf_archer/elf_blessing_zone_test.go",
+        "internal/engine/player/elf_archer/elf_ritual_rollback_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "elf_ritual_release_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {}
+}

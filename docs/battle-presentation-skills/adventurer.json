@@ -1,0 +1,80 @@
+{
+  "role_id": "adventurer",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "adventurer_fraud",
+      "flow": [
+        "冒险家在行动阶段发动欺诈，至少持有2张有系别且同系的牌；发动声明本身不弃牌，进入adventurer_fraud的PromptFlow。",
+        "cards步骤adventurer_fraud_pick：本人一次选择2或3张同系手牌并确认；验证数量、索引唯一、同系和非空元素。",
+        "选2张时进入element步骤adventurer_fraud_attack_element，由本人在水/火/地/风/雷中选择攻击系别，不能选光或暗，且不必与弃牌原系别相同。选3张则跳过此选择，自动记为暗系攻击。",
+        "target步骤adventurer_fraud_target：冒险家从服务端给出的敌方名单选攻击目标。",
+        "只有最终目标确认后，才移除并公开展示所选2或3张代价牌，进入弃牌堆；创建基础伤害2、名字为欺诈的虚拟攻击入队。",
+        "按一次主动攻击进入宣言/响应/伤害管线，可能触发强运；虚拟牌显示为技能转化结果，不伪造为额外从手牌消耗的一张攻击牌。"
+      ],
+      "choice_types": ["adventurer_fraud_pick", "adventurer_fraud_attack_element", "adventurer_fraud_target"],
+      "payment_and_cancel": "cards步骤CancelPolicyAbort，未弃牌可放弃整段；element和target步骤CancelPolicyBack，仅退回历史中的前一步（3张路线没有元素选择可退）。代价直到resolveFraudAttack最终提交才移除；确认后攻击已经入队，不提供免费撤回。",
+      "visibility": "选牌和待选元素/目标过程仅本人可操作，其他人等待；提交前不得把候选手牌公开。最终所弃牌明确NotifyCardRevealed，攻击元素/目标/基础伤害公开。",
+      "source_refs": [{"file":"internal/engine/player/adventurer/skill_handlers.go","line":33},{"file":"internal/engine/player/adventurer/choices.go","line":22},{"file":"internal/engine/player/adventurer/choices.go","line":252},{"file":"internal/engine/player/adventurer/choices.go","line":326},{"file":"internal/engine/player/adventurer/choices.go","line":433},{"file":"internal/engine/prompt_flow_cancel.go","line":9}],
+      "tested_by": ["internal/engine/player/adventurer/adventurer_fraud_regression_test.go", "web/src/components/__tests__/ActionPanel.spec.ts"]
+    },
+    {
+      "skill_id": "adventurer_lucky_fortune",
+      "flow": [
+        "仅在攻击宣言窗口、当前事件牌是欺诈转化出的攻击（牌名欺诈或指定虚拟ID）时检查强运；普通攻击不触发。",
+        "自动给冒险家增加1个人水晶，调用个人能量总上限规则截断。",
+        "未达上限时公开水晶+1；已满则显示强运触发但未增加，不能把溢出资源飞到阵营战绩区。",
+        "原欺诈攻击继续等待对手响应，不把获得水晶当作攻击命中奖励。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "自动被动，无费用、无取消。只有欺诈的最终攻击已经提交并进入宣言才获得能量，取消欺诈选牌不会触发。",
+      "visibility": "公开虚拟攻击及个人水晶实际变化；其余手牌仍隐藏。",
+      "source_refs": [{"file":"internal/engine/player/adventurer/skill_handlers.go","line":81},{"file":"internal/engine/player/adventurer/skill_handlers.go","line":93}],
+      "tested_by": []
+    },
+    {
+      "skill_id": "adventurer_underground_law",
+      "flow": [
+        "冒险家选择特殊行动购买，先通过摸3张后不超手牌上限的通用校验，并进行非伤害摸3张。",
+        "购买结算查询RoleEntry.SpecialActionHook.BuyRewardOverride；地下法则将普通的宝石+1、水晶+1改写成阵营宝石+2。",
+        "公共战绩区上限为5：已有4颗时仅实际增加1宝石；已满5颗时不增加。该改写不走普通购买的buy_resource二选一。",
+        "公开显示技能来源为地下法则和实际宝石增量，随后按购买行动完成结算；policy_hooks中的同名覆盖hook本身是空stub，实际效果来自模块的BuyRewardOverride。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "地下法则不另收费，也不是可选响应；购买确认前可取消本地特殊行动菜单，实际购买后不提供反悔。购买本身不扣我方士气，摸3属于非伤害摸牌，不能用治疗抵御。",
+      "visibility": "购买、摸牌数量和公共战绩区实际宝石数公开；新摸牌牌面仅冒险家本人可见。",
+      "source_refs": [{"file":"internal/engine/player/adventurer/module.go","line":24},{"file":"internal/engine/special_action_runtime.go","line":37},{"file":"internal/engine/player/adventurer/policy_hooks.go","line":12}],
+      "tested_by": ["internal/engine/player/adventurer/adventurer_priest_rules_regression_test.go", "internal/server/action_flow_cause_test.go"]
+    },
+    {
+      "skill_id": "adventurer_paradise",
+      "flow": [
+        "冒险家选择提炼时，特殊行动覆盖hook检查我方战绩区有星石、拥有天堂技能、且至少1名队友尚有个人能量空位；无合格队友则走普通提炼。",
+        "本人能量未满时先问adventurer_extract_paradise_check：是则进入队友选择，否则直接自行提炼。本人能量已满时跳过是否询问，直接选择能接收的队友。",
+        "adventurer_paradise_pick由冒险家选择一名同阵营且不是自己的合法接收者；整个本次提炼不能拆给多人。",
+        "进入共享extract，由冒险家选择1至2颗具体阵营星石，数量还受接收队友剩余能量空位和战绩区库存限制。",
+        "确认后从我方战绩区移走所选宝石/水晶，全部加到该队友的个人能量；然后移除冒险家自己的1点能量，优先水晶其次宝石，若本人无能量则不扣。",
+        "公开显示阵营→指定队友的资源流和冒险家额外能量减少，按特殊行动恢复后续流程；没有摸牌步骤。"
+      ],
+      "choice_types": ["adventurer_extract_paradise_check", "adventurer_paradise_pick", "extract"],
+      "payment_and_cancel": "是否发动中的否是正式分支，不等于取消提炼。队友选择未声明取消策略；共享extract可取消，取消时还没有转移星石或扣本人能量，并回滚提炼预写的行动标记。成功确认星石后才转移资源并扣自己的能量，不能在转移后返回换队友。",
+      "visibility": "发动者、接收队友、星石颜色和数量、所有公共/个人能量变化公开；没有手牌选择，不应显示牌面。是否/接收人/星石选择的完整操作控件只交给冒险家。",
+      "source_refs": [{"file":"internal/engine/player/adventurer/policy_hooks.go","line":19},{"file":"internal/engine/player/adventurer/choices.go","line":139},{"file":"internal/engine/player/adventurer/choices.go","line":174},{"file":"internal/engine/special_action_runtime.go","line":165},{"file":"internal/engine/skill_flow_system_choices.go","line":288},{"file":"internal/engine/skill_flow_system_choices.go","line":392}],
+      "tested_by": ["internal/engine/player/adventurer/adventurer_priest_rules_regression_test.go", "internal/engine/player/adventurer/paradise_skill_activated_test.go"]
+    },
+    {
+      "skill_id": "adventurer_steal_sky",
+      "flow": [
+        "冒险家在行动阶段确认回合限定的偷天换日，通用技能流程先支付1点水晶类能量并计次，再进入adventurer_steal_sky_mode。",
+        "分支一转移敌方战绩区1宝石：对方无宝石时灰化并注明原因，强行提交也会被拒绝且保留提示；不能改偷水晶。己方战绩区已满时，对方仍减1宝石而我方增加被上限截断。",
+        "分支二把己方战绩区全部水晶换为同数量宝石；己方没有水晶时仍可选，只是转换为0。",
+        "分支成功后追加一次无固定类型的额外行动并进入ExtraAction，之后由正常行动枢纽在合法攻击/法术之间选择，不是本分支提示再问一次类型。"
+      ],
+      "choice_types": ["adventurer_steal_sky_mode"],
+      "payment_and_cancel": "确认技能前可取消本地菜单；UseSkill消费1点水晶类费用（允许宝石代水晶）在选择效果之前。效果分支没有取消策略，不能无代价退出；选无效转移不会再次扣费，需改选合法分支。成功后不可退款重选。",
+      "visibility": "发动、个人能量支出、敌我公共战绩区转移/转换和额外行动公开；其余手牌不公开，额外行动打出的牌另行展示。",
+      "source_refs": [{"file":"internal/engine/player/adventurer/skill_handlers.go","line":108},{"file":"internal/engine/player/adventurer/choices.go","line":54},{"file":"internal/engine/player/adventurer/choices.go","line":76},{"file":"internal/engine/skill_use.go","line":86},{"file":"internal/engine/skill_use_execution.go","line":139}],
+      "tested_by": ["internal/engine/player/adventurer/adventurer_priest_rules_regression_test.go"]
+    }
+  ]
+}

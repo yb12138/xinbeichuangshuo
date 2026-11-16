@@ -10,6 +10,9 @@ import (
 func (r *Room) buildSyncStatePayload(playerID string) SyncStatePayload {
 	stateView := r.buildStateForPlayer(playerID)
 	payload := SyncStatePayload{
+		MatchID:             r.matchID,
+		Tutorial:            r.tutorialView(playerID),
+		BattleTurnArchive:   true,
 		RoomState:           map[bool]string{true: "Playing", false: "Lobby"}[r.Started],
 		TurnStage:           stateView.TurnStage,
 		CombatStage:         stateView.CombatStage,
@@ -29,6 +32,9 @@ func (r *Room) buildSyncStatePayload(playerID string) SyncStatePayload {
 		Characters:          append([]CharacterView{}, stateView.Characters...),
 	}
 
+	if r.Engine.State.GameOver {
+		payload.GameResult = r.currentGameResult()
+	}
 	orderedIDs := make([]string, 0, len(stateView.Players))
 	seen := make(map[string]struct{}, len(stateView.Players))
 	for _, pid := range r.Engine.State.PlayerOrder {

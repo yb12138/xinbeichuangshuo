@@ -35,7 +35,9 @@ type enumSource struct {
 }
 
 var includeTypes = map[string]bool{
+	"ResponseContext": true, "SettlementResult": true, "GameResult": true, "ActionResultPayload": true,
 	"AvailableSkill":        true,
+	"TutorialView":          true,
 	"CharacterView":         true,
 	"ClientActionRequest":   true,
 	"GameStateUpdate":       true,
@@ -43,6 +45,7 @@ var includeTypes = map[string]bool{
 	"Cause":                 true,
 	"DamageDealtPayload":    true,
 	"ActionStepPayload":     true,
+	"ActionFlowCardDTO":     true,
 	"ActionFlowActorDTO":    true,
 	"ActionFlowDTO":         true,
 	"ActionFlowEdgeDTO":     true,
@@ -66,7 +69,8 @@ var includeTypes = map[string]bool{
 	"TimelineDelta":         true,
 	"TimelineEvent":         true,
 	"TimelineNotifyPayload": true,
-	"WSMessage":             true,
+	"BattleTurnPage":        true, "BattleTurnRequest": true,
+	"WSMessage": true,
 }
 
 var includeEnums = map[string]string{
@@ -79,6 +83,9 @@ var builtinAliases = map[string]string{
 	"json.RawMessage":          "unknown",
 	"model.Buff":               "Buff",
 	"model.Card":               "Card",
+	"model.ResponseContext":    "ResponseContext",
+	"model.SettlementResult":   "SettlementResult",
+	"model.GameResult":         "GameResult",
 	"model.Cause":              "Cause",
 	"model.FieldCard":          "FieldCard",
 	"model.PlayerActionType":   "PlayerActionType",

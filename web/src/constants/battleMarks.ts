@@ -44,11 +44,11 @@ export const TONE_RING: Record<StatusTone, string> = {
 
 /** key = FieldCard.effect（Mode=Effect）。 */
 export const STATUS_MARKS: Record<string, StatusMarkDef> = {
-  Shield: { label: '圣盾', hint: '遭受攻击或魔弹时移除，视为未命中。', tone: 'buff', glyph: 'shield' },
+  Shield: { label: '圣盾', hint: '承受攻击或魔弹时，若圣盾生效，移除圣盾并拦截本次攻击或魔弹。', tone: 'buff', glyph: 'shield' },
   PowerBlessing: { label: '威力赐福', hint: '攻击命中后可移除，本次伤害+2。', tone: 'buff', glyph: 'sword-up' },
   SwiftBlessing: { label: '迅捷赐福', hint: '攻击或法术行动结束后可移除，额外+1攻击行动。', tone: 'buff', glyph: 'wing-arrow' },
   Mercy: { label: '怜悯', hint: '手牌上限恒定为7，并获得1水晶。', tone: 'buff', glyph: 'palm' },
-  BloodSharedLife: { label: '同生共死', hint: '与血之巫女同生共死，伤害与治疗相互牵连。', tone: 'buff', glyph: 'twin-heart' },
+  BloodSharedLife: { label: '同生共死', hint: '血之巫女和被链接者的手牌上限随她的形态变化。普通形态各减2，流血形态各加1。手牌上限恒定的角色沿用其恒定值。', tone: 'buff', glyph: 'twin-heart' },
   Poison: { label: '中毒', hint: '行动阶段开始前承受1点法术伤害，然后移除。', tone: 'debuff', glyph: 'skull' },
   Weak: { label: '虚弱', hint: '行动阶段开始前选择：跳过行动阶段，或摸3张牌继续。', tone: 'debuff', glyph: 'broken-sword' },
   SealFire: { label: '火之封印', hint: '打出或展示火系牌时强制触发，承受3点法术伤害后移除。', tone: 'seal', glyph: 'seal-fire', accent: '#ff6a4a' },
@@ -56,8 +56,8 @@ export const STATUS_MARKS: Record<string, StatusMarkDef> = {
   SealEarth: { label: '地之封印', hint: '打出或展示地系牌时强制触发，承受3点法术伤害后移除。', tone: 'seal', glyph: 'seal-earth', accent: '#d8a85a' },
   SealWind: { label: '风之封印', hint: '打出或展示风系牌时强制触发，承受3点法术伤害后移除。', tone: 'seal', glyph: 'seal-wind', accent: '#4fd39a' },
   SealThunder: { label: '雷之封印', hint: '打出或展示雷系牌时强制触发，承受3点法术伤害后移除。', tone: 'seal', glyph: 'seal-thunder', accent: '#a98bff' },
-  FiveElementsBind: { label: '五系束缚', hint: '跳过下个行动阶段；可改为摸（2+封印数）张牌取消。', tone: 'seal', glyph: 'chain-ring', accent: '#e3c46a' },
-  SoulLink: { label: '灵魂链接', hint: '灵魂术士与队友之间，承受伤害前可移除蓝魂把伤害转给另一方。', tone: 'control', glyph: 'soul-link' },
+  FiveElementsBind: { label: '五系束缚', hint: '下个行动阶段开始前，跳过该阶段或摸2张加场上五系封印数（最多再摸2张），随后移除此牌。', tone: 'seal', glyph: 'chain-ring', accent: '#e3c46a' },
+  SoulLink: { label: '灵魂链接', hint: '链接双方中一人承受伤害前，可移除X蓝魂，将X点转为另一方承受的法术伤害。', tone: 'control', glyph: 'soul-link' },
   HeroTaunt: { label: '挑衅', hint: '下个行动阶段必须且只能主动攻击勇者，否则跳过。', tone: 'control', glyph: 'taunt' },
   FighterHundredDragonLock: { label: '百式幻龙拳锁定', hint: '格斗家百式幻龙拳锁定的目标，主动攻击必须选择此人。', tone: 'control', glyph: 'claw-target' },
   BardEternalMovement: { label: '永恒乐章', hint: '吟游诗人的乐章结算后，按灵感是否已满获得灵感或承受伤害。', tone: 'control', glyph: 'note' },
@@ -69,7 +69,7 @@ export const STATUS_MARKS: Record<string, StatusMarkDef> = {
 export const COVER_MARKS: Record<string, CoverMarkDef> = {
   MagicBowCharge: { label: '充能', hint: '魔弓的充能；主动攻击前可移除来增加伤害。', glyph: 'crystal', accent: '#6fa8ff' },
   SpiritCasterPower: { label: '妖力', hint: '灵符师发动灵符时盖放的妖力。', glyph: 'talisman', accent: '#e3c46a' },
-  SwordSoul: { label: '剑魂', hint: '剑帝主动攻击未命中时留下的攻击牌；按能量单双视为天使之魂或恶魔之魂。', glyph: 'sword', accent: '#b9a4ff' },
+  SwordSoul: { label: '剑魂', hint: '剑帝主动攻击未命中时留下的攻击牌。能量为单数时是天使之魂，正偶数时是恶魔之魂，零能量时均不属于。', glyph: 'sword', accent: '#b9a4ff' },
   MoonDarkMoon: { label: '暗月', hint: '月之女神的闇月；可在对手攻击或回合结束时移除发动效果。', glyph: 'eclipse', accent: '#8c79c2' },
   ButterflyCocoon: { label: '茧', hint: '蝶舞者的茧；移除时触发朝圣或毒粉。', glyph: 'cocoon', accent: '#d9dee8' },
   ElfBlessing: { label: '祝福区', hint: '精灵射手的祝福区；可像手牌一样打出。', glyph: 'laurel', accent: '#59d39a' },
@@ -97,7 +97,7 @@ export const TOKEN_MARKS: Record<string, TokenMarkDef> = {
   prayer_rune: { label: '祈祷符文', hint: '祈祷师在祈祷形态下主动攻击累积。', glyph: 'pray', accent: '#e3c46a' },
   crk_blood_mark: { label: '血印', hint: '红莲骑士分配治疗时获得。', glyph: 'blood-mark', accent: '#e2525e' },
   judgment: { label: '审判', hint: '仲裁者每次承受伤害+1，上限4。', glyph: 'scale', accent: '#9fd4ff' },
-  element: { label: '元素', hint: '元素师的元素指示物。', glyph: 'prism', accent: '#4fd6c4' },
+  element: { label: '元素', hint: '元素师造成法术伤害后获得1点，上限3。元素点燃造成的伤害不触发。', glyph: 'prism', accent: '#4fd6c4' },
   bw_rebirth: { label: '重生', hint: '苍炎魔女因法术伤害士气下降时+1，上限4。', glyph: 'phoenix', accent: '#f0a35a' },
   hb_faith: { label: '信仰', hint: '圣弓以圣命格攻击命中时+1。', glyph: 'holy-cross', accent: '#f0d27a' },
   hb_cannon: { label: '圣煌辉光炮', hint: '圣弓的圣煌辉光炮次数。', glyph: 'sun', accent: '#f0d27a' },

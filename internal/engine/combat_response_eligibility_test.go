@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	engineplayer "starcup-engine/internal/engine/player"
@@ -128,9 +130,38 @@ func TestCombatResponsePrompt_MagicSwordsmanMagicBulletCounter(t *testing.T) {
 	game := newCombatEligibilityGame(t, "magic_swordsman", thunderAttack, []model.Card{
 		{ID: "mb", Name: "魔弹", Type: model.CardTypeMagic, Element: model.ElementFire, Damage: 2},
 	})
+	observer := &presentationObserver{}
+	game.observer = observer
 	prompt := game.GetCurrentPrompt()
 	if got := prompt.CounterCardIDs; len(got) != 1 || got[0] != "mb" {
 		t.Fatalf("expected 魔弹 to be a valid counter card for magic swordsman off-turn, got %v (options %+v)", got, prompt.Options)
+	}
+	// Rebuilding the private option list or rejecting an illegal target cannot reveal the missile.
+	game.GetCurrentPrompt()
+	action := model.PlayerAction{PlayerID: "p2", Type: model.CmdRespond, ExtraArgs: []string{"counter"}, CardID: "mb", TargetID: "p2"}
+	if err := game.HandleAction(action); err == nil {
+		t.Fatal("expected an invalid counter target to be rejected")
+	}
+	for _, event := range observer.events {
+		if event.SkillActivated != nil || (event.Type == model.EventLog && strings.Contains(event.Message, "使用【魔弹】应战")) {
+			t.Fatalf("uncommitted response disclosed the private card: %+v", event)
+		}
+	}
+	action.TargetID = "p3"
+	if err := game.HandleAction(action); err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, event := range observer.events {
+		if sk := event.SkillActivated; sk != nil && sk.SkillID == "ms_shadow_reject" {
+			count++
+			if sk.PlayerID != "p2" || !slices.Equal(sk.TargetIDs, []string{"p3"}) {
+				t.Fatalf("wrong committed counter participants: %+v", sk)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("expected one public shadow reject for the actual play, got %d", count)
 	}
 }
 

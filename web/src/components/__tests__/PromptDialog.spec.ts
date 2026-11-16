@@ -8,6 +8,7 @@ import { useInterruptStore } from '../../stores/interrupt.store'
 import { useSessionStore } from '../../stores/session.store'
 import { useSnapshotStore } from '../../stores/snapshot.store'
 import type { Card, GameStateUpdate, PlayerView, Prompt } from '../../types/game'
+import { DECISION_DOCKED } from '../prompt/dockContext'
 
 const submitSelectMock = vi.fn()
 const submitCancelMock = vi.fn()
@@ -227,6 +228,7 @@ function healPrompt(): Prompt {
     type: 'confirm',
     player_id: 'p2',
     choice_type: 'heal',
+    response_context: { kind: 'heal', damage: 3, heal_max: 2 },
     message: 'P2 受到伤害，可选择使用治疗抵消：',
     options: [
       { id: '0', label: '不使用治疗', button_label: '0' },
@@ -285,6 +287,7 @@ function bloodyPrayerAllocatePrompt(): Prompt {
     type: 'confirm',
     player_id: 'p2',
     choice_type: 'crk_bloody_prayer_split',
+    response_context: { kind: 'allocation', allocation_total: 3, allocation_exact: true, allocation_min: 1, allocation_max: 2 },
     message: '【血腥祷言】请选择治疗分配：所有人加起来的治疗点数必须等于 3',
     options: [
       { id: 'p2', label: '治疗目标一（治疗:2）', button_label: '治疗目标一', target_id: 'p2' },
@@ -693,6 +696,51 @@ describe('PromptDialog', () => {
     expect(submitSelectMock).toHaveBeenCalledWith([1])
   })
 
+  it.each([true, false])('resets repeated numeric options for a new decision (identified=%s)', async (identified) => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useSessionStore().setRoomInfo('ROOM1', 'p2', 'Blue', 'fighter')
+    useSnapshotStore().updateGameState(buildState())
+    const first = { ...healPrompt(), ...(identified ? { prompt_id: 'heal-a', match_id: 'match-1' } : {}) }
+    const interrupt = useInterruptStore()
+    interrupt.setPrompt(first)
+    render(PromptDialog, { global: { plugins: [pinia] } })
+    await userEvent.click(screen.getByTestId('numeric-option-0'))
+    if (identified) {
+      interrupt.setPrompt({ ...first })
+      await nextTick()
+      expect(screen.getByTestId('decision-confirm-btn')).toBeEnabled()
+    }
+    await userEvent.click(screen.getByTestId('decision-confirm-btn'))
+    interrupt.setPrompt({ ...healPrompt(), message: '另一段伤害', ...(identified ? { prompt_id: 'heal-b', match_id: 'match-1' } : {}) })
+    await nextTick()
+    expect(screen.getByTestId('decision-confirm-btn')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('numeric-option-0'))
+    await userEvent.click(screen.getByTestId('decision-confirm-btn'))
+    expect(submitSelectMock.mock.calls).toEqual([[[0]], [[0]]])
+  })
+
+  it('starts a new docked text branch with no selection even when its option IDs repeat', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useSessionStore().setRoomInfo('ROOM1', 'p2', 'Blue', 'fighter')
+    useSnapshotStore().updateGameState(buildState())
+    const branch = (): Prompt => ({ ...moonCycleBranchPrompt(), options: [
+      { id: '0', label: '第一种效果', button_label: '第一种效果' }, { id: '1', label: '第二种效果', button_label: '第二种效果' },
+    ] })
+    const interrupt = useInterruptStore()
+    interrupt.setPrompt({ ...branch(), prompt_id: 'branch-a' })
+    render(PromptDialog, { global: { plugins: [pinia], provide: { [DECISION_DOCKED as symbol]: true } } })
+    await userEvent.click(screen.getByTestId('prompt-option-0'))
+    await userEvent.click(screen.getByTestId('decision-confirm-btn'))
+    interrupt.setPrompt({ ...branch(), prompt_id: 'branch-b', message: '接下来的选择' })
+    await nextTick()
+    expect(screen.getByTestId('decision-confirm-btn')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('prompt-option-0'))
+    await userEvent.click(screen.getByTestId('decision-confirm-btn'))
+    expect(submitSelectMock.mock.calls).toEqual([[[0]], [[0]]])
+  })
+
   it('renders heal mitigation as a numeric decision instead of a hand-card picker', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -713,6 +761,9 @@ describe('PromptDialog', () => {
     expect(screen.queryByText('完成选牌后点击发动')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByTestId('numeric-option-2'))
+    expect(submitSelectMock).not.toHaveBeenCalled()
+    expect(screen.getByText(/3 伤害 − 2 治疗 = 1 抵御后伤害/)).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('decision-confirm-btn'))
 
     expect(submitSelectMock).toHaveBeenCalledWith([2])
   })
@@ -877,7 +928,7 @@ describe('PromptDialog', () => {
     render(PromptDialog, { global: { plugins: [pinia] } })
 
     expect(screen.getByText('此次攻击：火系 · 咏命格（应战需同系、咏命格或暗灭）')).toBeInTheDocument()
-    expect(screen.getByTestId('response-counter')).toHaveTextContent('应战 / 传递')
+    expect(screen.getByTestId('response-counter')).toHaveTextContent('应战')
   })
 
   it('renders response prompt through the response renderer and keeps take submit behavior', async () => {
@@ -1197,7 +1248,7 @@ describe('PromptDialog', () => {
       expect(submitRespondCounterMock).not.toHaveBeenCalled()
     })
 
-    it('picking a card advances to step ②, picking a target submits the counter', async () => {
+    it('selects a counter card and target, then requires explicit confirmation', async () => {
       submitRespondCounterMock.mockReturnValue(true)
       const store = setup()
       await userEvent.click(screen.getByTestId('response-counter'))
@@ -1211,6 +1262,8 @@ describe('PromptDialog', () => {
 
       store.setPromptCounterTarget('p3')
       await nextTick()
+      expect(submitRespondCounterMock).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByTestId('counter-flow-confirm'))
       expect(submitRespondCounterMock).toHaveBeenCalledOnce()
     })
 

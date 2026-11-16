@@ -8,7 +8,7 @@ import {
 
 // ============================================================
 // 闇月斩 (mg_darkmoon_slash) - 后端通过 choose_skill 响应窗口触发
-// skill_choice with 1 skill + skip → skill-branch-overlay
+// skill_choice with 1 skill + skip → skill-choice-docked
 // X值选择使用 choice_type: mg_darkmoon_slash_x (numeric)
 // ============================================================
 
@@ -17,7 +17,7 @@ test.describe('moon goddess darkmoon slash protocol harness', () => {
     await protocolHarness.bootGame(darkmoonSlashScenario({ dark_moon_cards: 2 }));
 
     await protocolHarness.pushServerMessage(darkmoonSlashResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page.getByTestId(`prompt-option-${MG_DARKMOON_SLASH_SKILL_ID}`).click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',

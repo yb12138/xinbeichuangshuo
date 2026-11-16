@@ -17,7 +17,7 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 
@@ -58,7 +58,7 @@ test.describe('elf archer elemental shot protocol harness', () => {
     await protocolHarness.bootGame(elementalShotScenario());
 
     await protocolHarness.pushServerMessage(elementalShotSkillChoicePrompt());
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -152,7 +152,7 @@ test.describe('elf archer pet enhance protocol harness', () => {
     await protocolHarness.bootGame(petEnhanceScenario());
 
     await protocolHarness.pushServerMessage(petEnhanceSkillChoicePrompt());
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],

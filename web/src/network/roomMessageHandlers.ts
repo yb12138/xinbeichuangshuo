@@ -1,3 +1,4 @@
+import { tutorialRoomURL } from '../constants/tutorial'
 import type { RoomEvent } from '../types/game'
 import { useBattleReviewStore } from '../stores/battleReview.store'
 import { useInterruptStore } from '../stores/interrupt.store'
@@ -48,6 +49,8 @@ export function createRoomMessageHandlers(deps: RoomMessageHandlerDeps) {
         break
 
       case 'player_list':
+        sessionStore.tutorialLesson = event.tutorial_lesson || ''
+        if (event.tutorial_lesson) tutorialRoomURL(sessionStore.roomCode, sessionStore.myName, event.tutorial_lesson)
         sessionStore.updateRoomPlayers(event.players || [], sessionStore.myPlayerId || undefined)
         if (event.characters?.length) {
           snapshotStore.setCharacters(event.characters)
@@ -76,6 +79,7 @@ export function createRoomMessageHandlers(deps: RoomMessageHandlerDeps) {
 
       case 'dissolved':
         {
+          if (sessionStore.tutorialLesson) tutorialRoomURL('')
           const msg = event.message || '房间已解散'
           closeTransport()
           matchLifecycleStore.resetAll()

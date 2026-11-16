@@ -12,7 +12,7 @@ import (
 
 type actionSummary struct {
 	active     bool
-	actionType string // attack | magic | skill | special | cannot_act
+	actionType string // attack | magic | skill | special | cannot_act | skip_extra_action
 	actorID    string
 	actionName string
 	targets    map[string]bool
@@ -104,6 +104,9 @@ func (e *GameEngine) BeginActionSummary(actionType, actorID, actionName string, 
 	e.actionSummary = sum
 	if actionType == "special" {
 		e.addActionSummaryNote(fmt.Sprintf("%s 执行特殊行动【%s】", e.playerName(actorID), actionName))
+	}
+	if actionType == "skip_extra_action" {
+		e.addActionSummaryNote(fmt.Sprintf("%s 放弃额外行动", e.playerName(actorID)))
 	}
 	if actionType == "cannot_act" {
 		e.addActionSummaryNote(fmt.Sprintf("%s 宣告无法行动", e.playerName(actorID)))
@@ -312,7 +315,7 @@ func (e *GameEngine) actionSummaryTitle(sum *actionSummary) string {
 		return withTarget(fmt.Sprintf("%s 使用法术【%s】", actorName, actionName))
 	case "skill":
 		return withTarget(fmt.Sprintf("%s 发动技能【%s】", actorName, actionName))
-	case "special", "cannot_act":
+	case "special", "cannot_act", "skip_extra_action":
 		return ""
 	default:
 		if actionName == "" {

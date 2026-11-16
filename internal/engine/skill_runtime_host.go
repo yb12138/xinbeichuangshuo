@@ -158,21 +158,35 @@ func (sd *SkillDispatcher) RunInSkillCause(skill model.SkillDefinition, ctx *mod
 	if ctx != nil && ctx.User != nil {
 		ownerID = ctx.User.ID
 	}
-	// 场上牌技能（封印、圣盾）：归属放置者，Origin 指向放置时的因果。
-	if ctx != nil && ctx.User != nil {
-		for _, fc := range ctx.User.Field {
-			if fc == nil || fc.Mode != model.FieldEffect || model.GetHandlerIDByEffect(fc.Effect) != skill.ID {
-				continue
-			}
-			origin := fc.Cause
-			if origin == nil {
-				origin = &model.Cause{SkillID: skill.ID, OwnerID: fc.SourceID}
-			}
-			sd.engine.withOriginCause(origin, fn)
-			return
-		}
+	var trigger *model.Card
+	if ctx != nil && ctx.EventCtx != nil {
+		trigger = ctx.EventCtx.Card
 	}
-	sd.engine.WithSkillCause(skill.ID, ownerID, fn)
+	run := func() {
+		// 场上牌技能（封印、圣盾）：归属放置者，Origin 指向放置时的因果。
+		if ctx != nil && ctx.User != nil {
+			for _, fc := range ctx.User.Field {
+				if fc == nil || fc.Mode != model.FieldEffect || model.GetHandlerIDByEffect(fc.Effect) != skill.ID {
+					continue
+				}
+				origin := fc.Cause
+				if origin == nil {
+					origin = &model.Cause{SkillID: skill.ID, OwnerID: fc.SourceID}
+				}
+				sd.engine.withOriginCause(origin, func() {
+					if fc.Card.Name != "" && fc.Card.ID != "" {
+						copy := *fc
+						copy.Cause = nil
+						sd.engine.CurrentCause().FieldTrigger = &copy
+					}
+					fn()
+				})
+				return
+			}
+		}
+		sd.engine.WithSkillCause(skill.ID, ownerID, fn)
+	}
+	sd.engine.WithCardTrigger(trigger, run)
 }
 
 func (sd *SkillDispatcher) SetPendingInterrupt(intr *model.Interrupt) {

@@ -17,14 +17,16 @@ type SkillBranchOption = {
   disabled: boolean
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   inlineVisible: boolean
   overlayVisible: boolean
   title: string
   context?: string
   buttons: SkillPromptButton[]
   branches: SkillBranchOption[]
-}>()
+  canCancel?: boolean
+  blocked?: boolean
+}>(), { canCancel: true, blocked: false })
 
 const emit = defineEmits<{
   select: [optionId: string]
@@ -49,22 +51,24 @@ const dockedModel = computed(() => {
       .filter((b) => !isCancelId(b.id))
       .map((b) => ({ id: b.id, title: b.title, description: b.description || '', cost: b.cost || '', disabled: b.disabled }))
     const cancel = props.branches.find((b) => isCancelId(b.id))
-    return { skills, cancelId: cancel?.id || 'skip', cancelLabel: cancel?.description || '不发动' }
+    return { skills, cancelId: cancel?.id || (props.canCancel ? 'skip' : ''), cancelLabel: cancel?.description || '不发动', cancelDisabled: props.blocked || !!cancel?.disabled }
   }
   if (props.inlineVisible && props.buttons.length > 0) {
     const skills: DockedSkill[] = props.buttons
       .filter((b) => !b.cancel)
       .map((b) => ({ id: b.id, title: b.label, description: '', cost: '', disabled: b.disabled }))
     const cancel = props.buttons.find((b) => b.cancel)
-    return { skills, cancelId: cancel?.id || 'skip', cancelLabel: cancel?.label || '不发动' }
+    return { skills, cancelId: cancel?.id || (props.canCancel ? 'skip' : ''), cancelLabel: cancel?.label || '不发动', cancelDisabled: props.blocked || !!cancel?.disabled }
   }
   return null
 })
 
 const picked = ref('')
 watch(
-  () => dockedModel.value?.skills.map((s) => s.id).join('|'),
+  () => dockedModel.value?.skills.map((s) => `${s.id}:${s.disabled}`).join('|'),
   () => {
+    const current = dockedModel.value?.skills.find((skill) => skill.id === picked.value && !skill.disabled)
+    if (current) return
     const only = dockedModel.value?.skills.length === 1 ? dockedModel.value.skills[0] : undefined
     picked.value = only && !only.disabled ? only.id : ''
   },
@@ -72,9 +76,12 @@ watch(
 )
 
 function pick(id: string) {
-  if ((dockedModel.value?.skills.length ?? 0) <= 1) return
-  picked.value = picked.value === id ? '' : id
+  const skill = dockedModel.value?.skills.find((entry) => entry.id === id)
+  if (!skill || skill.disabled || props.blocked) return
+  picked.value = picked.value === id && (dockedModel.value?.skills.length ?? 0) > 1 ? '' : id
 }
+
+const canActivate = computed(() => !props.blocked && !!dockedModel.value?.skills.some((skill) => skill.id === picked.value && !skill.disabled))
 </script>
 
 <template>
@@ -88,7 +95,7 @@ function pick(id: string) {
         class="skill-docked__card"
         :class="{ 'skill-docked__card--picked': picked === skill.id, 'skill-docked__card--single': dockedModel.skills.length === 1 }"
         :data-testid="`branch-option-${idx}`"
-        :disabled="skill.disabled"
+        :disabled="skill.disabled || blocked"
         :aria-pressed="picked === skill.id"
         @click="pick(skill.id)"
       >
@@ -100,15 +107,15 @@ function pick(id: string) {
       </button>
     </div>
     <div class="skill-docked__actions">
-      <button type="button" class="dc-pill skill-docked__ghost" data-testid="prompt-option-skip" @click="emit('select', dockedModel.cancelId)">
+      <button v-if="dockedModel.cancelId" type="button" class="dc-pill skill-docked__ghost" data-testid="prompt-option-skip" :disabled="dockedModel.cancelDisabled" @click="emit('select', dockedModel.cancelId)">
         {{ dockedModel.cancelLabel }}
       </button>
       <button
         type="button"
         class="dc-pill dc-pill--gold skill-docked__gold"
         data-testid="decision-confirm-btn"
-        :disabled="!picked"
-        @click="picked && emit('select', picked)"
+        :disabled="!canActivate"
+        @click="canActivate && emit('select', picked)"
       >
         发动
       </button>
@@ -128,7 +135,7 @@ function pick(id: string) {
             option.cancel ? 'prompt-skill-action--cancel' : 'dc-pill--gold prompt-skill-action--success',
             option.disabled ? 'prompt-skill-action--disabled' : ''
           ]"
-          :disabled="option.disabled"
+          :disabled="option.disabled || blocked"
           :data-testid="`prompt-option-${option.id}`"
           :aria-label="option.label"
           @click="emit('select', option.id)"
@@ -157,7 +164,7 @@ function pick(id: string) {
               :key="entry.id"
               class="overlay-panel-item"
               :data-testid="`branch-option-${idx}`"
-              :disabled="entry.disabled"
+              :disabled="entry.disabled || blocked"
               @click="emit('select', entry.id)"
             >
               <div
@@ -173,8 +180,8 @@ function pick(id: string) {
               <div v-if="entry.cost" class="overlay-panel-item-cost">{{ entry.cost }}</div>
             </button>
           </div>
-          <div v-if="!hasSkipBranch(branches)" class="overlay-panel-footer">
-            <button class="dc-pill overlay-panel-cancel" data-testid="prompt-option-skip" @click="emit('select', 'skip')">
+          <div v-if="canCancel && !hasSkipBranch(branches)" class="overlay-panel-footer">
+            <button class="dc-pill overlay-panel-cancel" data-testid="prompt-option-skip" :disabled="blocked" @click="emit('select', 'skip')">
               跳过
             </button>
           </div>
@@ -210,7 +217,7 @@ function pick(id: string) {
 .prompt-skill-text {
   font-size: 13px;
   line-height: 1.3;
-  color: rgba(221, 237, 248, 0.94);
+  color: var(--sc-paper);
   letter-spacing: 0.01em;
   text-align: center;
   white-space: normal;
@@ -236,25 +243,16 @@ function pick(id: string) {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid rgba(180, 150, 90, 0.32);
-  box-shadow:
-    0 18px 34px rgba(2, 8, 18, 0.52),
-    inset 0 1px 0 rgba(255, 240, 200, 0.1);
-  background: linear-gradient(180deg, rgba(10, 18, 30, 0.94), rgba(6, 12, 22, 0.96));
 }
 
 .overlay-panel-header {
   flex-shrink: 0;
   padding: 18px 24px 14px;
-  border-bottom: 1px solid rgba(180, 150, 90, 0.24);
   text-align: center;
-  background: linear-gradient(110deg, rgba(40, 56, 80, 0.9), rgba(80, 60, 30, 0.85));
 }
 
 .overlay-panel-header h2 {
   margin: 0;
-  color: #ffd98a;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.5;
@@ -267,7 +265,6 @@ function pick(id: string) {
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  background: rgba(6, 14, 24, 0.4);
 }
 
 .overlay-panel-item {
@@ -276,10 +273,6 @@ function pick(id: string) {
   gap: 6px;
   width: 100%;
   padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(149, 186, 204, 0.26);
-  background: rgba(15, 28, 46, 0.68);
-  color: #e3eef8;
   text-align: left;
   cursor: pointer;
   transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
@@ -288,8 +281,6 @@ function pick(id: string) {
 
 .overlay-panel-item:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(255, 210, 120, 0.62);
-  background: rgba(26, 42, 62, 0.84);
 }
 
 .overlay-panel-item:disabled {
@@ -300,18 +291,12 @@ function pick(id: string) {
 .overlay-panel-item-title {
   font-size: 0.95rem;
   font-weight: 700;
-  color: #ffe2ad;
 }
 
 .overlay-panel-item-desc,
 .overlay-panel-item-cost {
   font-size: 0.82rem;
   line-height: 1.35;
-  color: rgba(226, 238, 248, 0.78);
-}
-
-.overlay-panel-item-cost {
-  color: rgba(255, 217, 138, 0.86);
 }
 
 .overlay-panel-footer {
@@ -319,7 +304,6 @@ function pick(id: string) {
   padding: 12px 16px 16px;
   display: flex;
   justify-content: center;
-  border-top: 1px solid rgba(149, 186, 204, 0.18);
 }
 
 @container stage (max-width: 900px) {
@@ -334,11 +318,6 @@ function pick(id: string) {
   width: min(300px, calc(100 * var(--vw, 1vw) - 24px));
   max-height: min(calc(62 * var(--vh, 1vh)), 520px);
   pointer-events: auto;
-  border-color: #26354f;
-  box-shadow:
-    0 0 0 1px rgba(240, 195, 90, 0.35),
-    0 14px 30px rgba(2, 8, 18, 0.6),
-    inset 0 1px 0 rgba(255, 240, 200, 0.08);
 }
 
 .overlay-panel-root .overlay-panel-header {
@@ -356,7 +335,6 @@ function pick(id: string) {
 
 .overlay-panel-context {
   margin-bottom: 3px;
-  color: #f0c35a;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;
@@ -422,10 +400,10 @@ function pick(id: string) {
   gap: 4px;
   padding: 12px 14px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--sc-radius);
   text-align: left;
   color: var(--bt-text, #e8ecf4);
-  background: rgba(9, 14, 26, 0.85);
+  background: var(--sc-ink);
   box-shadow: 0 0 0 1px var(--bt-chrome-mid, #7d8796);
   cursor: pointer;
   transition: box-shadow 0.15s ease;
@@ -438,7 +416,7 @@ function pick(id: string) {
   box-shadow: 0 0 0 1px var(--bt-select, #9fd4ff);
 }
 .skill-docked__card--picked:not(.skill-docked__card--single) {
-  background: color-mix(in srgb, var(--bt-select, #9fd4ff) 12%, rgba(9, 14, 26, 0.85));
+  background: color-mix(in srgb, var(--bt-select) 14%, var(--bt-bg-0));
   box-shadow: 0 0 0 2px var(--bt-select, #9fd4ff), 0 0 16px var(--bt-select-glow, rgba(159, 212, 255, 0.45));
 }
 .skill-docked__card:disabled {

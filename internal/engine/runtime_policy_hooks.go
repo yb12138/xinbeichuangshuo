@@ -118,10 +118,12 @@ func (e *GameEngine) applyAttackResponseCounterElementPolicy(player *model.Playe
 }
 
 // applyAttackResponseCounterResolvePolicy 在应战成立后执行结算策略。
-func (e *GameEngine) applyAttackResponseCounterResolvePolicy(player *model.Player, req *model.CombatRequest, counterCard *model.Card, useFaction bool) {
+func (e *GameEngine) applyAttackResponseCounterResolvePolicy(player *model.Player, req *model.CombatRequest, counterCard *model.Card, useFaction bool, targetID string) {
 	ctx := engineplayer.TimingHookContext{
 		Player:         player,
 		CombatRequest:  e.resolveCombatRequestPolicyTarget(req),
+		SourceID:       player.ID,
+		TargetID:       targetID,
 		CounterCardPtr: counterCard,
 		UseFaction:     useFaction,
 	}

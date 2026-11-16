@@ -153,6 +153,8 @@ export function installAudioUnlock(target: Pick<Window, 'addEventListener' | 're
 }
 
 export function playSfx(cue: SfxCue) {
+  // 后台接收提示与终局同步时保持静音，也不占用恢复前台后的节流窗口。
+  if (typeof document !== 'undefined' && document.hidden) return
   if (muted || volume <= 0) return
   // 还没解锁就不出声，也不在这里创建 context（会被浏览器挂起并报警告）
   if (!ctx || !master || ctx.state !== 'running') return

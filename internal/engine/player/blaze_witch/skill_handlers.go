@@ -224,6 +224,11 @@ func (h *BlazeWitchPainLinkHandler) Execute(ctx *model.Context) error {
 	return nil
 }
 
+// 受伤响应的上下文指向伤害来源；反转的目标要在弃牌步骤之后才选定。
+func (*BlazeWitchManaInversionHandler) PublicActivationTargets(*model.Context) []string {
+	return nil
+}
+
 func (h *BlazeWitchManaInversionHandler) CanUse(ctx *model.Context) bool {
 	if ctx == nil || ctx.User == nil || ctx.Game == nil || ctx.EventCtx == nil {
 		return false

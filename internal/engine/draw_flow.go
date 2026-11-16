@@ -35,6 +35,7 @@ func (e *GameEngine) resumePendingDraw(ctx *model.Context) {
 	}
 
 	if ctx.Flags["cancelDraw"] {
+		e.notifyZeroDrawSettlement(ctx, "draw_replaced")
 		e.Log(fmt.Sprintf("[Draw] %s 的摸牌被替换/取消", target.Name))
 		return
 	}
@@ -50,6 +51,7 @@ func (e *GameEngine) resumePendingDraw(ctx *model.Context) {
 		}
 	}
 	if drawCount <= 0 {
+		e.notifyZeroDrawSettlement(ctx, "draw_zero")
 		e.Log(fmt.Sprintf("[Draw] %s 本次无需摸牌", target.Name))
 		return
 	}
@@ -174,6 +176,9 @@ func (e *GameEngine) executeResolvedDraw(ctx *model.Context, drawCount int, reas
 	e.State.DiscardPile = newDiscard
 	target.Hand = append(target.Hand, cards...)
 	e.NotifyDrawCards(target.ID, actualDrawCount, reason)
+	sourceID, _ := ctx.Selections["damage_source_id"].(string)
+	damageType, _ := ctx.Selections["damage_type"].(string)
+	e.notifyResolvedSettlement(model.SettlementResult{Kind: "draw", SourceID: sourceID, TargetID: target.ID, ActualDraw: presentationInt(actualDrawCount), DamageType: damageType, Reason: reason})
 
 	if ctx.EventCtx != nil {
 		ctx.EventCtx.Type = model.EventAfterDraw
@@ -186,4 +191,10 @@ func (e *GameEngine) executeResolvedDraw(ctx *model.Context, drawCount int, reas
 		return
 	}
 	e.Log(fmt.Sprintf("%s 摸了 %d 张牌", target.Name, actualDrawCount))
+}
+
+func (e *GameEngine) notifyZeroDrawSettlement(ctx *model.Context, reason string) {
+	sourceID, _ := ctx.Selections["damage_source_id"].(string)
+	damageType, _ := ctx.Selections["damage_type"].(string)
+	e.notifyResolvedSettlement(model.SettlementResult{Kind: "draw", SourceID: sourceID, TargetID: ctx.User.ID, ActualDraw: presentationInt(0), DamageType: damageType, Reason: reason})
 }

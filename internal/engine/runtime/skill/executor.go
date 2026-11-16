@@ -51,7 +51,13 @@ func (x *Executor) executeSkill(h Host, skill model.SkillDefinition, ctx *model.
 
 	if ctx != nil && ctx.Game != nil && ctx.User != nil {
 		h.RecordSkillUsage(ctx.User.ID, skill.Title, skill.Type)
-		h.NotifySkillActivated(ctx.User.ID, skill.ID, skill.Title, skill.Description, targetIDsFromContext(ctx))
+		targets := targetIDsFromContext(ctx)
+		// A timing context can name the opponent of the attack which just
+		// missed even for a skill that acts exclusively on the owner's runes.
+		if source, ok := handler.(interface{ PublicActivationTargets(*model.Context) []string }); ok {
+			targets = source.PublicActivationTargets(ctx)
+		}
+		h.NotifySkillActivated(ctx.User.ID, skill.ID, skill.Title, skill.Description, targets)
 	}
 	if ctx != nil && ctx.User != nil {
 		h.PublishPendingActionDiff(ctx.User, beforePendingActions, skill.Title)

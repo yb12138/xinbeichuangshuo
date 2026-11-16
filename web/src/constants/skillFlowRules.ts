@@ -43,7 +43,7 @@ export function skillTargetBounds(skill: AvailableSkill): { min: number; max: nu
 }
 
 /**
- * 点头像后的目标列表：点已选目标 = 取消选中；选满后点新目标 = 替换最早选择的那个。
+ * 点头像后的目标列表：点已选目标 = 取消选中；多选已满时保持原选择，单选允许切换。
  * 只负责选择，发动统一走"确认发动"按钮。
  */
 export function nextSkillTargets(current: readonly string[], playerId: string, maxTargets: number): string[] {
@@ -51,8 +51,9 @@ export function nextSkillTargets(current: readonly string[], playerId: string, m
     return current.filter((id) => id !== playerId)
   }
   const max = Math.max(1, maxTargets)
-  const kept = current.length >= max ? current.slice(current.length - max + 1) : [...current]
-  return [...kept, playerId]
+  if (max === 1) return [playerId]
+  if (current.length >= max) return [...current]
+  return [...current, playerId]
 }
 
 /** 已选满时，下一次点新目标会被挤掉的那个（最早选择的）；没选满返回空串。 */

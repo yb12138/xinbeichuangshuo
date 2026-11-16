@@ -11,12 +11,13 @@ import (
 // RoleEntry 导出角色统一入口定义。
 func RoleEntry() player.RoleEntry {
 	return player.RoleEntry{
-		ID:               "plague_mage",
-		Defaults:         ApplyDefaults,
-		Choices:          NewChoiceHandler(),
-		ChoiceSpecs:      ChoiceSpecs(),
-		Skills:           SkillEntries(),
-		ChoiceRouteSpecs: ChoiceRouteSpecs(),
+		HealingRestriction: healingRestriction,
+		ID:                 "plague_mage",
+		Defaults:           ApplyDefaults,
+		Choices:            NewChoiceHandler(),
+		ChoiceSpecs:        ChoiceSpecs(),
+		Skills:             SkillEntries(),
+		ChoiceRouteSpecs:   ChoiceRouteSpecs(),
 		TimingHookSpecs: []player.TimingHookSpec{
 			{Timing: player.TimingHealBefore, Priority: 300, Hook: healResistHook},
 			{Timing: player.TimingMoraleLossApplied, Priority: 100, Hook: moraleLossAppliedHook},

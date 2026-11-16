@@ -5,7 +5,7 @@ import { stagePortalTarget, stageViewport } from '../composables/useStageScale'
  * 技能条目：左侧类型色带 + 类型图标；名字 + 类型 / 标签胶囊；消耗靠右；描述中数字高亮、①② 分支分行；
  * 当前回合我自己不可发动的主动技降亮并显示服务端给出的原因。
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { CharacterView, PlayerView, SkillView } from '../types/game'
 import { characterArtSrc } from '../constants/characterArt'
 import { seatTokenMarks } from '../constants/seatMarks'
@@ -25,6 +25,7 @@ const props = defineProps<{
   character: CharacterView | null
   visible: boolean
   anchor?: SkillModalAnchor | null
+  guidedSkillId?: string
 }>()
 
 const emit = defineEmits<{
@@ -47,8 +48,9 @@ const seat = computed<PlayerView | null>(() => {
 })
 
 const campClass = computed(() => (seat.value?.camp === 'Red' ? 'skill-card--red' : seat.value?.camp === 'Blue' ? 'skill-card--blue' : ''))
-const portrait = computed(() => characterArtSrc(props.character?.id))
+const portrait = computed(() => characterArtSrc(props.character?.id, seat.value?.form))
 const portraitFailed = ref(false)
+watch(portrait, () => { portraitFailed.value = false })
 
 /** 资源行：治疗、专属指示物、能量。只在对局中显示。 */
 const resources = computed(() => {
@@ -153,6 +155,15 @@ const skillRows = computed(() =>
   }),
 )
 
+const skillList = ref<HTMLElement | null>(null)
+watch([skillList, () => props.guidedSkillId, () => props.character?.id], () => {
+  if (!props.guidedSkillId) return
+  const row = skillList.value?.querySelector<HTMLElement>('.skill-row--guided')
+  if (!row) return
+  row.focus({ preventScroll: true })
+  row.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
+
 const panelStyle = computed(() => {
   if (!props.anchor) return {}
   const margin = 12
@@ -247,12 +258,13 @@ const panelStyle = computed(() => {
           </div>
 
           <!-- 技能列表 -->
-          <div class="skill-list">
+          <div ref="skillList" class="skill-list">
             <article
               v-for="row in skillRows"
               :key="row.skill.id"
               class="skill-row"
-              :class="[`skill-row--${row.meta.cls}`, { 'skill-row--disabled': !!row.reason }]"
+              :class="[`skill-row--${row.meta.cls}`, { 'skill-row--disabled': !!row.reason, 'skill-row--guided': row.skill.id === guidedSkillId }]"
+              :tabindex="row.skill.id === guidedSkillId ? -1 : undefined"
               :data-testid="`skill-detail-${row.skill.id}`"
             >
               <span class="skill-row__icon" aria-hidden="true">
@@ -273,6 +285,9 @@ const panelStyle = computed(() => {
                     <span v-if="row.discard" class="skill-cost skill-cost--discard">{{ row.discard }}</span>
                   </span>
                 </div>
+                <p v-if="row.skill.id === guidedSkillId && guidedSkillId === 'precise_shot'" class="skill-row__baseline">
+                  普通攻击时，对手有机会抵挡或应战。「响应」表示技能会在特定时机出现，这一招由你在出牌时决定是否发动。
+                </p>
                 <p
                   v-for="(line, li) in row.lines"
                   :key="li"
@@ -283,6 +298,7 @@ const panelStyle = computed(() => {
                   <span><template v-for="(seg, si) in line.segments" :key="si"><em v-if="seg.hi">{{ seg.text }}</em><template v-else>{{ seg.text }}</template></template></span>
                 </p>
                 <p v-if="row.reason" class="skill-row__reason" :data-testid="`skill-detail-reason-${row.skill.id}`">不可发动：{{ row.reason }}</p>
+                <button v-if="row.skill.id === guidedSkillId" type="button" class="skill-row__try" @click="emit('close')">读完了，去出牌</button>
               </div>
             </article>
           </div>
@@ -302,7 +318,7 @@ const panelStyle = computed(() => {
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.72);
+  background: var(--sc-scrim);
   backdrop-filter: blur(3px);
 }
 
@@ -313,28 +329,23 @@ const panelStyle = computed(() => {
 
 /* —— 面板外框：黑漆底 + 金色细边 + 四角装饰 —— */
 .skill-card {
-  --skill-gold: #c9a45c;
-  --skill-gold-hi: #ffd98a;
-  --skill-camp: rgba(59, 111, 216, 0.38);
+  --skill-gold: var(--sc-brass);
+  --skill-gold-hi: var(--sc-gold);
+  --skill-camp: var(--bt-blue-soft);
   position: relative;
   z-index: 13051 !important;
   display: flex;
   flex-direction: column;
   max-height: calc(85 * var(--vh, 1vh));
   overflow: hidden;
-  border-radius: 6px;
-  background:
-    radial-gradient(120% 60% at 50% 0%, rgba(255, 220, 150, 0.05), transparent 60%),
-    linear-gradient(180deg, rgba(13, 18, 27, 0.96), rgba(9, 13, 20, 0.98));
-  box-shadow:
-    0 0 0 1px rgba(201, 164, 92, 0.55),
-    0 0 0 3px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 240, 200, 0.08),
-    0 18px 40px rgba(0, 0, 0, 0.6);
-  color: var(--bt-text, #e8ecf4);
+  border-radius: var(--sc-radius);
+  background: var(--sc-surface);
+  box-shadow: var(--sc-frame-shadow);
+  color: var(--sc-paper);
+  border: 1px solid var(--sc-line);
 }
 .skill-card--red {
-  --skill-camp: rgba(192, 48, 60, 0.42);
+  --skill-camp: var(--bt-red-soft);
 }
 .skill-card--centered {
   width: min(480px, calc(calc(100 * var(--vw, 1vw)) - 2rem));
@@ -380,9 +391,8 @@ const panelStyle = computed(() => {
   gap: 14px;
   padding: 16px 16px 14px 18px;
   background:
-    linear-gradient(110deg, var(--skill-camp), rgba(80, 60, 30, 0.22) 70%, transparent),
-    rgba(10, 14, 22, 0.6);
-  border-bottom: 1px solid rgba(201, 164, 92, 0.28);
+    linear-gradient(100deg, var(--skill-camp), transparent 70%), var(--sc-raised);
+  border-bottom: 1px solid var(--bt-hairline-soft);
 }
 .skill-head__avatar {
   flex: none;
@@ -422,8 +432,9 @@ const panelStyle = computed(() => {
   font-weight: 800;
   letter-spacing: 4px;
   line-height: 1.2;
-  color: #f4ecd8;
+  color: var(--sc-paper);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  font-family: var(--sc-font-title);
 }
 .skill-head__sub {
   margin-top: 4px;
@@ -551,10 +562,31 @@ const panelStyle = computed(() => {
   box-shadow: 0 0 6px var(--row-accent);
   opacity: 0.85;
 }
+.skill-row--guided {
+  background: rgba(201, 164, 92, 0.12);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--skill-gold);
+  outline: none;
+}
+.skill-row__baseline {
+  margin: 4px 0 8px;
+  color: var(--sc-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.skill-row__try {
+  margin-top: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
+  cursor: pointer;
+}
 .skill-row:last-child {
   border-bottom: none;
 }
-.skill-row--passive { --row-accent: #9aa4b5; }
+.skill-row--passive { --row-accent: var(--sc-muted); }
 .skill-row--startup { --row-accent: #3fb6c8; }
 .skill-row--action { --row-accent: #e0a64a; }
 .skill-row--response { --row-accent: #9b7be0; }
@@ -647,7 +679,7 @@ const panelStyle = computed(() => {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
-  color: #cfd5df;
+  color: var(--sc-paper);
   word-break: break-word;
 }
 .skill-row__line--branch {
@@ -667,7 +699,7 @@ const panelStyle = computed(() => {
   margin: 2px 0 0;
   font-size: 12px;
   line-height: 1.5;
-  color: #f07c72;
+  color: var(--bt-danger);
 }
 .skill-row--disabled .skill-row__icon,
 .skill-row--disabled .skill-row__name,

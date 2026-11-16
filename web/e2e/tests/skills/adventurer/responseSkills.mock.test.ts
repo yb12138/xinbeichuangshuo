@@ -18,7 +18,7 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 
@@ -28,7 +28,7 @@ async function clickHandCard(page: Page, index: number) {
 }
 
 async function confirmCardSelection(page: Page) {
-  await page.getByTestId('card-picker-prompt').getByTestId('prompt-confirm-btn').click();
+  await page.getByTestId('prompt-confirm-btn').click();
 }
 
 async function selectTarget(page: Page, targetId: string) {

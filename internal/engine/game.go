@@ -32,6 +32,7 @@ type GameEngine struct {
 	beforeActionFieldHooks []turnTimingHook
 
 	// TimingGameStart：入场初始化 / 开局发牌后。
+	openingGrants             map[string][]model.StateDeltaItem
 	gameStartAddPlayerHooks   []gameStartPlayerHook
 	gameStartInitialDealHooks []gameStartPlayerHook
 	// turnMagicDamageTargets 本回合「施法者 → 曾对其造成法术伤害的敌方」；用于吟游诗人【沉沦协奏曲】等统计。

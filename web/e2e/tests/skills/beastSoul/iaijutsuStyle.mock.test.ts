@@ -20,8 +20,8 @@ test.describe('beast samurai iaijutsu style protocol harness', () => {
 
     // 启动技能 PromptChooseSkill：仅 1 个启动技能时 overlay 仍含「发动 / 跳过」两按钮
     await protocolHarness.pushServerMessage(iaijutsuStyleStartupPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -47,7 +47,7 @@ test.describe('beast samurai iaijutsu style protocol harness', () => {
     });
 
     await protocolHarness.pushServerMessage(iaijutsuStyleStartupPrompt());
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -82,7 +82,7 @@ test.describe('beast samurai iaijutsu style protocol harness', () => {
     });
 
     await protocolHarness.pushServerMessage(iaijutsuStyleStartupPrompt());
-    await page.getByTestId('skill-branch-overlay').getByTestId('prompt-option-skip').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],

@@ -121,13 +121,14 @@ func buildSaintHealPrompt(rt player.ChoiceRuntime) *model.Prompt {
 		firstLabel := fmt.Sprintf("%s（治疗:%d）", first.Character.Name, first.Heal)
 		secondLabel := fmt.Sprintf("%s（治疗:%d）", second.Character.Name, second.Heal)
 		return &model.Prompt{
-			Type:       model.PromptConfirm,
-			ChoiceType: "saint_heal_allocate",
-			PlayerID:   interrupt.PlayerID,
-			Message:    "【圣疗】请分配治疗（两名角色之和不超过 3，单项可为 0）：",
+			Type:            model.PromptConfirm,
+			ChoiceType:      "saint_heal_allocate",
+			ResponseContext: &model.ResponseContext{Kind: "allocation", AllocationTotal: saintHealInt(3), AllocationMin: saintHealInt(0), AllocationMax: saintHealInt(3)},
+			PlayerID:        interrupt.PlayerID,
+			Message:         "【圣疗】请分配治疗（两名角色之和不超过 3，单项可为 0）：",
 			Options: []model.PromptOption{
-				{ID: targetIDs[0], Label: firstLabel, Hint: "max:3"},
-				{ID: targetIDs[1], Label: secondLabel, Hint: "max:3"},
+				{ID: targetIDs[0], TargetID: targetIDs[0], Label: firstLabel, Hint: "max:3"},
+				{ID: targetIDs[1], TargetID: targetIDs[1], Label: secondLabel, Hint: "max:3"},
 			},
 			Min:          2,
 			Max:          2,
@@ -234,3 +235,5 @@ func resolveSaintHeal(
 		}
 	}}, nil
 }
+
+func saintHealInt(v int) *int { return &v }

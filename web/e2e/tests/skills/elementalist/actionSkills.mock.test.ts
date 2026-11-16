@@ -39,9 +39,11 @@ test.describe('elementalist element ignite protocol harness', () => {
     await protocolHarness.bootGame(elementIgniteScenario());
 
     await activatePanelSkill(page, ELEMENTALIST_ELEMENT_IGNITE_ID);
+    await selectTarget(page, ENEMY_PLAYER_ID);
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: ELEMENTALIST_ELEMENT_IGNITE_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
   });
 
@@ -181,9 +183,11 @@ test.describe('elementalist moonlight protocol harness', () => {
     await protocolHarness.bootGame(moonlightScenario());
 
     await activatePanelSkill(page, ELEMENTALIST_MOONLIGHT_ID);
+    await selectTarget(page, ENEMY_PLAYER_ID);
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: ELEMENTALIST_MOONLIGHT_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
   });
 

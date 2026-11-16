@@ -1,0 +1,116 @@
+{
+  "role_id": "berserker",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "berserker_frenzy",
+      "flow": [
+        "狂战士作为伤害来源发动攻击（包括应战攻击）时，在 damage_source_deal 为该次攻击自动增加1点伤害。",
+        "攻击命中时再次进入 attack_hit；此时按已经出牌后的当前手牌数判断，若手牌大于3，再增加1点伤害，否则不增加命中分支。",
+        "两次修正同属本次攻击的狂化因果，中央链附在原攻击下面，最终伤害等待其他技能和治疗结算后显示，不能把每个修正当成独立伤害。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "自动被动，无额外费用、无玩家确认或取消步骤；不能用取消按钮跳过基础+1。",
+      "visibility": "触发时点、狂战士手牌数量是否满足公开条件及伤害修正公开；不展示其手牌身份。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/berserker/skill_handlers.go",
+          "line": 19
+        },
+        {
+          "file": "internal/engine/player/berserker/skill_handlers.go",
+          "line": 30
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/berserker/berserker_sealer_damage_regression_test.go"
+      ],
+      "cast_stroke": "贴身怒气从腰侧升向肩甲，随原攻击蓄势和收势。"
+    },
+    {
+      "skill_id": "berserker_tear",
+      "flow": [
+        "狂战士的一次攻击命中后，在 attack_hit 检查个人宝石至少1；主动攻击和应战攻击均可提供撕裂。",
+        "狂战士在响应技能选择中决定发动或不发动，不向其他玩家转交选择权。",
+        "确认发动时扣除1颗个人宝石，将这一攻击的 DamageVal 增加2，记录技能触发和消耗。",
+        "恢复原命中后的伤害管线，之后仍可有其他修正与治疗抵伤，最终实际摸牌另行结算。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "初始响应可不发动而不扣费；执行处理器时才扣1个人宝石，水晶不能替代宝石。成功增伤后不再提供取消/退款。该技能本身未声明回合限定。",
+      "visibility": "个人宝石减少、撕裂伤害+2以及最终结算公开；提示只给狂战士完整可操作列表。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/berserker/skill_handlers.go",
+          "line": 59
+        },
+        {
+          "file": "internal/engine/player/berserker/skill_handlers.go",
+          "line": 71
+        },
+        {
+          "file": "internal/engine/runtime/skill/trigger.go",
+          "line": 24
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/berserker/berserker_config_regression_test.go"
+      ],
+      "cast_stroke": "重刃劈下画出一道裂口，细裂沿切口两侧分叉。"
+    },
+    {
+      "skill_id": "blood_roar",
+      "flow": [
+        "狂战士将绑定血腥咆哮的牌作为主动攻击打出，在 attack_declare 检查独有牌匹配；应战打出不触发。",
+        "若目标当前治疗恰好为2，自动给该攻击设置 ForceHit 和 IgnoreHolyShield 标签；其他治疗数不设置。",
+        "响应区按服务端拦截结果显示强制命中和无视圣盾，随后继续命中与伤害流程；目标后续可否用治疗仍按治疗窗口规则，不能将强制命中显示成禁止治疗。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "只消耗原本打出的攻击牌，无额外能量费；匹配后的强制独有响应不提供技能取消。原攻击提交前仍可取消本地选牌。",
+      "visibility": "公开的独有攻击牌、目标公开治疗值、强制命中/无视圣盾标签公开；目标尚未使用的防御手牌不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 119
+        },
+        {
+          "file": "internal/engine/player/berserker/skill_handlers.go",
+          "line": 89
+        },
+        {
+          "file": "internal/engine/runtime/skill/eligibility.go",
+          "line": 162
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/assassin/role_skill_bugfix_regression_test.go"
+      ],
+      "cast_stroke": "三道开放声浪从口部依次向外扩展。"
+    },
+    {
+      "skill_id": "blood_blade",
+      "flow": [
+        "狂战士主动打出绑定血影狂刀的独有攻击牌；必须不是应战攻击。",
+        "在命中后的 attack_hit 重新检查该公开牌的独有技绑定和目标当前手牌数。",
+        "目标2张手牌时伤害+2，目标3张时伤害+1，其他数量不触发；这是对原攻击的自动修正。",
+        "中央链保留血影狂刀修正，之后按治疗与实际伤害管线产生摸牌结果，不提前按修正值直接扣士气。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "随原攻击牌自动发动，不另扣宝石/水晶，不产生可取消的选择。未命中时不会执行此命中分支。",
+      "visibility": "公开独有攻击牌、目标公开手牌数量和增伤结果；不展示目标具体手牌。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/berserker/skill_handlers.go",
+          "line": 108
+        },
+        {
+          "file": "internal/engine/player/berserker/skill_handlers.go",
+          "line": 126
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/berserker/berserker_config_regression_test.go"
+      ],
+      "cast_stroke": "赤色余影沿原刃路追随锋线，末端渐细。"
+    }
+  ]
+}

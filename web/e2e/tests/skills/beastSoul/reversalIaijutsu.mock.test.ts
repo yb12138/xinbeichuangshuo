@@ -12,8 +12,8 @@ test.describe('beast samurai reversal iaijutsu protocol harness', () => {
 
     // 响应技能 choose_skill 入口
     await protocolHarness.pushServerMessage(reversalIaijutsuResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -36,8 +36,8 @@ test.describe('beast samurai reversal iaijutsu protocol harness', () => {
     await protocolHarness.bootGame(reversalIaijutsuScenario({ beast_souls: 3 }));
 
     await protocolHarness.pushServerMessage(reversalIaijutsuResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('prompt-option-skip').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],
@@ -48,7 +48,7 @@ test.describe('beast samurai reversal iaijutsu protocol harness', () => {
     await protocolHarness.bootGame(reversalIaijutsuScenario({ beast_souls: 3 }));
 
     await protocolHarness.pushServerMessage(reversalIaijutsuResponsePrompt());
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -68,7 +68,7 @@ test.describe('beast samurai reversal iaijutsu protocol harness', () => {
     await protocolHarness.bootGame(reversalIaijutsuScenario({ beast_souls: 0 }));
 
     await protocolHarness.pushServerMessage(reversalIaijutsuResponsePrompt());
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -88,7 +88,7 @@ test.describe('beast samurai reversal iaijutsu protocol harness', () => {
     await protocolHarness.bootGame(reversalIaijutsuScenario({ beast_souls: 3 }));
 
     await protocolHarness.pushServerMessage(reversalIaijutsuResponsePrompt());
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],

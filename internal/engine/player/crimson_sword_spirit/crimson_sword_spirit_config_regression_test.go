@@ -100,6 +100,48 @@ func TestCrimsonBloodRose_StepByStepTargetSelection(t *testing.T) {
 	}
 }
 
+func TestBloodRoseWithoutTeammatesReportsActualRecipients(t *testing.T) {
+	for _, courtyard := range []bool{false, true} {
+		t.Run(map[bool]string{false: "single", true: "courtyard"}[courtyard], func(t *testing.T) {
+			observer := &testutils.CaptureObserver{}
+			game := engine.NewGameEngine(observer)
+			if err := game.AddPlayer("caster", "caster", "crimson_sword_spirit", model.RedCamp); err != nil {
+				t.Fatal(err)
+			}
+			if err := game.AddPlayer("enemy", "enemy", "angel", model.BlueCamp); err != nil {
+				t.Fatal(err)
+			}
+			caster := game.State.Players["caster"]
+			caster.IsActive = true
+			caster.TurnState = model.NewPlayerTurnState()
+			caster.Tokens["css_blood"] = 2
+			if courtyard {
+				caster.Field = append(caster.Field, &model.FieldCard{Mode: model.FieldEffect, Effect: model.EffectRoseCourtyard})
+			}
+			game.State.Players["enemy"].Heal = 2
+			game.State.TurnStage = model.TurnStageActionExecution
+			testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: caster.ID, Type: model.CmdSkill, SkillID: "css_blood_rose"})
+			prompt := testutils.RequireChoiceContext(t, game, caster.ID, "css_blood_rose_remove_heal_target")
+			index := testutils.ChoiceIndexForTarget(t, prompt, "enemy")
+			testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: caster.ID, Type: model.CmdSelect, Selections: []int{index}})
+			if !courtyard {
+				testutils.RequireSingleSkillTargetConfirmation(t, observer, "css_blood_rose", "enemy")
+				return
+			}
+			for _, event := range observer.Events {
+				m := event.TimelineMarker
+				if m != nil && m.NarrativeKind == "skill_targets_confirmed" && m.SkillID == "css_blood_rose" {
+					if !m.GroupTargets || len(m.TargetIDs) != 2 || m.TargetIDs[0] != "caster" || m.TargetIDs[1] != "enemy" {
+						t.Fatalf("courtyard should include both occupied seats, got %+v", m)
+					}
+					return
+				}
+			}
+			t.Fatal("missing courtyard recipients")
+		})
+	}
+}
+
 func TestCrimsonBloodRose_SecondTargetExcludesSelf(t *testing.T) {
 	g := engine.NewGameEngine(nil)
 	if err := g.AddPlayer("p1", "CSS", "crimson_sword_spirit", model.RedCamp); err != nil {

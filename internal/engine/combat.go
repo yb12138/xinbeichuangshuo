@@ -24,7 +24,12 @@ func (e *GameEngine) initCombat(attackerID, targetID string, card *model.Card, i
 		if len(isCounter) == 0 || !isCounter[0] {
 			cueCard = card
 		}
-		e.notifyCombatCueWithCard(attackerID, targetID, "attack", cueCard)
+		effective := *card
+		effective.Type = model.CardTypeAttack
+		if elementOverride != "" {
+			effective.Element = model.Element(elementOverride)
+		}
+		e.notifyCombatCueWithCard(attackerID, targetID, "attack", cueCard, &effective)
 	}
 	combatReq := model.CombatRequest{
 		AttackerID:      attackerID,
@@ -157,6 +162,7 @@ func (e *GameEngine) applyDamageWithOptions(target *model.Player, damage int, da
 		}
 		drawCtx.Flags["IsMagicDamage"] = !strings.EqualFold(string(damageType), string(model.AttackDamage))
 		drawCtx.Flags["FromDamageDraw"] = true
+		drawCtx.Selections["damage_type"] = string(damageType)
 		if capToHandLimit {
 			drawCtx.Flags["capToHandLimit"] = true
 		}

@@ -1,0 +1,265 @@
+{
+  "role_id": "valkyrie",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "valkyrie_divine_pursuit",
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "仅确认执行时付1治疗，无能量/弃牌；跳过不扣，追加行动后不可撤销。"
+      },
+      "flow": [
+        "女武神本人主动攻击或法术行动的 ActionEnd，治疗>0时出现可选神圣追击；应战攻击不当作本人主动行动结束触发。",
+        "确认后本人治疗−1，追加1个攻击额外行动。",
+        "恢复ActionEnd/ExtraAction调度，玩家另选攻击牌和目标，不自动重复上一攻击。"
+      ],
+      "branches": [],
+      "choice_types": [],
+      "payment_and_cancel": "仅确认执行时付1治疗，无能量/弃牌；跳过不扣，追加行动后不可撤销。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "实际治疗消耗及额外攻击标记公开，后续未提交牌/目标私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 607
+        },
+        {
+          "file": "internal/engine/player/valkyrie/skill_handlers.go",
+          "line": 22
+        },
+        {
+          "file": "internal/engine/player/valkyrie/skill_handlers.go",
+          "line": 38
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/counter_attack_action_gating_regression_test.go",
+        "internal/engine/player/valkyrie/valkyrie_combo_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "valkyrie_heroic_summon",
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "水晶类1在Execute开头先付；可选法术牌直到提交才额外消费。已付基础资源和攻击+1不因后置弃牌取消而退回。"
+      },
+      "flow": [
+        "女武神攻击命中③且可付1水晶类资源时可选英灵召唤；handler 不排除应战命中。",
+        "确认后手动付1水晶类资源，原攻击伤害+1；只有女武神本人 IsActive 时进入英灵形态，应战命中通常仅加伤不进形态。",
+        "若本人还有法术手牌，额外打开可选弃1法术；取消/拒绝仅放弃治疗追加，不撤销前面费用/加伤/形态。",
+        "选择法术后公开弃置，再任选任意角色含自己/队友作为+1治疗目标；完成 ResumePendingAttackHit 回原攻击。"
+      ],
+      "branches": [
+        "valkyrie_heroic_summon_pick为兼容注册名，当前追加由discard_card/heal_target承载。",
+        "额外治疗不是只给自己；应战可发动但不必入形态。"
+      ],
+      "choice_types": [
+        "valkyrie_heroic_discard_card",
+        "valkyrie_heroic_heal_target",
+        "valkyrie_heroic_summon_pick"
+      ],
+      "payment_and_cancel": "水晶类1在Execute开头先付；可选法术牌直到提交才额外消费。已付基础资源和攻击+1不因后置弃牌取消而退回。",
+      "cancel_policy": {
+        "deny": "法术已弃后治疗目标需完成，原+1攻击已成立。",
+        "abort": "无取消整次英灵召唤的后置路径。",
+        "decline": "首次响应可跳过；后置可选弃牌取消仅拒绝额外治疗。",
+        "back": "不能从后置目标返回已付水晶之前。"
+      },
+      "visibility": "法术候选私有，最终弃牌与治疗目标公开；原攻击加伤和形态公开，其他未出的法术牌不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 643
+        },
+        {
+          "file": "internal/engine/player/valkyrie/skill_handlers.go",
+          "line": 99
+        },
+        {
+          "file": "internal/engine/player/valkyrie/skill_handlers.go",
+          "line": 113
+        },
+        {
+          "file": "internal/engine/player/valkyrie/choices.go",
+          "line": 378
+        },
+        {
+          "file": "internal/engine/player/valkyrie/choices.go",
+          "line": 416
+        },
+        {
+          "file": "internal/engine/player/valkyrie/choices.go",
+          "line": 218
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/counter_attack_action_gating_regression_test.go",
+        "internal/engine/player/valkyrie/valkyrie_combo_regression_test.go",
+        "internal/engine/player/valkyrie/valkyrie_config_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "valkyrie_military_glory",
+      "timing": [
+        "TimingTurnStart / turnStartMilitaryGloryHook"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "模式①无星石费；模式②最终finish才扣X战绩区资源，所有前面的选择可回退且无提前支付。资源是阵营池不是女武神个人。"
+      },
+      "flow": [
+        "女武神本人 TurnStart 处于英灵形态时，hook先记本轮军威已处理，再进入模式→可选X→目标→支付组合的PromptFlow。",
+        "模式①提交直接本人+1治疗并退出英灵，恢复启动流程。",
+        "模式②先选X=1..min(2,己方战绩区星石总数)，再选任意角色作为治疗目标。",
+        "若支付X有多种宝石/水晶组合，本人再选组合；唯一可行组合自动采用。只有最终提交时才真实扣阵营对应宝石/水晶，目标+X治疗；此分支保留英灵形态。",
+        "所有步骤结束恢复TurnStart后续；取消初始模式只跳过本次，不循环重新弹。"
+      ],
+      "branches": [
+        "分支②目标包含任意角色，不限队友；治疗仍走真实上限。",
+        "零星石只能模式①或跳过，不能产生X=0支付。"
+      ],
+      "choice_types": [
+        "valkyrie_military_glory_mode",
+        "valkyrie_military_glory_pay",
+        "valkyrie_military_glory_target",
+        "valkyrie_military_glory_x"
+      ],
+      "payment_and_cancel": "模式①无星石费；模式②最终finish才扣X战绩区资源，所有前面的选择可回退且无提前支付。资源是阵营池不是女武神个人。",
+      "cancel_policy": {
+        "deny": "最终扣星石治疗或退出形态后不可撤销。",
+        "abort": "mode为abort；无历史的返回回退到abort语义，跳过本次。",
+        "decline": "初始模式可以取消跳过本次，hook已记处理不重开。",
+        "back": "X/target/pay为back，返回真实前一步，不重复扣费。"
+      },
+      "visibility": "战绩区余额、最终支付组合、目标/治疗及形态公开；无私有牌选择。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 634
+        },
+        {
+          "file": "internal/engine/player/valkyrie/timing_hooks.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/player/valkyrie/choices.go",
+          "line": 240
+        },
+        {
+          "file": "internal/engine/player/valkyrie/choices.go",
+          "line": 285
+        },
+        {
+          "file": "internal/engine/player/valkyrie/choices.go",
+          "line": 356
+        },
+        {
+          "file": "internal/engine/player/valkyrie/choices.go",
+          "line": 218
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/valkyrie/military_glory_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "valkyrie_order_seal",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "技能卡由通用独有牌框架消费，无额外能量费；摸牌与收益开始后不取消。"
+      },
+      "flow": [
+        "女武神主动提交秩序之印，框架先校验并消费匹配独有牌。",
+        "Execute 先发起本人强制普通摸2，随后依代码顺序增加1治疗、1水晶（受能量容量限制）。",
+        "摸牌响应/超限由实际中断调度处理，完成后回法术行动收尾；不因为摸2就使用治疗抵消。"
+      ],
+      "branches": [
+        "不要把调用顺序解读为所有摸牌插入响应已经返回才给收益；实际视觉跟随事件/状态。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "技能卡由通用独有牌框架消费，无额外能量费；摸牌与收益开始后不取消。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "技能卡/摸牌数量与实际治疗/水晶变化公开，新摸牌身份和超限候选私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 617
+        },
+        {
+          "file": "internal/engine/player/valkyrie/skill_handlers.go",
+          "line": 47
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 61
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/valkyrie/valkyrie_combo_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "valkyrie_peace_walker",
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无费用/确认，退出是主动攻击的自动状态规则；不能通过关闭提示保持形态。"
+      },
+      "flow": [
+        "女武神本人主动攻击宣告①，若正在英灵形态，则 handler 自动退出英灵。",
+        "应战发起者 CounterInitiator 非空的攻击不触发该退出。",
+        "恢复当前攻击宣告；之后若这次主动攻击命中并发动英灵召唤，可再次进入英灵，表现为两个不同时间节点。"
+      ],
+      "branches": [
+        "主动宣告退出与命中召唤进入有先后，不能用同一帧最终状态抹掉。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无费用/确认，退出是主动攻击的自动状态规则；不能通过关闭提示保持形态。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "进出形态与攻击公开，无额外私有输入。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 624
+        },
+        {
+          "file": "internal/engine/player/valkyrie/skill_handlers.go",
+          "line": 57
+        },
+        {
+          "file": "internal/engine/player/valkyrie/skill_handlers.go",
+          "line": 64
+        }
+      ],
+      "tested_by": []
+    }
+  ]
+}

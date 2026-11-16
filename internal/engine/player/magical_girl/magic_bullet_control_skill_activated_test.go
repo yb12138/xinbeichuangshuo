@@ -1,6 +1,7 @@
 package magical_girl_test
 
 import (
+	"slices"
 	"testing"
 
 	"starcup-engine/internal/engine"
@@ -99,5 +100,46 @@ func TestMagicBulletControl_PassingMagicalGirlNotAskedDirection(t *testing.T) {
 	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p2", Type: model.CmdRespond, ExtraArgs: []string{"counter"}, CardID: "mb2"})
 	if intr := game.State.PendingInterrupt; intr == nil || intr.Type != model.InterruptMagicMissile || intr.PlayerID != "p3" {
 		t.Fatalf("expected missile passed to p3 without direction prompt, got %+v", intr)
+	}
+}
+
+func TestMissilePresentation_FollowsActualRecipientsAndDefendingSeat(t *testing.T) {
+	for _, defense := range []string{"defend", "shield"} {
+		t.Run(defense, func(t *testing.T) {
+			obs := &testutils.CaptureObserver{}
+			game := newMagicBulletControlGame(t, obs)
+			game.State.Players["p3"].Hand = []model.Card{{ID: "pass", Name: "魔弹", Type: model.CardTypeMagic}}
+			// Direction changes the first recipient. Passing uses the next opponent
+			// in that direction; both wards originate at that final receiving seat.
+			testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p1", Type: model.CmdSelect, Selections: []int{1}})
+			testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p3", Type: model.CmdRespond, ExtraArgs: []string{"counter"}, CardID: "pass"})
+			act := model.PlayerAction{PlayerID: "p1", Type: model.CmdRespond}
+			p := game.State.Players["p1"]
+			if defense == "defend" {
+				p.Hand = []model.Card{{ID: "light", Name: "圣光", Type: model.CardTypeMagic, Element: model.ElementLight}}
+				act.CardID, act.ExtraArgs = "light", []string{"defend"}
+			} else {
+				p.AddFieldCard(&model.FieldCard{OwnerID: p.ID, Mode: model.FieldEffect, Effect: model.EffectShield, Card: model.Card{Name: "圣盾", Type: model.CardTypeMagic}})
+				act.ExtraArgs = []string{"take"}
+			}
+			testutils.MustHandleAction(t, game, act)
+			var phases, revealed []string
+			for _, e := range obs.Events {
+				if cue := e.CombatCue; cue != nil {
+					phases = append(phases, cue.Phase+":"+cue.AttackerID+">"+cue.TargetID)
+				}
+				if reveal := e.CardRevealed; reveal != nil && !reveal.Hidden {
+					for _, card := range reveal.Cards {
+						revealed = append(revealed, card.ID)
+					}
+				}
+			}
+			if !slices.Equal(phases, []string{"missile:p1>p3", "missile:p3>p1", defense + ":p1>p3"}) {
+				t.Fatalf("unexpected cue order %v", phases)
+			}
+			if !slices.Contains(revealed, "pass") || (defense == "defend" && !slices.Contains(revealed, "light")) {
+				t.Fatalf("public plays missing from %v", revealed)
+			}
+		})
 	}
 }

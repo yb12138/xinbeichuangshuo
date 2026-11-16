@@ -13,6 +13,7 @@ type actionFlowEdgeMeta struct {
 }
 
 type actionFlowBuilder struct {
+	eventID             int64
 	flow                ActionFlowDTO
 	displayName         func(string, string) string
 	actorSeen           map[string]bool
@@ -23,19 +24,50 @@ type actionFlowBuilder struct {
 	nodeIndexByID       map[string]int
 	skillNodeIndexByKey map[string]int
 	nodeIndexByCause    map[string]int
+	missileReveals      map[string]TimelineEvent
 	latestEdgeID        string
 	latestPendingEdgeID string
 	nodeSeq             int
 	edgeSeq             int
 }
 
+// A skill can resolve before the first action of the turn. Its cause gives
+// those events a stable flow identity without inventing an engine action.
+func timelineFlowID(event TimelineEvent) string {
+	if event.NarrativeKind == "action_closed" {
+		return ""
+	}
+	if event.ActionID != "" {
+		return event.ActionID
+	}
+	cause := event.Cause
+	if cause == nil || cause.ID == "" || cause.SkillID == "" || event.Hidden {
+		return ""
+	}
+	// Merely asking for a choice or logging inside a skill does not activate it.
+	if event.GameplayType == "skill_activated" || event.NarrativeKind == "skill_declared" ||
+		event.NarrativeKind == "skill_resolved" || event.NarrativeKind == "skill_targets_confirmed" || len(event.Deltas) > 0 ||
+		isCombatEffectKind(event.NarrativeKind) || hasResolvedSkillSettlement(event) ||
+		(event.VisualKind == "card" && len(event.Cards) > 0) {
+		return "skill-cause:" + cause.ID
+	}
+	return ""
+}
+
+func hasResolvedSkillSettlement(event TimelineEvent) bool {
+	s := event.Settlement
+	return !event.Hidden && s != nil && s.Status == "resolved" && s.TargetID != "" &&
+		(s.Kind == "draw" || s.Kind == "damage")
+}
+
 func buildLiveActionFlows(history []TimelineEvent, event TimelineEvent, displayName func(string, string) string) []ActionFlowDTO {
-	if event.ActionID == "" || event.NarrativeKind == "action_closed" {
+	flowID := timelineFlowID(event)
+	if flowID == "" {
 		return nil
 	}
 	events := make([]TimelineEvent, 0, len(history)+1)
 	for _, item := range history {
-		if item.ActionID == event.ActionID {
+		if timelineFlowID(item) == flowID {
 			events = append(events, item)
 		}
 	}
@@ -49,22 +81,22 @@ func buildLiveActionFlows(history []TimelineEvent, event TimelineEvent, displayN
 
 func buildReplayActionFlows(events []TimelineEvent, displayName func(string, string) string) []ActionFlowDTO {
 	type actionGroup struct {
-		actionID string
-		firstID  int64
-		events   []TimelineEvent
+		firstID int64
+		events  []TimelineEvent
 	}
 
 	groupByAction := map[string]*actionGroup{}
 	order := make([]string, 0)
 	for _, event := range events {
-		if event.ActionID == "" || event.NarrativeKind == "action_closed" {
+		flowID := timelineFlowID(event)
+		if flowID == "" {
 			continue
 		}
-		group := groupByAction[event.ActionID]
+		group := groupByAction[flowID]
 		if group == nil {
-			group = &actionGroup{actionID: event.ActionID, firstID: event.EventID}
-			groupByAction[event.ActionID] = group
-			order = append(order, event.ActionID)
+			group = &actionGroup{firstID: event.EventID}
+			groupByAction[flowID] = group
+			order = append(order, flowID)
 		}
 		if group.firstID == 0 || event.EventID < group.firstID {
 			group.firstID = event.EventID
@@ -94,25 +126,20 @@ func buildActionFlow(events []TimelineEvent, displayName func(string, string) st
 		return events[i].EventID < events[j].EventID
 	})
 
-	actionID := ""
-	for _, event := range events {
-		if event.ActionID != "" {
-			actionID = event.ActionID
-			break
-		}
-	}
-	if actionID == "" {
+	flowID := timelineFlowID(events[0])
+	if flowID == "" {
 		return nil
 	}
 
 	builder := &actionFlowBuilder{
 		flow: ActionFlowDTO{
-			FlowID:     actionID,
-			ActionID:   actionID,
+			FlowID:     flowID,
+			ActionID:   events[0].ActionID,
 			ActionType: "unknown",
 		},
 		displayName:         displayName,
 		actorSeen:           map[string]bool{},
+		missileReveals:      map[string]TimelineEvent{},
 		nameByPlayerID:      map[string]string{},
 		targetHintsByActor:  map[string][]string{},
 		edgeIndexByID:       map[string]int{},
@@ -122,18 +149,44 @@ func buildActionFlow(events []TimelineEvent, displayName func(string, string) st
 		nodeIndexByCause:    map[string]int{},
 	}
 
+	resolveLegacyCounterRecipients(events)
 	for _, event := range events {
 		builder.rememberEventMetadata(event)
 	}
 	for _, event := range events {
+		builder.eventID = event.EventID
 		builder.applyBackboneEvent(event)
 	}
 	for _, event := range events {
+		builder.eventID = event.EventID
 		builder.applySkillOrEffectEvent(event)
 	}
 	for _, event := range events {
+		builder.eventID = event.EventID
 		builder.applyExtraActionNodeEvent(event)
 	}
+	damageCountByCause := make(map[string]int)
+	for _, event := range events {
+		if event.Cause != nil && event.Settlement != nil && event.Settlement.Kind == "damage" {
+			damageCountByCause[event.Cause.ID]++
+		}
+	}
+	for _, event := range events {
+		if event.Settlement == nil {
+			continue
+		}
+		if event.Cause != nil {
+			if index, ok := builder.nodeIndexByCause[event.Cause.ID]; ok {
+				node := &builder.flow.Nodes[index]
+				// A multi-target opening cannot borrow the last victim's result.
+				// Per-target edges carry independent damage and treatment outcomes.
+				if len(node.TargetUserIDs) <= 1 && damageCountByCause[event.Cause.ID] <= 1 {
+					node.Settlement = mergeFlowSettlement(node.Settlement, event.Settlement)
+				}
+			}
+		}
+	}
+	builder.attachPublicCardRecords(events)
 	builder.ensureFallbackActionNode()
 	builder.finalizeActors()
 	builder.buildLogs()
@@ -142,6 +195,47 @@ func buildActionFlow(events []TimelineEvent, displayName func(string, string) st
 		return nil
 	}
 	return &builder.flow
+}
+
+// Old card reveals did not contain the bounce target. Only a response or the
+// following reflected combat confirms it; skill targets can be different.
+func resolveLegacyCounterRecipients(events []TimelineEvent) {
+	for i := range events {
+		card := &events[i]
+		if len(card.TargetUserIDs) != 0 || card.VisualKind != "card" || card.CardRole != "counter" || card.Hidden {
+			continue
+		}
+		var legacyCue *TimelineEvent
+		for j := i + 1; j < len(events); j++ {
+			next := &events[j]
+			if next.VisualKind == "card" && next.CardRole == "counter" {
+				break
+			}
+			if next.NarrativeKind == "combat_response" {
+				if next.CardRole != "counter" || (card.CombatID != "" && next.CombatID != card.CombatID) {
+					break
+				}
+				if next.ActorUserID == card.ActorUserID {
+					card.TargetUserIDs = next.TargetUserIDs
+					break
+				}
+				// Old delegated counter cues described the incoming attack.
+				legacyCue = next
+			}
+			if next.NarrativeKind == "combat_declared" {
+				if next.ActorUserID == card.ActorUserID && len(next.TargetUserIDs) == 1 && len(next.Cards) == 0 {
+					card.TargetUserIDs = next.TargetUserIDs
+					if legacyCue != nil {
+						legacyCue.ActorUserID = card.ActorUserID
+						legacyCue.ActorName = card.ActorName
+						legacyCue.TargetUserIDs = next.TargetUserIDs
+						legacyCue.TargetName = next.TargetName
+					}
+				}
+				break
+			}
+		}
+	}
 }
 
 func (b *actionFlowBuilder) rememberEventMetadata(event TimelineEvent) {
@@ -171,6 +265,55 @@ func (b *actionFlowBuilder) rememberEventMetadata(event TimelineEvent) {
 }
 
 func (b *actionFlowBuilder) applyBackboneEvent(event TimelineEvent) {
+	if result := event.Settlement; result != nil {
+		// Non-damage draws (buying, skill rewards) are not damage settlement.
+		if result.Kind == "draw" && result.DamageType == "" {
+			return
+		}
+		edgeID := b.findSettlementEdge(result, event.CombatID)
+		// Each resolved damage is a separate occurrence, including repeated hits
+		// from the same skill to the same target. A later draw updates that hit.
+		if result.Kind == "damage" && edgeID != "" {
+			if edge := b.edgeByID(edgeID); edge != nil && edge.Settlement != nil && edge.Settlement.FinalDamage != nil {
+				edgeID = ""
+			}
+		}
+		if edgeID == "" && result.Kind != "damage" {
+			return
+		}
+		if edgeID == "" {
+			edgeID = b.addEdge(result.SourceID, result.TargetID, "take", event.CombatID)
+		}
+		b.updateEdge(edgeID, func(edge *ActionFlowEdgeDTO) {
+			edge.Settlement = mergeFlowSettlement(edge.Settlement, result)
+			if result.Kind == "damage" && strings.EqualFold(result.DamageType, "attack") && edge.Phase == "take" {
+				attackID := b.findAttackEdge(result.SourceID, result.TargetID, event.CombatID)
+				if attack := b.edgeByID(attackID); attack != nil && attack.Outcome != "miss" {
+					// Only pair the first damage of this combat with its attack.
+					paired := false
+					for _, other := range b.flow.Edges {
+						if other.VerdictEdgeID == attackID {
+							paired = true
+							break
+						}
+					}
+					if !paired {
+						edge.VerdictEdgeID = attackID
+						attack.Outcome = "hit"
+					}
+				}
+			}
+			if result.Kind == "damage" {
+				edge.Outcome = "hit"
+			}
+			edge.DamageType = result.DamageType
+			if result.FinalDamage != nil {
+				edge.Damage = *result.FinalDamage
+			}
+		})
+		return
+	}
+
 	kind := strings.TrimSpace(event.NarrativeKind)
 	visualKind := strings.TrimSpace(event.VisualKind)
 	cardRole := normalizeFlowPhase(firstNonEmptyString(event.CardRole, event.ActionType))
@@ -194,6 +337,42 @@ func (b *actionFlowBuilder) applyBackboneEvent(event TimelineEvent) {
 			phase = "counter"
 		}
 		for _, targetID := range event.TargetUserIDs {
+			if phase == "missile" || phase == "missile_end" || phase == "defend" || phase == "shield" {
+				// Missile responses have no attack hit test. Close just the live
+				// hop whose recipient is making this public response.
+				for i := len(b.flow.Edges) - 1; i >= 0; i-- {
+					hop := &b.flow.Edges[i]
+					if hop.Phase != "missile" {
+						continue
+					}
+					if hop.Outcome == "pending" && hop.ToUserID == event.ActorUserID {
+						switch phase {
+						case "missile":
+							hop.Outcome = "passed"
+						case "missile_end":
+							hop.Outcome = "ended"
+						case "defend", "shield":
+							if hop.FromUserID == targetID {
+								hop.Outcome, hop.OutcomeReason = "blocked", phase
+							}
+						}
+					}
+					break
+				}
+			}
+			if phase == "missile" || phase == "missile_end" {
+				// The actual recipient is known after the direction or pass resolves. Each
+				// hop is independent even if both seats appeared earlier in this chain.
+				edgeID := b.addEdge(event.ActorUserID, targetID, phase, event.CombatID)
+				if edge := b.edgeByID(edgeID); edge != nil {
+					edge.MissilePower = event.MissilePower
+				}
+				if reveal, ok := b.missileReveals[event.ActorUserID]; ok {
+					b.attachCardsToEdge(edgeID, reveal.EventID, reveal.Cards)
+					delete(b.missileReveals, event.ActorUserID)
+				}
+				continue
+			}
 			edgeID := b.ensureEdge(event.ActorUserID, targetID, phase, event.CombatID)
 			// 宣言带的攻击牌只在边上没有真实出牌时补上（技能视为的虚拟攻击：圣屑飓暴、多重射击）
 			if kind == "combat_declared" && len(event.Cards) > 0 {
@@ -203,19 +382,22 @@ func (b *actionFlowBuilder) applyBackboneEvent(event TimelineEvent) {
 			}
 		}
 		return
-	case visualKind == "card" && len(event.Cards) > 0:
+	case publicFlowCardEvent(event) && visualKind == "card" && len(event.Cards) > 0:
 		b.applyCardEvent(event, cardRole)
 		return
 	case kind == "damage_dealt":
 		b.applyDamageEvent(event)
 		return
-	case event.EffectType == "attack_miss":
-		b.applyMissEvent(event)
+	case event.EffectType == "attack_miss" || event.EffectType == "attack_hit":
+		b.applyAttackVerdict(event)
 		return
 	}
 }
 
 func (b *actionFlowBuilder) applySkillOrEffectEvent(event TimelineEvent) {
+	if event.EffectType == "attack_hit" || event.EffectType == "attack_miss" {
+		return
+	}
 	kind := strings.TrimSpace(event.NarrativeKind)
 	visualKind := strings.TrimSpace(event.VisualKind)
 
@@ -223,7 +405,7 @@ func (b *actionFlowBuilder) applySkillOrEffectEvent(event TimelineEvent) {
 	// 只有真正的结果才建节点——技能事件本身、公开状态变化、战斗语义结果；
 	// 技能推出的询问（玩家可能拒绝）或因果内其他技能的事件走原有路径。
 	if cause := event.Cause; cause != nil && cause.SkillID != "" && (event.SkillID == "" || event.SkillID == cause.SkillID) &&
-		(event.SkillID == cause.SkillID || len(event.Deltas) > 0 || isCombatEffectKind(kind)) {
+		(event.SkillID == cause.SkillID || len(event.Deltas) > 0 || isCombatEffectKind(kind) || hasResolvedSkillSettlement(event)) {
 		index := b.ensureCauseNode(event)
 		if index < 0 {
 			return
@@ -240,7 +422,7 @@ func (b *actionFlowBuilder) applySkillOrEffectEvent(event TimelineEvent) {
 
 	// 技能因果下公开展示的牌（圣屑飓暴弃2张同系并展示、沉沦协奏曲展示弃牌…）：
 	// 挂到该技能节点上，战斗链据此把牌面画出来。暗弃 / 盖放（Hidden）不展示。
-	if cause := event.Cause; cause != nil && cause.SkillID != "" && visualKind == "card" && !event.Hidden && len(event.Cards) > 0 {
+	if cause := event.Cause; cause != nil && cause.SkillID != "" && visualKind == "card" && publicFlowCardEvent(event) && len(event.Cards) > 0 {
 		if index := b.ensureCauseNode(event); index >= 0 {
 			node := &b.flow.Nodes[index]
 			node.Cards = append(node.Cards, cloneFlowCards(event.Cards)...)
@@ -264,6 +446,10 @@ func (b *actionFlowBuilder) applyExtraActionNodeEvent(event TimelineEvent) {
 }
 
 func (b *actionFlowBuilder) applyCardEvent(event TimelineEvent, phase string) {
+	if phase == "missile" || (phase == "magic" && firstCardName(event.Cards) == "魔弹") {
+		b.missileReveals[event.ActorUserID] = event
+		return
+	}
 	if isCombatFlowPhase(phase) || phase == "magic" {
 		targets := b.targetsForCardEvent(event, phase)
 		for _, targetID := range targets {
@@ -324,11 +510,8 @@ func (b *actionFlowBuilder) applySkillEvent(event TimelineEvent) {
 	} else {
 		anchorEdgeID = b.findSkillTriggerEdge(event, targets)
 	}
-	if len(targets) == 0 && anchorEdgeID != "" {
-		if edge := b.edgeByID(anchorEdgeID); edge != nil && edge.ToUserID != "" {
-			targets = []string{edge.ToUserID}
-		}
-	}
+	// The combat that triggered a legacy skill need not share its recipient.
+	// Keep its anchor for the journal without turning it into a cast target.
 	key := actionFlowSkillNodeKey(event, targets, anchorEdgeID)
 	if index, ok := b.skillNodeIndexByKey[key]; ok && index >= 0 && index < len(b.flow.Nodes) {
 		node := &b.flow.Nodes[index]
@@ -386,23 +569,46 @@ func (b *actionFlowBuilder) ensureCauseNode(event TimelineEvent) int {
 	cause := event.Cause
 	isSkillEvent := event.SkillID != "" && event.SkillID == cause.SkillID
 	targets := []string{}
-	if isSkillEvent {
+	// Declared targets have already passed engine validation. Later costs,
+	// recoil and draws under the same cause are results, not new recipients.
+	confirmed := event.NarrativeKind == "skill_targets_confirmed" ||
+		event.NarrativeKind == "skill_declared" && len(event.TargetUserIDs) > 0
+	index, exists := b.nodeIndexByCause[cause.ID]
+	previouslyConfirmed := exists && b.flow.Nodes[index].TargetsConfirmed
+	if confirmed {
 		targets = uniqueFlowStrings(event.TargetUserIDs)
+	} else if !previouslyConfirmed && isSkillEvent {
+		targets = uniqueFlowStrings(event.TargetUserIDs)
+	} else if !previouslyConfirmed && hasResolvedSkillSettlement(event) {
+		// Multi-step choices may resolve after the opening. The server now knows
+		// who actually received the damage/draw, including fully resisted damage.
+		targets = []string{event.Settlement.TargetID}
 	}
-	if index, ok := b.nodeIndexByCause[cause.ID]; ok {
+	if exists {
 		node := &b.flow.Nodes[index]
+		if confirmed {
+			node.TargetsConfirmed = true
+			for _, id := range targets {
+				b.addActor(id)
+			}
+			node.TargetUserIDs = targets
+			node.GroupTargets = event.GroupTargets || len(targets) > 1
+		}
 		if isSkillEvent {
+			if event.Timing != "" {
+				node.Timing = event.Timing
+			}
 			if node.EffectText == "" {
 				node.EffectText = event.EffectText
 			}
 			if node.EventID == 0 {
 				node.EventID = event.EventID
 			}
-			for _, id := range targets {
-				if !containsFlowString(node.TargetUserIDs, id) {
-					node.TargetUserIDs = append(node.TargetUserIDs, id)
-					b.addActor(id)
-				}
+		}
+		for _, id := range targets {
+			if !containsFlowString(node.TargetUserIDs, id) {
+				node.TargetUserIDs = append(node.TargetUserIDs, id)
+				b.addActor(id)
 			}
 		}
 		return index
@@ -416,24 +622,27 @@ func (b *actionFlowBuilder) ensureCauseNode(event TimelineEvent) int {
 		anchorEdgeID = b.findSkillTriggerEdge(TimelineEvent{ActorUserID: ownerID, CombatID: event.CombatID}, targets)
 	}
 	node := ActionFlowNodeDTO{
-		Kind:          "skill",
-		ActorUserID:   ownerID,
-		TargetUserIDs: targets,
-		AnchorEdgeID:  anchorEdgeID,
-		SkillID:       cause.SkillID,
-		SkillName:     skillName,
-		Outcome:       "resolved",
-		Label:         firstNonEmptyString(skillName, "技能"),
-		CauseID:       cause.ID,
-		ParentCauseID: cause.ParentID,
-		OriginCauseID: cause.OriginID,
+		Kind:             "skill",
+		ActorUserID:      ownerID,
+		TargetUserIDs:    targets,
+		AnchorEdgeID:     anchorEdgeID,
+		SkillID:          cause.SkillID,
+		SkillName:        skillName,
+		Outcome:          "resolved",
+		Label:            firstNonEmptyString(skillName, "技能"),
+		CauseID:          cause.ID,
+		TargetsConfirmed: confirmed,
+		GroupTargets:     event.GroupTargets || len(targets) > 1,
+		ParentCauseID:    cause.ParentID,
+		OriginCauseID:    cause.OriginID,
 	}
 	if isSkillEvent {
+		node.Timing = event.Timing
 		node.EventID = event.EventID
 		node.EffectText = event.EffectText
 	}
 	nodeID := b.addNode(node)
-	index := b.nodeIndexByID[nodeID]
+	index = b.nodeIndexByID[nodeID]
 	b.nodeIndexByCause[cause.ID] = index
 	b.attachNodeToEdge(anchorEdgeID, nodeID)
 	return index
@@ -544,7 +753,9 @@ func (b *actionFlowBuilder) applyDamageEvent(event TimelineEvent) {
 		return
 	}
 	for _, targetID := range targets {
-		edgeID := b.findEdgeForResolution(event.ActorUserID, targetID, event.CombatID)
+		edgeID := b.findSettlementEdge(&model.SettlementResult{
+			SourceID: event.ActorUserID, TargetID: targetID, DamageType: event.DamageType,
+		}, event.CombatID)
 		if edgeID == "" {
 			edgeID = b.ensureEdge(event.ActorUserID, targetID, "take", event.CombatID)
 		}
@@ -556,19 +767,47 @@ func (b *actionFlowBuilder) applyDamageEvent(event TimelineEvent) {
 	}
 }
 
-func (b *actionFlowBuilder) applyMissEvent(event TimelineEvent) {
-	targets := uniqueFlowStrings(event.TargetUserIDs)
-	if len(targets) == 0 {
-		return
-	}
-	for _, targetID := range targets {
-		edgeID := b.findEdgeForResolution(event.ActorUserID, targetID, event.CombatID)
-		if edgeID == "" {
-			edgeID = b.ensureEdge(event.ActorUserID, targetID, "attack", event.CombatID)
+// findAttackEdge follows the combat declaration back to the actual played
+// card. A counter is revealed under the incoming combat before its own combat
+// begins, so its following empty declaration has the new combat identity.
+func (b *actionFlowBuilder) findAttackEdge(source, target, combatID string) string {
+	for i := len(b.flow.Edges) - 1; i >= 0; i-- {
+		edge := b.flow.Edges[i]
+		if edge.FromUserID != source || edge.ToUserID != target || (edge.Phase != "attack" && edge.Phase != "counter") {
+			continue
 		}
-		b.updateEdge(edgeID, func(edge *ActionFlowEdgeDTO) {
-			edge.Outcome = "miss"
-			edge.Label = "未命中"
+		id := b.edgeMetaByID[edge.ID].CombatID
+		if combatID != "" && id != "" && id != combatID {
+			continue
+		}
+		if edge.Phase == "attack" && len(edge.Cards) == 0 {
+			for j := i - 1; j >= 0; j-- {
+				prior := b.flow.Edges[j]
+				if prior.Phase != "attack" && prior.Phase != "counter" {
+					continue
+				}
+				if prior.Phase == "counter" && prior.FromUserID == source && prior.ToUserID == target {
+					return prior.ID
+				}
+				break
+			}
+		}
+		return edge.ID
+	}
+	return ""
+}
+
+func (b *actionFlowBuilder) applyAttackVerdict(event TimelineEvent) {
+	for _, target := range uniqueFlowStrings(event.TargetUserIDs) {
+		id := b.findAttackEdge(event.ActorUserID, target, event.CombatID)
+		if id == "" {
+			continue
+		}
+		b.updateEdge(id, func(edge *ActionFlowEdgeDTO) {
+			edge.Outcome, edge.OutcomeReason = "hit", event.Reason
+			if event.EffectType == "attack_miss" {
+				edge.Outcome, edge.Label = "miss", "未命中"
+			}
 		})
 	}
 }
@@ -625,6 +864,9 @@ func (b *actionFlowBuilder) targetsForCardEvent(event TimelineEvent, phase strin
 			return []string{edge.ToUserID}
 		}
 	}
+	if phase == "counter" {
+		return nil
+	}
 	if hints := b.targetHintsByActor[event.ActorUserID]; len(hints) > 0 {
 		return append([]string{}, hints...)
 	}
@@ -639,21 +881,35 @@ func (b *actionFlowBuilder) ensureEdge(fromUserID, toUserID, phase, combatID str
 		return ""
 	}
 	if edgeID := b.findEdge(fromUserID, toUserID, phase, combatID); edgeID != "" {
+		// The first public play can precede assignment of its combat ID.
+		// Bind it on declaration so a later hop between the same seats starts a new edge.
+		if combatID != "" && b.edgeMetaByID[edgeID].CombatID == "" {
+			b.edgeMetaByID[edgeID] = actionFlowEdgeMeta{CombatID: combatID}
+			b.edgeByID(edgeID).CombatID = combatID
+		}
 		b.latestEdgeID = edgeID
 		if edge := b.edgeByID(edgeID); edge != nil && edge.Outcome == "pending" {
 			b.latestPendingEdgeID = edgeID
 		}
 		return edgeID
 	}
+	return b.addEdge(fromUserID, toUserID, phase, combatID)
+}
 
+func (b *actionFlowBuilder) addEdge(fromUserID, toUserID, phase, combatID string) string {
+	if fromUserID == "" || toUserID == "" {
+		return ""
+	}
 	b.edgeSeq++
-	edgeID := fmt.Sprintf("%s-edge-%d", b.flow.ActionID, b.edgeSeq)
+	edgeID := fmt.Sprintf("%s-edge-%d", b.flow.FlowID, b.edgeSeq)
 	outcome := "pending"
 	if phase == "defend" || phase == "shield" {
 		outcome = "resolved"
 	}
 	edge := ActionFlowEdgeDTO{
 		ID:         edgeID,
+		EventID:    b.eventID,
+		CombatID:   combatID,
 		Order:      b.edgeSeq,
 		FromUserID: fromUserID,
 		ToUserID:   toUserID,
@@ -670,6 +926,26 @@ func (b *actionFlowBuilder) ensureEdge(fromUserID, toUserID, phase, combatID str
 	b.addActor(fromUserID)
 	b.addActor(toUserID)
 	return edgeID
+}
+
+// Structured results carry their actual participants. They must never fall
+// back to an unrelated pending edge, as narrative-only legacy events may do.
+func (b *actionFlowBuilder) findSettlementEdge(result *model.SettlementResult, combatID string) string {
+	sourceID, targetID := result.SourceID, result.TargetID
+	for i := len(b.flow.Edges) - 1; i >= 0; i-- {
+		edge := b.flow.Edges[i]
+		if edge.FromUserID != sourceID || edge.ToUserID != targetID {
+			continue
+		}
+		if edge.Outcome == "miss" || (strings.EqualFold(result.DamageType, "magic") && (edge.Phase == "attack" || edge.Phase == "counter")) {
+			continue
+		}
+		meta := b.edgeMetaByID[edge.ID]
+		if combatID == "" || meta.CombatID == "" || meta.CombatID == combatID {
+			return edge.ID
+		}
+	}
+	return ""
 }
 
 func (b *actionFlowBuilder) findEdge(fromUserID, toUserID, phase, combatID string) string {
@@ -770,7 +1046,7 @@ func (b *actionFlowBuilder) attachCardsToEdge(edgeID string, eventID int64, card
 
 func (b *actionFlowBuilder) addNode(node ActionFlowNodeDTO) string {
 	b.nodeSeq++
-	node.ID = fmt.Sprintf("%s-node-%d", b.flow.ActionID, b.nodeSeq)
+	node.ID = fmt.Sprintf("%s-node-%d", b.flow.FlowID, b.nodeSeq)
 	node.Order = b.nodeSeq
 	node.TargetUserIDs = uniqueFlowStrings(node.TargetUserIDs)
 	node.Cards = cloneFlowCards(node.Cards)
@@ -821,7 +1097,7 @@ func (b *actionFlowBuilder) ensureFallbackActionNode() {
 	// 它会排到 node-1。若占位也叫 node-1，前端按 ID 记"已显示"，就会把真正的技能节点当成
 	// 已显示跳过，退回成一句"当前行动 · 技能 X"的文字框，进不了战斗链。
 	node := ActionFlowNodeDTO{
-		ID:          fmt.Sprintf("%s-node-pending", b.flow.ActionID),
+		ID:          fmt.Sprintf("%s-node-pending", b.flow.FlowID),
 		Kind:        "action",
 		ActorUserID: b.flow.ActorUserID,
 		Label:       actionTypeVerb(b.flow.ActionType),
@@ -1083,6 +1359,10 @@ func actionTypeVerb(value string) string {
 		return "防御"
 	case "shield":
 		return "圣盾"
+	case "missile":
+		return "魔弹传递"
+	case "missile_end":
+		return "魔弹终止"
 	case "magic":
 		return "法术"
 	case "skill":
@@ -1183,4 +1463,20 @@ func timelineEventFieldCardName(event TimelineEvent) string {
 		return ""
 	}
 	return event.FieldCard.Card.Name
+}
+
+func mergeFlowSettlement(old, next *model.SettlementResult) *model.SettlementResult {
+	if old == nil || old.TargetID != next.TargetID {
+		return next
+	}
+	cp := *old
+	if next.Kind == "damage" {
+		cp = *next
+		if old.ActualDraw != nil {
+			cp.ActualDraw = old.ActualDraw
+		}
+	} else if next.ActualDraw != nil {
+		cp.ActualDraw = next.ActualDraw
+	}
+	return &cp
 }

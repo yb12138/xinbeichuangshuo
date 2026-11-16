@@ -38,11 +38,25 @@ func TestOnmyojiBinding_EmitsAttackTakenOverUnderBindingCause(t *testing.T) {
 	}
 
 	var takeover *model.GameEvent
+	var counter *model.CombatCuePayload
+	var revealed *model.CardRevealedPayload
 	for i := range obs.Events {
 		ev := &obs.Events[i]
+		if ev.CombatCue != nil && ev.CombatCue.Phase == "counter" {
+			counter = ev.CombatCue
+		}
+		if ev.CardRevealed != nil && ev.CardRevealed.ActionType == "counter" {
+			revealed = ev.CardRevealed
+		}
 		if ev.Type == model.EventTimelineMarker && ev.TimelineMarker != nil && ev.TimelineMarker.NarrativeKind == "attack_taken_over" {
 			takeover = ev
 		}
+	}
+	if counter == nil || counter.AttackerID != "p3" || counter.TargetID != "p4" {
+		t.Fatalf("expected the proxy to counter at p4, got %+v", counter)
+	}
+	if revealed == nil || revealed.PlayerID != "p3" || revealed.TargetID != "p4" || len(revealed.Cards) != 1 || revealed.Cards[0].ID != "c1" {
+		t.Fatalf("expected the proxy's own public card aiming at p4, got %+v", revealed)
 	}
 	if takeover == nil {
 		t.Fatalf("expected attack_taken_over marker")

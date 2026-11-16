@@ -33,11 +33,36 @@ describe('deltaSteps animation templates', () => {
     expect(steps.some((s) => s.type === 'deck-to-seat')).toBe(false)
   })
 
+  it('shows the named form once, including when the engine taps the card at the same time', () => {
+    expect(deltaSteps([
+      { type: 'orientation', target_user_id: 'p2', after_text: 'Tapped' },
+      { type: 'form', target_user_id: 'p2', after_text: 'assassin_stealth_form' },
+      { type: 'orientation', target_user_id: 'p3', after_text: 'Normal' },
+    ])).toEqual([
+      { type: 'form-change', playerId: 'p2', form: 'assassin_stealth_form', label: '潜行' },
+      { type: 'value-chip', playerId: 'p3', text: '转正', color: 'neutral' },
+    ])
+  })
+
+  it('distinguishes resources, limits and public restrictions from healing and damage', () => {
+    const changes = [
+      { type: 'heal', value: -2 }, { type: 'max_hand', before: 6, after: 4, value: -2 },
+      { type: 'max_heal', before: 2, value: -2 }, { type: 'energy_cap', after: 4, value: 4 },
+      { type: 'token', field: 'indicator:ml_fullness_next_attack_bonus', after: 3, value: 3 },
+      { type: 'token', field: 'indicator:mg_next_attack_no_counter', before: 1, value: -1 },
+      { type: 'token', field: 'indicator:elf_blessing_count', value: 1 },
+      { type: 'player_crystal', value: -1 },
+    ].map(delta => ({ ...delta, target_user_id: 'p1' }))
+    const steps = deltaSteps(changes)
+    expect(steps.map(step => step.type === 'value-chip' && step.color === 'neutral' && step.text))
+      .toEqual(['治疗 -2', '手牌上限 6 → 4', '治疗上限 2 → 0', '能量上限 0 → 4', '下击加伤 +3', '不可应战结束', '水晶 -1'])
+  })
+
   it('emits form-change for entering and leaving a form, coloured by the skill element', () => {
     const enter = deltaSteps([{ type: 'form', target_user_id: 'p1', field: 'form', before_text: '', after_text: 'blaze_witch_flame_form' }], 'p1', 'Fire')
     expect(enter).toEqual([{ type: 'form-change', playerId: 'p1', form: 'blaze_witch_flame_form', label: '烈焰形态', element: 'Fire' }])
     const leave = deltaSteps([{ type: 'form', target_user_id: 'p1', field: 'form', before_text: 'blaze_witch_flame_form', after_text: '' }], 'p1')
-    expect(leave).toEqual([{ type: 'form-change', playerId: 'p1', form: '', label: '烈焰形态' }])
+    expect(leave).toEqual([{ type: 'form-change', playerId: 'p1', form: '', previousForm: 'blaze_witch_flame_form', label: '烈焰形态' }])
   })
 })
 
@@ -67,7 +92,7 @@ describe('deltaSteps stone flights', () => {
   // 服务端阵营差值的 scope 是 "team"（见 timeline_state_delta.go addCampDelta），这里按真实形状构造。
   it('narrates a camp morale drop so the combat chain can show it', () => {
     const steps = deltaSteps([{ type: 'morale', scope: 'team', camp: 'Red', field: 'morale', before: 15, after: 14, value: -1 }])
-    expect(steps).toEqual([{ type: 'narration-row', html: '红方士气 15 → 14', tag: '士气', tagColor: 'attack' }])
+    expect(steps).toMatchObject([{type:'morale-change',camp:'Red',before:15,after:14}, { type: 'narration-row', html: '红方士气 15 → 14', tag: '士气', tagColor: 'attack' }])
   })
 
   it('ignores morale deltas without a camp or without a change', () => {

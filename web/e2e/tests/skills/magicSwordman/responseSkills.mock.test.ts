@@ -4,6 +4,7 @@ import {
   MAGIC_SWORDMAN_SHADOW_METEOR_ID,
   ENEMY_PLAYER_ID,
   shadowGatherScenario,
+  shadowGatherStartupPrompt,
   shadowMeteorScenario,
   shadowMeteorDiscardPrompt,
   shadowMeteorTargetPrompt,
@@ -25,11 +26,9 @@ test.describe('magic swordman shadow gather protocol harness', () => {
   test('shadow gather: activate skill', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(shadowGatherScenario());
 
-    await activatePanelSkill(page, MAGIC_SWORDMAN_SHADOW_GATHER_ID);
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: MAGIC_SWORDMAN_SHADOW_GATHER_ID,
-    });
+    await protocolHarness.pushServerMessage(shadowGatherStartupPrompt());
+    await page.getByTestId('decision-confirm-btn').click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
   });
 });
 
@@ -38,9 +37,11 @@ test.describe('magic swordman shadow meteor protocol harness', () => {
     await protocolHarness.bootGame(shadowMeteorScenario());
 
     await activatePanelSkill(page, MAGIC_SWORDMAN_SHADOW_METEOR_ID);
+    await selectTarget(page, ENEMY_PLAYER_ID);
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: MAGIC_SWORDMAN_SHADOW_METEOR_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
   });
 
@@ -48,6 +49,8 @@ test.describe('magic swordman shadow meteor protocol harness', () => {
     await protocolHarness.bootGame(shadowMeteorScenario());
 
     await activatePanelSkill(page, MAGIC_SWORDMAN_SHADOW_METEOR_ID);
+    await selectTarget(page, ENEMY_PLAYER_ID);
+    await protocolHarness.expectSubmitAction({ action_type: 'Skill', skill_id: MAGIC_SWORDMAN_SHADOW_METEOR_ID, targets: [{ target_user_id: ENEMY_PLAYER_ID }] });
 
     // Server pushes discard selection
     await protocolHarness.pushServerMessage(shadowMeteorDiscardPrompt());

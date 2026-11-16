@@ -338,6 +338,7 @@ func (choiceHandler) HandleChoice(rt engineplayer.ChoiceRuntime, _ string, selec
 			engineplayer.NotifySkillActivated(rt, user, user.ID, "sage_magic_rebound", reboundTargets...)
 			rt.Log(fmt.Sprintf("%s 发动 [法术反弹]：弃%d张同系牌，对 %s 造成%d点法术伤害，并对自己造成%d点法术伤害", user.Name, xValue, target.Name, damageToTarget, damageToSelf))
 		case "sage_arcane_target":
+			rt.ConfirmSkillTargets(user.ID, "sage_arcane_codex", []string{targetID}, false)
 			damage := xValue - 1
 			if damage > 0 {
 				rt.AddPendingDamage(model.PendingDamage{
@@ -539,6 +540,7 @@ func resolveHolyCodexTargets(rt engineplayer.ChoiceRuntime, ctxData map[string]i
 	}
 	rt.NotifyCardRevealed(user.ID, removed, "discard")
 	rt.AppendToDiscard(removed)
+	rt.ConfirmSkillTargets(user.ID, "sage_holy_codex", selectedTargets, len(selectedTargets) > 1)
 	for _, targetID := range selectedTargets {
 		rt.Heal(targetID, 2)
 	}

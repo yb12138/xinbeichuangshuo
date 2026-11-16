@@ -45,7 +45,7 @@ const blazeWitchCharacter = characterView({
       title: '苍炎法典',
       description: '弃1张火系牌［展示］，对目标角色和自己各造成2点法术伤害（目标先结算）。',
       type: 2,
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 1, discard_element: 'Fire',
     },
     {
@@ -53,7 +53,7 @@ const blazeWitchCharacter = characterView({
       title: '天火断空',
       description: '弃2张火系牌并移除1点［重生］（烈焰形态下免移除），对目标角色和自己各造成3点法术伤害。',
       type: 2,
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 2, discard_element: 'Fire',
     },
     {
@@ -204,7 +204,7 @@ export function blazingCodexScenario(): ProtocolHarnessScenario {
       bwAvailableSkill({
         id: BW_BLAZING_CODEX_ID, title: '苍炎法典',
         cost_discards: 1, discard_element: 'Fire',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });
@@ -255,7 +255,7 @@ export function heavenfireCleaveScenario(options: {
       bwAvailableSkill({
         id: BW_HEAVENFIRE_CLEAVE_ID, title: '天火断空',
         cost_discards: 2, discard_element: 'Fire',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });

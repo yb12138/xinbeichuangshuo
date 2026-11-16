@@ -13,6 +13,7 @@
 import type { ActionFlowEffectDTO, ActionFlowNodeDTO, TimelineDelta } from '../types/generated'
 import { COVER_MARKS, STATUS_MARKS, TOKEN_MARKS } from '../constants/battleMarks'
 import { PERSISTENT_EFFECTS } from '../constants/persistentEffects'
+import { LIMIT_LABELS, publicStateChange } from '../constants/publicStateChange'
 import { formLabel } from '../constants/forms'
 
 export interface SkillResultItem {
@@ -70,7 +71,7 @@ interface Bucket {
   targetId: string
   camp: string
   value: number
-  kind: 'count' | 'cover' | 'status' | 'form' | 'effect'
+  kind: 'count' | 'cover' | 'status' | 'form' | 'effect' | 'limit'
   text?: string
 }
 
@@ -92,6 +93,14 @@ function collectBuckets(deltas: TimelineDelta[]): Bucket[] {
     const target = delta.target_user_id || ''
     const value = delta.value ?? 0
     const field = delta.field || ''
+    const limit = LIMIT_LABELS[delta.type]
+    if (limit && value) {
+      const key = `p:${target}:limit:${field || delta.type}`
+      bump(key, { label: limit, targetId: target, camp: '', kind: 'limit' }, value)
+      // Preserve the authoritative end point even when Go omits a zero.
+      buckets.get(key)!.text = String(delta.after ?? 0)
+      continue
+    }
     switch (delta.type) {
       case 'player_gem':
       case 'player_crystal':
@@ -113,7 +122,9 @@ function collectBuckets(deltas: TimelineDelta[]): Bucket[] {
         // 持续效果（凋零、额外回合……）：开始 / 结束本身就是结果，写成“凋零生效 / 凋零结束”。
         const effect = PERSISTENT_EFFECTS[key]
         if (effect && value) {
-          bump(`p:${target}:effect:${key}`, { label: effect.label, targetId: target, camp: '', kind: 'effect' }, value)
+          const bucketKey = `p:${target}:effect:${key}`
+          bump(bucketKey, { label: effect.label, targetId: target, camp: '', kind: 'effect' }, value)
+          buckets.get(bucketKey)!.text = publicStateChange(delta)
           break
         }
         const label = markLabel(key)
@@ -160,8 +171,12 @@ function bucketText(bucket: Bucket): string {
       return bucket.value > 0 ? `${bucket.label}` : `移除${bucket.label}`
     case 'form':
       return bucket.text ? `进入${formLabel(bucket.text) || '新形态'}` : '脱离形态'
+    case 'limit': {
+      const after = Number(bucket.text)
+      return `${bucket.label} ${after - bucket.value} → ${after}`
+    }
     case 'effect':
-      return bucket.value > 0 ? `${bucket.label}生效` : `${bucket.label}结束`
+      return bucket.text || (bucket.value > 0 ? `${bucket.label}生效` : `${bucket.label}结束`)
     default:
       return `${bucket.label} ${signed(bucket.value)}`
   }

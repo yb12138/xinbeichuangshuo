@@ -215,6 +215,15 @@ export function scarletCovenantPrompt(): WsMessage {
 // Bloody Prayer (血腥祷言) - 启动技能
 // ============================================================
 
+
+export function bloodyPrayerStartupPrompt(): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: RED_LOTUS_KNIGHT_PLAYER_ID, message: '请选择启动技能，或跳过',
+    options: [{ id: RED_LOTUS_KNIGHT_BLOODY_PRAYER_ID, label: '血腥祷言', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    min: 1, max: 1, presentation: { kind: 'skill_choice', layout: 'overlay', numeric_base: 0 },
+  } satisfies Prompt);
+}
+
 export function bloodyPrayerScenario(options: {
   heal?: number;
 } = {}): ProtocolHarnessScenario {

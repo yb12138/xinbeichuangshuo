@@ -212,6 +212,15 @@ export function bloodSorrowBranchPrompt(): WsMessage {
   } satisfies Prompt);
 }
 
+export function bloodSorrowStartupPrompt(): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: BP_PLAYER_ID,
+    message: '请选择启动技能或跳过',
+    options: [{ id: BP_BLOOD_SORROW_SKILL_ID, label: '血之哀伤', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    presentation: { kind: 'skill_choice', numeric_base: 0 }, min: 1, max: 1,
+  } satisfies Prompt);
+}
+
 export function bloodSorrowTargetPrompt(): WsMessage {
   return requireActionMessage({
     type: 'confirm',

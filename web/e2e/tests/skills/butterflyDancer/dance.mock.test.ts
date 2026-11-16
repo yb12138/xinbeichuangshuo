@@ -44,7 +44,7 @@ test.describe('butterfly dancer dance protocol harness', () => {
     if (overlayVisible) {
       await overlay.getByTestId('branch-option-0').click();
     } else {
-      await page.getByTestId('prompt-dialog').getByTestId('branch-option-0').click();
+      await page.getByTestId('branch-option-0').click();
     }
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
@@ -71,7 +71,7 @@ test.describe('butterfly dancer dance protocol harness', () => {
     if (overlayVisible) {
       await overlay.getByTestId('branch-option-1').click();
     } else {
-      await page.getByTestId('prompt-dialog').getByTestId('branch-option-1').click();
+      await page.getByTestId('branch-option-1').click();
     }
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',

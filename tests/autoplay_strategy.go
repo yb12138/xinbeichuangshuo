@@ -40,9 +40,11 @@ type directedScenarioPlan struct {
 	RoleActionOrder            map[string][]string // roleID -> 动作优先级
 	RoleActionSkillPriority    map[string][]string // roleID -> 主动技能ID优先级
 	RoleInterruptSkillPriority map[string][]string // roleID -> 启动/响应技能ID优先级
+	observeEvent               func(model.GameEvent)
 }
 
 type autoGameObserver struct {
+	observeEvent          func(model.GameEvent)
 	gameEnded             bool
 	endMessage            string
 	logs                  []string
@@ -60,6 +62,9 @@ var knownSkillTitlesOnce sync.Once
 var knownSkillTitles map[string]struct{}
 
 func (o *autoGameObserver) OnGameEvent(event model.GameEvent) {
+	if o.observeEvent != nil {
+		o.observeEvent(event)
+	}
 	if event.Cause != nil && event.Cause.SkillName != "" {
 		if o.attributedSkillTitles == nil {
 			o.attributedSkillTitles = make(map[string]int)
@@ -351,6 +356,9 @@ func runAutoGameWithScenarioSeedTag(
 	defer func() { currentDirectedScenarioPlan = nil }()
 
 	observer := &autoGameObserver{}
+	if scenario != nil {
+		observer.observeEvent = scenario.observeEvent
+	}
 	game := engine.NewGameEngine(observer)
 	actionSkillCursor = map[string]int{}
 
@@ -2654,7 +2662,7 @@ func chooseChoiceInterruptSelections(game *engine.GameEngine, intr *model.Interr
 		return selections, err
 	case "adventurer_fraud_pick":
 		return chooseAdventurerFraudSelections(player, prompt)
-	case "plague_death_touch_cards":
+	case "plague_death_touch_cards", "hom_rune_smash_cards":
 		// 死亡之触一次选出 ≥2 张同系牌；候选里混着多种系别，不能按顺序取前两张。
 		return pickSameElementSelections(player, prompt)
 	case "hom_glyph_fusion_cards":
@@ -2777,7 +2785,12 @@ func chooseChoiceInterruptSelections(game *engine.GameEngine, intr *model.Interr
 		if prompt.Type == model.PromptChooseCards {
 			return pickCardSelections(prompt)
 		}
-		return []int{0}, nil
+		for i, opt := range prompt.Options {
+			if !opt.Disabled {
+				return []int{i}, nil
+			}
+		}
+		return nil, fmt.Errorf("no enabled option in %s", choiceType)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"sort"
 	"time"
 
 	"starcup-engine/internal/engine"
@@ -54,10 +55,6 @@ func (r *Room) validateLineupLocked() error {
 		return fmt.Errorf("蓝队需1-3人，当前%d人", blueCount)
 	}
 	return nil
-}
-
-func (r *Room) canAutoStartLocked() bool {
-	return r.validateLineupLocked() == nil
 }
 
 func buildInterleavedLineup(players []lineupPlayer, randomizer *rand.Rand) []lineupPlayer {
@@ -127,7 +124,11 @@ func (r *Room) startGame() error {
 		})
 	}
 	seed := time.Now().UnixNano()
-	lineup = buildInterleavedLineup(lineup, rand.New(rand.NewSource(seed)))
+	if r.tutorial != nil {
+		sort.Slice(lineup, func(i, j int) bool { return r.tutorial.seat(lineup[i].id) < r.tutorial.seat(lineup[j].id) })
+	} else {
+		lineup = buildInterleavedLineup(lineup, rand.New(rand.NewSource(seed)))
+	}
 	r.SeatOrder = r.SeatOrder[:0]
 	for _, player := range lineup {
 		r.SeatOrder = append(r.SeatOrder, player.id)
@@ -139,6 +140,7 @@ func (r *Room) startGame() error {
 
 	// Create game engine with this room as observer。
 	r.Engine = engine.NewGameEngine(r)
+	r.resetPresentationSession()
 
 	// Add all players to the engine。
 	for _, player := range lineup {
@@ -159,7 +161,13 @@ func (r *Room) startGame() error {
 
 	// Start the game。
 	r.engineMu.Lock()
-	if err := r.Engine.StartGame(); err != nil {
+	var err error
+	if r.tutorial != nil {
+		err = r.startTutorialGame()
+	} else {
+		err = r.Engine.StartGame()
+	}
+	if err != nil {
 		r.engineMu.Unlock()
 		log.Printf("Error starting game: %v", err)
 		r.mu.Lock()
@@ -173,30 +181,9 @@ func (r *Room) startGame() error {
 		})
 		return nil
 	}
-	// Drive game loop。
-	r.Engine.Drive()
 	r.engineMu.Unlock()
 
 	// 若首个操作者是机器人，自动驱动其行动。
 	go r.scheduleAnyBotIfPrompt()
 	return nil
-}
-
-func (r *Room) autoStartIfReady() {
-	r.mu.RLock()
-	if r.Started || !r.canAutoStartLocked() {
-		r.mu.RUnlock()
-		return
-	}
-	r.mu.RUnlock()
-
-	if err := r.startGame(); err != nil {
-		if err.Error() == "游戏已开始" {
-			return
-		}
-		r.broadcastRoomEvent(RoomEvent{
-			Action:  "error",
-			Message: fmt.Sprintf("自动开始失败: %v", err),
-		})
-	}
 }

@@ -12,12 +12,13 @@ import (
 // RoleEntry 导出角色统一入口定义。
 func RoleEntry() player.RoleEntry {
 	return player.RoleEntry{
-		ID:               "crimson_sword_spirit",
-		Defaults:         ApplyDefaults,
-		StarterCards:     StarterCards,
-		Choices:          NewChoiceHandler(),
-		Skills:           SkillEntries(),
-		ChoiceRouteSpecs: ChoiceRouteSpecs(),
+		HealingRestriction: healingRestriction,
+		ID:                 "crimson_sword_spirit",
+		Defaults:           ApplyDefaults,
+		StarterCards:       StarterCards,
+		Choices:            NewChoiceHandler(),
+		Skills:             SkillEntries(),
+		ChoiceRouteSpecs:   ChoiceRouteSpecs(),
 		TimingHookSpecs: []player.TimingHookSpec{
 			{Timing: player.TimingDamageAfterApply, Priority: 100, Hook: afterApplyHook},
 			{Timing: player.TimingHealBefore, Priority: 100, Hook: healResistHook, RoleFilter: &player.HookRoleNone},

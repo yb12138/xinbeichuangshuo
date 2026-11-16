@@ -269,30 +269,32 @@ const (
 
 // PendingDamage 代表一个待处理的伤害事件
 type PendingDamage struct {
-	SourceID                  string                         `json:"source_id"`
-	TargetID                  string                         `json:"target_id"`
-	Damage                    int                            `json:"damage"`
-	DamageType                DamageType                     `json:"damage_type"`
-	OverflowMoraleLossFixed   int                            `json:"overflow_morale_loss_fixed,omitempty"` // 本次伤害摸牌若导致士气下降，则固定为该值
-	IgnoreHeal                bool                           `json:"ignore_heal,omitempty"`                // 本次伤害是否不可被治疗抵御
-	NoMoraleLoss              bool                           `json:"no_morale_loss,omitempty"`             // 本次伤害摸牌爆牌时不导致士气下降
-	CapDrawToHandLimit        bool                           `json:"cap_draw_to_hand_limit,omitempty"`     // 本次伤害摸牌是否“最多摸到手牌上限”
-	AllowCrimsonFaithHeal     bool                           `json:"allow_crimson_faith_heal,omitempty"`   // 红莲骑士[腥红信仰]是否可用治疗抵御本次自伤
-	EffectTypeToRemove        EffectType                     `json:"effect_type_to_remove,omitempty"`      // 伤害结算后需要移除的场上效果 (例如封印)
-	SourceSkillID             string                         `json:"source_skill_id,omitempty"`            // 伤害来源技能ID（用于回合内追踪）
-	Card                      *Card                          `json:"card,omitempty"`                       // 关联的卡牌 (用于攻击伤害判定)
-	IgnoreShield              bool                           `json:"ignore_shield,omitempty"`              // 本次攻击伤害是否无视圣盾
-	InterceptTags             map[CombatInterceptTag]bool    `json:"intercept_tags,omitempty"`
-	AttackHitFlowDispatched   bool                           `json:"attack_hit_flow_dispatched,omitempty"`   // 本次攻击伤害是否已完成 OnAttackHit 分发
-	HealResolved              bool                           `json:"heal_resolved"`                          // 是否已处理治疗选择
-	DamageTakenFlowDispatched bool                           `json:"damage_taken_flow_dispatched,omitempty"` // 本次伤害是否已完成 OnDamageTaken 响应分发
-	IsCounter                 bool                           `json:"is_counter"`                             // 是否为应战攻击（命中加水晶而非宝石）
-	AttackHitResourceType     string                         `json:"attack_hit_resource_type,omitempty"`     // 攻击命中后发放的战绩资源类型(gem/crystal)
-	AttackHitResourceGranted  bool                           `json:"attack_hit_resource_granted,omitempty"`  // 是否已成功发放命中战绩资源
-	AttackPostHitEffectsDone  bool                           `json:"attack_post_hit_effects_done,omitempty"` // 命中后、承伤前的一次性后效是否已处理
-	Checks                    map[PendingDamageCheckKey]bool `json:"checks,omitempty"`                       // 伤害实例运行时检查位（按 key 标记一次性检查/来源属性）
-	Seq                       int64                          `json:"-"`                                      // 入队序号（引擎内部，比较“是否同一笔伤害”）
-	Cause                     *Cause                         `json:"-"`                                      // 入队时的当前因果；承伤 hook 以它为父因果（引擎自动维护）
+	PresentationDamageBeforeHeal *int                           `json:"-"`
+	PresentationHealUsed         *int                           `json:"-"`
+	SourceID                     string                         `json:"source_id"`
+	TargetID                     string                         `json:"target_id"`
+	Damage                       int                            `json:"damage"`
+	DamageType                   DamageType                     `json:"damage_type"`
+	OverflowMoraleLossFixed      int                            `json:"overflow_morale_loss_fixed,omitempty"` // 本次伤害摸牌若导致士气下降，则固定为该值
+	IgnoreHeal                   bool                           `json:"ignore_heal,omitempty"`                // 本次伤害是否不可被治疗抵御
+	NoMoraleLoss                 bool                           `json:"no_morale_loss,omitempty"`             // 本次伤害摸牌爆牌时不导致士气下降
+	CapDrawToHandLimit           bool                           `json:"cap_draw_to_hand_limit,omitempty"`     // 本次伤害摸牌是否“最多摸到手牌上限”
+	AllowCrimsonFaithHeal        bool                           `json:"allow_crimson_faith_heal,omitempty"`   // 红莲骑士[腥红信仰]是否可用治疗抵御本次自伤
+	EffectTypeToRemove           EffectType                     `json:"effect_type_to_remove,omitempty"`      // 伤害结算后需要移除的场上效果 (例如封印)
+	SourceSkillID                string                         `json:"source_skill_id,omitempty"`            // 伤害来源技能ID（用于回合内追踪）
+	Card                         *Card                          `json:"card,omitempty"`                       // 关联的卡牌 (用于攻击伤害判定)
+	IgnoreShield                 bool                           `json:"ignore_shield,omitempty"`              // 本次攻击伤害是否无视圣盾
+	InterceptTags                map[CombatInterceptTag]bool    `json:"intercept_tags,omitempty"`
+	AttackHitFlowDispatched      bool                           `json:"attack_hit_flow_dispatched,omitempty"`   // 本次攻击伤害是否已完成 OnAttackHit 分发
+	HealResolved                 bool                           `json:"heal_resolved"`                          // 是否已处理治疗选择
+	DamageTakenFlowDispatched    bool                           `json:"damage_taken_flow_dispatched,omitempty"` // 本次伤害是否已完成 OnDamageTaken 响应分发
+	IsCounter                    bool                           `json:"is_counter"`                             // 是否为应战攻击（命中加水晶而非宝石）
+	AttackHitResourceType        string                         `json:"attack_hit_resource_type,omitempty"`     // 攻击命中后发放的战绩资源类型(gem/crystal)
+	AttackHitResourceGranted     bool                           `json:"attack_hit_resource_granted,omitempty"`  // 是否已成功发放命中战绩资源
+	AttackPostHitEffectsDone     bool                           `json:"attack_post_hit_effects_done,omitempty"` // 命中后、承伤前的一次性后效是否已处理
+	Checks                       map[PendingDamageCheckKey]bool `json:"checks,omitempty"`                       // 伤害实例运行时检查位（按 key 标记一次性检查/来源属性）
+	Seq                          int64                          `json:"-"`                                      // 入队序号（引擎内部，比较“是否同一笔伤害”）
+	Cause                        *Cause                         `json:"-"`                                      // 入队时的当前因果；承伤 hook 以它为父因果（引擎自动维护）
 }
 
 type PendingDamageCheckKey string

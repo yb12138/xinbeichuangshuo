@@ -1,0 +1,340 @@
+{
+  "role_id": "blood_priestess",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "bp_backflow",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 2
+        },
+        "runtime": "2手牌由框架在Execute前消费，无能量费；给治疗与可能退出流血均已生效不能撤销。"
+      },
+      "flow": [
+        "血之巫女处于流血形态且至少2手牌才可提交逆流。",
+        "框架公开弃2张选定手牌后，handler 给本人1治疗。",
+        "状态检查若手牌低于3立即退出流血，使用当时真实形态重算同生共死关联双方手牌上限，再回法术行动收尾。"
+      ],
+      "branches": [
+        "弃后手牌<3会退出，不能只按点击时的流血形态一直显示上限加成。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "2手牌由框架在Execute前消费，无能量费；给治疗与可能退出流血均已生效不能撤销。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "仅未实际执行的通用代价选择可取消；公开弃2后无角色回滚。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "代价候选本人私有，实际弃牌、治疗、退出形态与上限公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2537
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/skill_handlers.go",
+          "line": 75
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/skill_handlers.go",
+          "line": 79
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/turn_hooks.go",
+          "line": 34
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "bp_bleeding",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "被动规则无可选费用；回合自伤没有“支付后拿效果”的独立取消。"
+      },
+      "flow": [
+        "血之巫女实际承受伤害并因此造成正数士气损失时，若未流血，自动进入流血并+1治疗。",
+        "本人回合 TurnStart 仍流血且本轮tick未处理则排本人1法术伤害，先结算后恢复TurnStart；不是普通摸1。",
+        "PostActionEnd 与 StateCheck 都检查当前手牌<3则退出流血，重算同生共死双方动态手牌上限。",
+        "若同生共死已连结，正常形态双方上限修正为−2、流血形态改为+1（不是在−2上再加1）；若受连结方有固定上限，按hand_limit.go排除该方修正。"
+      ],
+      "branches": [
+        "没有实际士气下降不因此进入流血；手牌下降的退出可在状态检查立即发生。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "被动规则无可选费用；回合自伤没有“支付后拿效果”的独立取消。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "实际士气损失、形态/治疗/上限与tick伤害公开；伤害新增手牌仅本人可见。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2530
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/timing_hooks.go",
+          "line": 13
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/timing_hooks.go",
+          "line": 34
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/turn_hooks.go",
+          "line": 34
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/hand_limit.go",
+          "line": 12
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blood_priestess/blood_priestess_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "bp_blood_curse",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "1宝石先付且伤害先发生；后续弃牌是效果要求，不是最初可撤回的代价选择。当前弃牌 PromptFlow 标abort；取消是否结束该后置流按现实现，不擅改成deny或承诺退款。"
+      },
+      "flow": [
+        "血之巫女主动血之诅咒，框架先付1宝石并沿用已选任意目标。",
+        "先向目标排2法术伤害，附 AfterDamage continuation；目标治疗/摸牌/爆牌完整结束后才恢复本技能。",
+        "continuation 读取巫女当时手牌数：有≥3须选3，少于3选全部，0则跳过；本人通过 bp_curse_discard 逐步/多选暂存。",
+        "最终选够后公开弃选定手牌，结束法术行动后续。不能在目标伤害前预弃3而改变伤害响应条件。"
+      ],
+      "branches": [
+        "bp_blood_curse_pick 是注册兼容名，真实后置牌选为 bp_curse_discard。",
+        "弃牌数量取伤害之后实时手牌，不取发动时快照。"
+      ],
+      "choice_types": [
+        "bp_blood_curse_pick",
+        "bp_curse_discard"
+      ],
+      "payment_and_cancel": "1宝石先付且伤害先发生；后续弃牌是效果要求，不是最初可撤回的代价选择。当前弃牌 PromptFlow 标abort；取消是否结束该后置流按现实现，不擅改成deny或承诺退款。",
+      "cancel_policy": {
+        "deny": "已经发生的2法术不能由后置弃牌取消撤销。",
+        "abort": "bp_curse_discard显式abort，终止后置选择；已有伤害不符合无变化退款。",
+        "decline": "主动技能无后置可选“不发动”。",
+        "back": "后置弃牌不是返回选目标。"
+      },
+      "visibility": "本人后置弃牌候选私有；目标伤害与巫女实际弃掉的牌公开，新摸牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2565
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/skill_handlers.go",
+          "line": 163
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/flow_handlers.go",
+          "line": 125
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/choices.go",
+          "line": 155
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/choices.go",
+          "line": 404
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blood_priestess/blood_priestess_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "bp_blood_sorrow",
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "没有宝石费；2自伤直到最终模式/转移目标确认才发生。取消初始模式不自伤，转移目标返回也不自伤。"
+      },
+      "flow": [
+        "巫女启动血之哀伤仅在同生共死已经连结时可用，先问移除连结或转移连结，不先造成自伤。",
+        "移除模式可直接确认；转移模式再选任意角色作为新连接目标，包括自己，目标选择尚未改场牌。",
+        "最终操作确认才排本人2法术伤害并登记 AfterDamage；完成自伤及其响应后再执行移除/转移专属场牌。",
+        "移除则专属牌返回专属区；转移沿用同一张牌重新挂目标。检查所有受影响角色手牌上限后恢复 ActionStart。"
+      ],
+      "branches": [
+        "不能把“启动发动”先画2自伤，取消回归测试保证未最终提交无伤害。"
+      ],
+      "choice_types": [
+        "bp_blood_sorrow_mode",
+        "bp_blood_sorrow_target"
+      ],
+      "payment_and_cancel": "没有宝石费；2自伤直到最终模式/转移目标确认才发生。取消初始模式不自伤，转移目标返回也不自伤。",
+      "cancel_policy": {
+        "deny": "最终确认自伤与AfterDamage变更后不可撤销。",
+        "abort": "初始mode为abort，弹出无自伤。",
+        "decline": "启动确认可跳过。",
+        "back": "target为back，角色处理器回mode，保持未支付自伤。"
+      },
+      "visibility": "模式、最终连结去向和自伤公开；各角色需要处理上限时只本人见手牌候选。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2521
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/skill_handlers.go",
+          "line": 46
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/choices.go",
+          "line": 165
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/choices.go",
+          "line": 316
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/flow_handlers.go",
+          "line": 60
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/flow_handlers.go",
+          "line": 168
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "bp_blood_wail",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "require_exclusive": true
+        },
+        "runtime": "无能量费；X是两段伤害的参数，不是治疗或生命数值的直接扣减。数字提交前未创建伤害。"
+      },
+      "flow": [
+        "流血形态中的巫女主动提交血之悲鸣，沿用已选择任意角色目标。",
+        "本人选择 X=0..2；到合法数字提交后，将对目标X+1法术伤害先入队，随后本人X+1法术伤害。",
+        "两段按队列分别治疗/摸牌/爆牌，即使目标是自己也保留两个段；结束恢复行动收尾并进行流血退出检查。"
+      ],
+      "branches": [
+        "X=0合法，仍各1伤害，不等于跳过。"
+      ],
+      "choice_types": [
+        "bp_blood_wail_x"
+      ],
+      "payment_and_cancel": "无能量费；X是两段伤害的参数，不是治疗或生命数值的直接扣减。数字提交前未创建伤害。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "未产生可观察效果的技能选择被引擎允许取消并弹出后，按 skill_cancel_refund 的局面指纹条件退还能量、次数和行动标记；不是无条件退费。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "X、目标和两段实际结果公开；各受害者伤害新牌身份私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2545
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/skill_handlers.go",
+          "line": 93
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/skill_handlers.go",
+          "line": 97
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/choices.go",
+          "line": 362
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blood_priestess/blood_wail_natural_flow_test.go"
+      ]
+    },
+    {
+      "skill_id": "bp_shared_life",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "require_exclusive": true
+        },
+        "runtime": "最终目标提交才消耗专属卡，摸2不是伤害；没有个人能量费用。摸牌已经发生后不能以更换目标方式回退。"
+      },
+      "flow": [
+        "巫女必须仍持有开局专属同生共死卡，先由本人选任意角色（可自己）；框架 ManualExclusiveCard 让该卡不在选人前自动消费。",
+        "最终目标提交时取出专属卡，创建本人强制普通摸2，保存 AfterDraw continuation 中的原卡与目标。",
+        "先完整处理摸牌响应/超限，AfterDraw 才将原卡附到目标场区形成同生共死连结。",
+        "连结改变双方上限并分别检查；附牌失败则原专属卡返回巫女专属区。完成恢复 ActionExecution 后续。"
+      ],
+      "branches": [
+        "选人前未消费专属；附牌在摸2和爆牌之后，不提前提高上限规避这次爆牌。",
+        "bp_shared_life_pick 为兼容名，当前目标输入为 target。"
+      ],
+      "choice_types": [
+        "bp_shared_life_pick",
+        "bp_shared_life_target",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "最终目标提交才消耗专属卡，摸2不是伤害；没有个人能量费用。摸牌已经发生后不能以更换目标方式回退。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "选人未执行前可终止时专属尚在；摸牌后不回滚，附牌失败按代码返回原卡而非取消退款。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "专属连结卡/目标/上限公开；巫女摸的2张与各自超限候选保持私有，其他玩家不见选择数据。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2556
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/module.go",
+          "line": 81
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/choices.go",
+          "line": 210
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/flow_handlers.go",
+          "line": 13
+        },
+        {
+          "file": "internal/engine/player/blood_priestess/hand_limit.go",
+          "line": 12
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blood_priestess/blood_priestess_regression_test.go",
+        "internal/engine/player/blood_priestess/blood_sorrow_cancel_regression_test.go",
+        "internal/server/available_skill_adapter_placecard_test.go"
+      ]
+    }
+  ]
+}

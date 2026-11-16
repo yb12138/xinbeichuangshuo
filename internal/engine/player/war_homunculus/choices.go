@@ -66,10 +66,11 @@ func buildRuneReforgeDistributionPrompt(playerID string, data map[string]interfa
 	}
 	// 使用 presentation.layout="rune_allocate" 渲染战纹/魔纹两行数字选择器。
 	return &model.Prompt{
-		Type:       model.PromptConfirm,
-		ChoiceType: "hom_rune_reforge_allocate",
-		PlayerID:   playerID,
-		Message:    fmt.Sprintf("【符文改造】请分配战纹/魔纹（总计%d）：", total),
+		Type:            model.PromptConfirm,
+		ChoiceType:      "hom_rune_reforge_allocate",
+		ResponseContext: &model.ResponseContext{Kind: "allocation", AllocationTotal: runeAllocateInt(total), AllocationExact: true, AllocationMin: runeAllocateInt(0), AllocationMax: runeAllocateInt(total)},
+		PlayerID:        playerID,
+		Message:         fmt.Sprintf("【符文改造】请分配战纹/魔纹（总计%d）：", total),
 		Options: []model.PromptOption{
 			{ID: "hom_war_rune", Label: "战纹", Hint: fmt.Sprintf("max:%d", total)},
 			{ID: "hom_magic_rune", Label: "魔纹", Hint: fmt.Sprintf("max:%d", total)},
@@ -751,3 +752,5 @@ func filterRuneRemainingCandidates(user *model.Player, remaining []int, picked i
 // ---------------------------------------------------------------------------
 // Context value helpers
 // ---------------------------------------------------------------------------
+
+func runeAllocateInt(v int) *int { return &v }

@@ -1,0 +1,320 @@
+{
+  "role_id": "priest",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "priest_divine_bless",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 2,
+          "discard_type": "Magic"
+        },
+        "runtime": "无能量费，2张法术牌在通用consumeSkillInputs中真实消费；选牌未执行可取消，公开后不返。"
+      },
+      "flow": [
+        "神官主动提交神圣祈福，框架要求本人2张法术手牌作为代价。",
+        "选牌通过后统一公开并弃置2张，再 Execute 给本人增加2治疗。",
+        "回法术行动收尾；治疗是储量变化，不立即替别人处理当前伤害。"
+      ],
+      "branches": [],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "无能量费，2张法术牌在通用consumeSkillInputs中真实消费；选牌未执行可取消，公开后不返。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "仅未执行的通用代价选择可取消；公开弃牌后效果已提交。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "候选私有，实际2张弃牌与本人治疗净变化公开；其余手牌不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1455
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 50
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 63
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "priest_divine_contract",
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1
+        },
+        "runtime": "框架在选择前扣水晶类1，治疗在X确认才扣。无角色专属多步取消，通用取消退费仅在提示允许且无局面变化时成立。"
+      },
+      "flow": [
+        "神官启动确认先付1水晶类费用，选择其他队友；请求已带合法目标时跳过该选人。",
+        "本人选择X=1..当前治疗，候选阶段暂存目标与数值，不提前移动治疗。",
+        "X最终提交再复核本人治疗，扣本人X；目标原治疗≤4则增到min(4,原值+X)，原值>4时保持原值，不能把超4治疗降到4。",
+        "ApplyChoiceResumePoint使用上游显式保存的 ActionExecution 恢复点，等待阶段为ActionStart，不误结束当前回合。"
+      ],
+      "branches": [
+        "本人移除X可大于目标实际获得数，UI分别展示两者。",
+        "目标已经>4时仍扣本人X，目标不变，不能按前端cap禁掉代码允许输入。"
+      ],
+      "choice_types": [
+        "priest_divine_contract_target",
+        "priest_divine_contract_x"
+      ],
+      "payment_and_cancel": "框架在选择前扣水晶类1，治疗在X确认才扣。无角色专属多步取消，通用取消退费仅在提示允许且无局面变化时成立。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "未产生可观察效果的技能选择被引擎允许取消并弹出后，按 skill_cancel_refund 的局面指纹条件退还能量、次数和行动标记；不是无条件退费。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "当前双方治疗、目标和实际转移净值公开；没有任何查看队友手牌的操作。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1481
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 122
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 189
+        },
+        {
+          "file": "internal/engine/player/priest/choices.go",
+          "line": 31
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/adventurer/adventurer_priest_rules_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "priest_divine_domain",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1,
+          "cost_discards": 2
+        },
+        "runtime": "水晶类1与部分弃牌先由框架付；伤害分支额外1治疗到选人提交才付。模式选择不能默认退回已公开的前置牌。"
+      },
+      "flow": [
+        "神官主动神圣领域，框架先付1水晶类资源与min(2,当前手牌数)张牌；可0手牌部分发动。",
+        "模式只列当前合法项：有治疗可选伤害分支，有其他队友可选治疗分支。",
+        "伤害分支：本人从全部角色（代码包含自己）选目标，最终治疗−1并排目标2法术伤害，处理后回ExtraAction。",
+        "治疗分支：选其他队友，最终本人+2治疗、该队友+1，直接回ExtraAction。"
+      ],
+      "branches": [
+        "伤害目标实际含自己，文案“其他角色”若不同按代码；治疗目标明确排自己。",
+        "priest_divine_domain_pick为兼容路由，实际mode→damage_target/heal_target。"
+      ],
+      "choice_types": [
+        "priest_divine_domain_damage_target",
+        "priest_divine_domain_heal_target",
+        "priest_divine_domain_mode",
+        "priest_divine_domain_pick",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "水晶类1与部分弃牌先由框架付；伤害分支额外1治疗到选人提交才付。模式选择不能默认退回已公开的前置牌。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "没有本技能专属abort；前置弃牌已发生时不能承诺完整退费。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "代价候选私有，实际弃牌公开；模式/目标/治疗与伤害公开，后续新手牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1493
+        },
+        {
+          "file": "internal/engine/player/priest/module.go",
+          "line": 96
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 200
+        },
+        {
+          "file": "internal/engine/player/priest/choices.go",
+          "line": 54
+        },
+        {
+          "file": "internal/engine/player/priest/choices.go",
+          "line": 199
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/adventurer/adventurer_priest_rules_regression_test.go",
+        "internal/engine/player/priest/priest_divine_domain_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "priest_divine_revelation",
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无额外费用；特殊行动原有资源与摸牌成本归原行动，不按神圣启示再支付。"
+      },
+      "flow": [
+        "神官完成购买/合成/提炼之一的真实 ActionEnd 时，自动检查本次 LastActionType。",
+        "符合三种特殊行动之一时给本人+1治疗；攻击、普通法术、角色其他主动技不因此触发。",
+        "直接恢复行动结束/额外行动调度，无确认或选人。"
+      ],
+      "branches": [
+        "priest_divine_revelation_pick为注册兼容名，实际被动不打开picker。"
+      ],
+      "choice_types": [
+        "priest_divine_revelation_pick"
+      ],
+      "payment_and_cancel": "无额外费用；特殊行动原有资源与摸牌成本归原行动，不按神圣启示再支付。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "特殊行动结果和实际治疗净变化公开；该特殊行动摸到的牌仍私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1446
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 32
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 44
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "priest_guardian",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无额外代价，只有本人在共享治疗抵御中实际选择的治疗量被扣；不可取消被动上限规则。"
+      },
+      "flow": [
+        "初始化神官最大治疗为6，角色面板直接展示该真实上限。",
+        "在伤害治疗抵御窗口，healCapHook 对神官将本次允许抵御上限压为1，即使储量大于1也不能一次用多点。",
+        "本人仍在通用heal提示中选0..本次真实上限，提交后按普通伤害抵御恢复，不另问圣使守护。"
+      ],
+      "branches": [
+        "储量上限6与单次抵御上限1是两个量，不能共用一个数字槽。"
+      ],
+      "choice_types": [
+        "heal"
+      ],
+      "payment_and_cancel": "无额外代价，只有本人在共享治疗抵御中实际选择的治疗量被扣；不可取消被动上限规则。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "最大治疗/单次可抵御上限公开，实际治疗选择只目标可操作，他人不获选择控制。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1474
+        },
+        {
+          "file": "internal/engine/player/priest/module.go",
+          "line": 30
+        },
+        {
+          "file": "internal/engine/player/priest/timing_hooks.go",
+          "line": 11
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "priest_water_power",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 2
+        },
+        "runtime": "无能量费；第一张是公开弃牌，第二张是私有转移，输入顺序有意义，不能排序后把赠牌当水牌费用。"
+      },
+      "flow": [
+        "神官主动水之神力先选其他队友；本人按顺序选择第一张水系牌与第二张任意手牌，只有1手牌且为水系时允许部分发动。",
+        "通用策略仅把第一张水牌放入弃牌堆并公开；第二张从本人手牌移除后交给队友，牌面不公开，不属于弃牌。",
+        "本人和队友各+1治疗，即使只有水牌没有第二张可赠也执行这两次治疗。",
+        "若实际赠牌，检查收牌队友手牌上限，队友本人处理必要超限；完成后回法术行动收尾。"
+      ],
+      "branches": [
+        "只有1张水牌可部分发动，无水牌不合法。",
+        "赠牌会导致队友爆牌，不能把此队友弃牌提示发给神官。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "无能量费；第一张是公开弃牌，第二张是私有转移，输入顺序有意义，不能排序后把赠牌当水牌费用。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "最终消费前的代价选择可终止；赠牌/治疗后无回滚。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "神官见自己的两张候选，赠牌后双方知道那张牌；其他玩家只见赠1计数，不获牌面。第一张水牌公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1464
+        },
+        {
+          "file": "internal/engine/player/priest/module.go",
+          "line": 60
+        },
+        {
+          "file": "internal/engine/player/priest/module.go",
+          "line": 96
+        },
+        {
+          "file": "internal/engine/player/priest/skill_handlers.go",
+          "line": 77
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/adventurer/adventurer_priest_rules_regression_test.go"
+      ]
+    }
+  ]
+}

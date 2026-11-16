@@ -1,54 +1,218 @@
 /*
- * 对战界面换皮的共享设计变量（参考 docs/design/battle-reference.png）。
- * 黑漆底板 + 银色镀铬细边框；阵营色只用于名牌条与细边线；发光只给当前行动/选中元素。
- * 各组件只引用这里的变量，不要另起色值。
+ * 对战沿用立绘中的月夜靛蓝、灰紫阴影与象牙色牌面。
+ * 保留 chrome 变量名供现有组件使用；它们现在表示哑光铜色，不再模拟镀铬高光。
+ * 常驻信息保持静止，色彩只区分阵营、规则状态和当前可操作项。
  */
 :root {
   /* 底板 */
-  --bt-bg-0: #0b0f16;
-  --bt-bg-1: #111722;
-  --bt-panel: rgba(13, 18, 27, 0.92);
-  --bt-panel-raised: rgba(20, 27, 39, 0.95);
+  --bt-bg-0: var(--sc-ink);
+  --bt-bg-1: var(--sc-panel);
+  --bt-panel: var(--sc-panel);
+  --bt-panel-raised: var(--sc-raised);
+  --bt-paper: color-mix(in srgb, var(--sc-paper) 86%, var(--sc-brass));
+  --bt-paper-light: var(--sc-paper);
+  --bt-ink: var(--sc-ink);
+  /* Keep the original sky painting blue; let quiet edges frame the cast. */
+  --battle-painted-arena:
+    radial-gradient(ellipse at 50% 42%, transparent 16%, rgba(11, 17, 33, .47) 92%),
+    linear-gradient(180deg, rgba(20, 29, 54, .12), rgba(15, 22, 40, .52)),
+    url('/assets/bg/arena_starlit_cathedral.webp') center 68% / cover no-repeat;
 
-  /* 银色镀铬 */
-  --bt-chrome-hi: #e9edf3;
-  --bt-chrome: #b9c1cd;
-  --bt-chrome-mid: #7d8796;
-  --bt-chrome-lo: #3c4452;
-  --bt-hairline: rgba(185, 193, 205, 0.55);
-  --bt-hairline-soft: rgba(185, 193, 205, 0.22);
-  --bt-chrome-gradient: linear-gradient(180deg, var(--bt-chrome-hi) 0%, var(--bt-chrome) 38%, var(--bt-chrome-lo) 62%, var(--bt-chrome) 100%);
+  /* 常驻轮廓用灰紫色，当前操作与高光使用香槟金。 */
+  --bt-chrome-hi: color-mix(in srgb, var(--sc-gold) 65%, var(--sc-paper));
+  --bt-chrome: var(--sc-brass);
+  --bt-chrome-mid: color-mix(in srgb, var(--sc-rim) 72%, var(--sc-panel));
+  --bt-chrome-lo: color-mix(in srgb, var(--sc-rim) 35%, var(--sc-panel));
+  --bt-hairline: var(--sc-line);
+  --bt-hairline-soft: color-mix(in srgb, var(--sc-rim) 30%, transparent);
+  --bt-chrome-gradient: var(--sc-foil);
 
   /* 阵营色（只做点缀） */
-  --bt-blue: #3b6fd8;
-  --bt-blue-soft: rgba(59, 111, 216, 0.35);
-  --bt-red: #c0303c;
-  --bt-red-soft: rgba(192, 48, 60, 0.35);
-  --bt-violet: #7a4fb5;
+  --bt-blue: var(--sc-blue);
+  --bt-blue-soft: color-mix(in srgb, var(--bt-blue) 25%, transparent);
+  --bt-red: var(--sc-red);
+  --bt-red-soft: color-mix(in srgb, var(--bt-red) 25%, transparent);
+  --bt-violet: #93819b;
 
   /* 状态色 */
-  --bt-active: #f0c35a;              /* 当前行动金框 */
-  --bt-active-glow: rgba(240, 195, 90, 0.45);
-  --bt-select: #9fd4ff;              /* 选中/可选 */
-  --bt-select-glow: rgba(159, 212, 255, 0.45);
-  --bt-danger: #e2525e;              /* 爆牌/超限 */
-  --bt-heal: #59e39a;
+  --bt-active: var(--sc-gold);
+  --bt-active-glow: color-mix(in srgb, var(--sc-gold) 16%, transparent);
+  --bt-select: var(--sc-focus);
+  --bt-select-glow: color-mix(in srgb, var(--sc-focus) 14%, transparent);
+  --bt-danger: color-mix(in srgb, var(--sc-red) 70%, var(--sc-paper));
+  --bt-heal: #a1bf96;
 
   /* 文字 */
-  --bt-text: #e8ecf4;
-  --bt-text-sub: #9aa4b5;
-  --bt-text-dim: #66707f;
+  --bt-text: var(--sc-paper);
+  --bt-text-sub: var(--sc-muted);
+  --bt-text-dim: color-mix(in srgb, var(--sc-muted) 82%, var(--sc-panel));
   --bt-font-num: "Georgia", "Times New Roman", serif;
 
   /* 形状 */
-  --bt-radius: 8px;
-  --bt-radius-sm: 5px;
-  --bt-frame-shadow: 0 0 0 1px var(--bt-hairline), 0 0 0 3px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.55);
+  --bt-radius: var(--sc-radius);
+  --bt-radius-sm: 3px;
+  --bt-frame-shadow: var(--sc-frame-shadow);
 }
 
-/* 通用：镀铬细边框面板 */
+/* 通用：哑光铜边面板 */
 .bt-chrome-panel {
   background: var(--bt-panel);
   border-radius: var(--bt-radius);
-  box-shadow: var(--bt-frame-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: var(--bt-frame-shadow), inset 0 1px 0 rgba(238, 226, 198, 0.05);
+}
+
+/* GameBoard 的主题覆盖集中在此；不改座位、手牌和决策槽的定位。 */
+:root .board-shell[data-testid="game-board"]::before {
+  background: var(--battle-painted-arena);
+  filter: none;
+}
+
+:root .board-shell[data-testid="game-board"]::after {
+  background:
+    linear-gradient(180deg, transparent 55%, rgba(10, 18, 33, 0.35));
+}
+
+.board-shell[data-testid="game-board"] .board-ambient {
+  opacity: 0.1;
+}
+
+.board-shell[data-testid="game-board"] .table-decor-base {
+  background: radial-gradient(ellipse, rgba(52, 66, 89, 0.26), rgba(22, 30, 52, 0.2) 70%);
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.45));
+}
+
+.board-shell[data-testid="game-board"] .table-decor-edge {
+  background: linear-gradient(180deg, var(--bt-chrome-mid), var(--sc-raised));
+}
+
+.board-shell[data-testid="game-board"] .battle-table-seat::before {
+  border-color: var(--bt-hairline-soft);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sc-raised) 35%, transparent), color-mix(in srgb, var(--sc-ink) 55%, transparent));
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+.board-shell[data-testid="game-board"] .battle-table-seat--me .player-area {
+  box-shadow: 0 0 0 1px var(--bt-chrome), 0 5px 12px rgba(0, 0, 0, 0.35);
+}
+
+.board-shell[data-testid="game-board"] .camp-bar::after {
+  box-shadow: none;
+}
+
+.board-shell[data-testid="game-board"] .my-status-strip--active {
+  box-shadow: inset 0 0 0 1px var(--bt-bg-0), 0 0 0 1px var(--bt-active), 0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+.board-shell[data-testid="game-board"] .my-status-chip--form {
+  text-shadow: none;
+}
+
+.board-shell[data-testid="game-board"] .my-status-progress__fill,
+.board-shell[data-testid="game-board"] .my-status-emblem,
+.board-shell[data-testid="game-board"] .overflow-discard-guide__counter--ready {
+  box-shadow: none;
+}
+
+.board-shell[data-testid="game-board"] .hand-cradle {
+  background: linear-gradient(180deg, var(--bt-hairline-soft), transparent 65%);
+  box-shadow: inset 0 1px 0 var(--bt-chrome-lo);
+}
+
+/* 挑牌时用虚线框区别不可用牌，文字保持可读，不依赖模糊。 */
+.board-shell[data-testid="game-board"] .hand-fan--choosing .card-shell:not(.selectable):not(.selected)::after {
+  border: 1px dashed var(--bt-chrome-mid);
+  box-shadow: inset 0 0 0 2px var(--bt-bg-0);
+}
+
+.board-shell[data-testid="game-board"] .hand-fan-slot:hover,
+.board-shell[data-testid="game-board"] .hand-fan-slot:focus-within {
+  --fan-lift: -10px;
+}
+
+/* 持续效果和角色查看氛围保持静止，只让当前可选目标/确认提示轻动。 */
+.board-shell[data-testid="game-board"] .camp-effect,
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx__edge,
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx__edge::before,
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx__edge::after,
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx__corner,
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx__petal,
+.board-shell[data-testid="game-board"] .popout-mist,
+.board-shell[data-testid="game-board"] .magic-particle {
+  animation: none;
+}
+
+.board-shell[data-testid="game-board"] .camp-effect {
+  box-shadow: none;
+  color: var(--bt-paper-light);
+  border-color: var(--bt-hairline);
+  background: var(--bt-panel-raised);
+}
+
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx {
+  opacity: 0.45;
+}
+
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx__edge,
+.board-shell[data-testid="game-board"] .rose-courtyard-vfx__corner {
+  filter: none;
+}
+
+.board-shell[data-testid="game-board"] .popout-mist {
+  opacity: 0.14;
+}
+
+.board-shell[data-testid="game-board"] .target-guide-pulse::after {
+  border-color: var(--bt-active);
+  box-shadow: none;
+  animation-duration: 2.4s;
+}
+
+.board-shell[data-reduced-motion="true"] *,
+.board-shell[data-reduced-motion="true"] *::before,
+.board-shell[data-reduced-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-shell[data-testid="game-board"] button {
+    transition: none !important;
+  }
+
+  .board-shell[data-testid="game-board"] .hand-fan-slot,
+  .board-shell[data-testid="game-board"] .right-action-dock,
+  .board-shell[data-testid="game-board"] .battle-table-seat {
+    transition: none;
+  }
+
+  .board-shell[data-testid="game-board"] .hand-fan-slot:hover,
+  .board-shell[data-testid="game-board"] .hand-fan-slot:focus-within,
+  .board-shell[data-testid="game-board"] .hand-fan-slot:hover ~ .hand-fan-slot,
+  .board-shell[data-testid="game-board"] .hand-fan-slot:has(~ .hand-fan-slot:hover) {
+    --fan-lift: 0px;
+    --fan-part: 0px;
+    --fan-rot: 1;
+  }
+
+  .board-shell[data-testid="game-board"] .target-guide-pulse::after,
+  .board-shell[data-testid="game-board"] .prompt-card-guide-chip,
+  .board-shell[data-testid="game-board"] .right-action-dock--confirm-pulse [data-testid="prompt-confirm-btn"],
+  .board-shell[data-testid="game-board"] .right-action-dock--confirm-pulse [data-testid="prompt-option-confirm"] {
+    animation: none;
+    filter: none;
+  }
+}
+.game-card.selectable:focus-visible,
+.player-area--targetable:focus-visible {
+  outline: 2px solid var(--bt-active);
+  outline-offset: 3px;
+}
+
+/* The accent is local to the portrait, including each participant in a recorded exchange. */
+.player-area, .my-status-strip, .active-character-preview, .scene-person, .strike-person, .tabletop-face {
+  --portrait-name-color: color-mix(in srgb, var(--form-accent) 58%, #fff 42%);
+}
+.form-changes-live .player-overlay-role,
+.form-changes-live .tabletop-face .portrait-name {
+  transition: color calc(320ms * var(--form-motion-scale, 1)) ease-out;
 }

@@ -136,6 +136,11 @@ func (h *CrimsonKnightKillingFeastHandler) Execute(ctx *model.Context) error {
 
 func (h *CrimsonKnightHotBloodHandler) Execute(ctx *model.Context) error { return nil }
 
+// The caster leaves the form and receives the extra action.
+func (*CrimsonKnightCalmMindHandler) PublicActivationTargets(ctx *model.Context) []string {
+	return []string{ctx.User.ID}
+}
+
 func (h *CrimsonKnightCalmMindHandler) CanUse(ctx *model.Context) bool {
 	if ctx == nil || ctx.User == nil || ctx.EventCtx == nil {
 		return false

@@ -16,7 +16,7 @@ func (r *Room) nextTimelineEventMeta() (int64, string, int, string, string, stri
 	combatStage := ""
 	subflow := ""
 	if r.Engine != nil && r.Engine.State != nil {
-		turnID = r.Engine.State.CurrentTurn + 1
+		turnID = r.Engine.TurnNumber()
 		turnStage = string(r.Engine.State.TurnStage)
 		combatStage = string(r.Engine.State.CombatStage)
 		subflow = string(r.Engine.State.Subflow)
@@ -49,6 +49,9 @@ func (r *Room) buildTimelineNotify(payload timeline.Payload) TimelineNotifyPaylo
 			chainID = payload.Trace.CombatID
 		}
 	}
+	if chainID == string(model.TimingGameInitial) {
+		turnID, turnStage = 0, ""
+	}
 	event := timeline.BuildEvent(timeline.EventMeta{
 		EventID:     eventID,
 		TurnID:      turnID,
@@ -57,9 +60,31 @@ func (r *Room) buildTimelineNotify(payload timeline.Payload) TimelineNotifyPaylo
 		Subflow:     subflow,
 		ChainID:     chainID,
 	}, payload)
-	actionFlows := buildLiveActionFlows(r.snapshotTimelineHistory(), event, r.timelineDisplayName)
+	event.MatchID = r.matchID
+	if r.Engine != nil && r.Engine.State != nil {
+		for id, player := range r.Engine.State.Players {
+			if player != nil && player.Form != "" {
+				if event.Forms == nil {
+					event.Forms = make(map[string]string)
+				}
+				event.Forms[id] = player.Form
+			}
+		}
+		if chain := r.Engine.State.MagicBulletChain; chain != nil && event.CardRole == "missile" {
+			event.MissilePower = chain.CurrentDamage
+		}
+	}
+	// Timeline and replay are public for every viewer. Mask cover contents at
+	// this final boundary as well as in snapshots, including explicit engine
+	// field markers and deltas that did not originate in the public-state diff.
+	event.FieldCard = maskPublicTimelineFieldCard(event.FieldCard)
+	for i := range event.Deltas {
+		event.Deltas[i].FieldCard = maskPublicTimelineFieldCard(event.Deltas[i].FieldCard)
+	}
+	actionFlows := buildLiveActionFlows(r.flowHistory(event), event, r.timelineDisplayName)
 
 	return TimelineNotifyPayload{
+		MatchID:     r.matchID,
 		RoomID:      r.Code,
 		SeqStart:    eventID,
 		SeqEnd:      eventID,
@@ -114,6 +139,15 @@ func (r *Room) recordTimelineHistory(events []TimelineEvent) {
 			r.activeNarrativeWindowID = event.NarrativeWindowID
 		}
 		r.timelineHistory = append(r.timelineHistory, event)
+		if event.Visibility == "" || event.Visibility == "TimelineVisibilityPublic" || event.Visibility == "public" {
+			r.archiveBattleEvent(event)
+		}
+		if event.GameplayType == "action_step" && event.DetailKind == "summary" && event.Message != "" {
+			r.recentActionSummaries = append(r.recentActionSummaries, event.Message)
+			if len(r.recentActionSummaries) > 12 {
+				r.recentActionSummaries = r.recentActionSummaries[1:]
+			}
+		}
 	}
 	const maxTimelineHistory = 200
 	if extra := len(r.timelineHistory) - maxTimelineHistory; extra > 0 {
@@ -127,16 +161,24 @@ func (r *Room) buildTimelineReplayNotify() *TimelineNotifyPayload {
 	if r.activeNarrativeWindowID == "" {
 		return nil
 	}
+	// During the first turn a reconnect can still review the public opening
+	// passives. Keep their own window and omit historical dealing animations.
+	includeOpening := len(r.timelineHistory) > 0 && r.timelineHistory[len(r.timelineHistory)-1].TurnID == 1
 	events := make([]TimelineEvent, 0)
-	for _, event := range r.timelineHistory {
-		if event.NarrativeWindowID == r.activeNarrativeWindowID {
-			events = append(events, event)
+	if includeOpening && r.activeNarrativeWindowID != string(model.TimingGameInitial) {
+		for _, event := range r.battleTurns[0] {
+			if event.NarrativeWindowID == string(model.TimingGameInitial) && event.GameplayType == "skill_activated" {
+				events = append(events, event)
+			}
 		}
 	}
+	events = append(events, r.archivedEvents(r.battleWindowIndex[r.activeNarrativeWindowID])...)
+
 	if len(events) == 0 {
 		return nil
 	}
 	return &TimelineNotifyPayload{
+		MatchID:     r.matchID,
 		RoomID:      r.Code,
 		SeqStart:    events[0].EventID,
 		SeqEnd:      events[len(events)-1].EventID,

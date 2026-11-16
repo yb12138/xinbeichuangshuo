@@ -1,13 +1,11 @@
 import type { Page } from '@playwright/test';
-import { test } from '../../../fixtures/protocolHarness.fixture';
+import { expect, test } from '../../../fixtures/protocolHarness.fixture';
 import {
   BW_BLAZING_CODEX_ID,
   BW_HEAVENFIRE_CLEAVE_ID,
   BW_PAIN_LINK_ID,
   ENEMY_PLAYER_ID,
-  blazingCodexDiscardPrompt,
   blazingCodexScenario,
-  blazingCodexTargetPrompt,
   heavenfireCleaveScenario,
   painLinkDiscardPrompt,
   painLinkScenario,
@@ -19,6 +17,18 @@ async function activatePanelSkill(page: Page, skillId: string) {
   await page.getByTestId('action-magic').click();
   await page.getByTestId('action-skill').click();
   await page.getByTestId(`skill-${skillId}`).click();
+  if (skillId === BW_BLAZING_CODEX_ID || skillId === BW_HEAVENFIRE_CLEAVE_ID) {
+    await page.getByTestId('hand-card-0').click();
+    await expect(page.getByTestId('hand-card-0')).toHaveClass(/selected/);
+    if (skillId === BW_HEAVENFIRE_CLEAVE_ID) {
+      await page.getByTestId('hand-card-1').click();
+      await expect(page.getByTestId('hand-card-1')).toHaveClass(/selected/);
+    }
+    await page.getByTestId('skill-discard-confirm-btn').click();
+    await expect(page.getByTestId('skill-target-confirm-btn')).toBeDisabled();
+  }
+  await page.getByTestId(`player-area-${ENEMY_PLAYER_ID}`).click();
+  await expect(page.getByTestId('skill-target-confirm-btn')).toBeEnabled();
 }
 
 async function selectHandCards(page: Page, indices: number[]) {
@@ -38,6 +48,8 @@ test.describe('blaze witch blazing codex protocol harness', () => {
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: BW_BLAZING_CODEX_ID,
+      option_indexes: [0],
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
   });
 
@@ -48,20 +60,8 @@ test.describe('blaze witch blazing codex protocol harness', () => {
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: BW_BLAZING_CODEX_ID,
-    });
-
-    await protocolHarness.pushServerMessage(blazingCodexDiscardPrompt());
-    await selectHandCards(page, [0]);
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Select',
-      card_ids: ['bw-fire-atk1'],
-    });
-
-    await protocolHarness.pushServerMessage(blazingCodexTargetPrompt());
-    await page.getByTestId(`player-area-${ENEMY_PLAYER_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Select',
       option_indexes: [0],
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
   });
 });
@@ -74,6 +74,8 @@ test.describe('blaze witch heavenfire cleave protocol harness', () => {
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: BW_HEAVENFIRE_CLEAVE_ID,
+      option_indexes: [0, 1],
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
   });
 });
@@ -117,7 +119,7 @@ test.describe('blaze witch witch wrath protocol harness', () => {
     if (overlayVisible) {
       await overlay.getByTestId('branch-option-2').click();
     } else {
-      await page.getByTestId('prompt-dialog').getByTestId('branch-option-2').click();
+      await page.getByTestId('branch-option-2').click();
     }
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
@@ -136,7 +138,7 @@ test.describe('blaze witch witch wrath protocol harness', () => {
     if (overlayVisible) {
       await overlay.getByTestId('branch-option-0').click();
     } else {
-      await page.getByTestId('prompt-dialog').getByTestId('branch-option-0').click();
+      await page.getByTestId('branch-option-0').click();
     }
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
@@ -155,7 +157,7 @@ test.describe('blaze witch witch wrath protocol harness', () => {
     if (overlayVisible) {
       await overlay.getByTestId('branch-option-1').click();
     } else {
-      await page.getByTestId('prompt-dialog').getByTestId('branch-option-1').click();
+      await page.getByTestId('branch-option-1').click();
     }
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',

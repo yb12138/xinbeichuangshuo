@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { usePresentationSettingsStore } from '../stores/presentationSettings.store'
 import { useInterruptStore } from '../stores/interrupt.store'
 import { useInteractionController } from '../composables/useInteractionController'
 import { useSnapshotStore } from '../stores/snapshot.store'
@@ -22,6 +23,8 @@ import { promptRendererUsesInlineSurface, selectPromptRenderer } from './prompt/
 import type { PromptOption } from '../types/game'
 
 const interruptStore = useInterruptStore()
+const presentationSettings = usePresentationSettingsStore()
+const inputBlocked = computed(() => interruptStore.isSubmitting || !!interruptStore.pendingRequest || interruptStore.promptGated)
 const snapshotStore = useSnapshotStore()
 const interaction = useInteractionController()
 
@@ -46,6 +49,15 @@ const {
   submitRespondCounter,
   submitRespondDefend,
 } = interaction
+// Renderers own small local drafts (numeric/branch picks). A new decision can
+// reuse exactly the same option IDs, so option identity cannot identify it.
+// Repeated synchronization of an identified decision still keeps its draft.
+const promptRendererEpoch = ref(0)
+watch(
+  () => prompt.value?.prompt_id ? `${prompt.value.match_id || ''}/${prompt.value.prompt_id}` : prompt.value,
+  () => { promptRendererEpoch.value++ },
+  { flush: 'sync' },
+)
 const myHand = computed(() => playerViews.value[myPlayerId.value]?.hand || [])
 const myPromptSelectableCards = computed(() => {
   const player = playerViews.value[myPlayerId.value]
@@ -139,6 +151,13 @@ const isAttackResponsePrompt = computed(() =>
 )
 
 const responseAttackElementHintText = computed(() => {
+  const ctx = prompt.value?.response_context
+  if (ctx?.kind === 'magic_missile') {
+    const next = ctx.next_target_id ? playerViews.value[ctx.next_target_id] : null
+    const direction = ctx.direction === 'left' || ctx.direction === 'reverse' ? '逆向' : '默认方向'
+    return `魔弹 · 当前威力 ${ctx.current_damage ?? ctx.damage ?? '待结算'} · ${direction}${next ? ` · 传递至 ${next.name || next.id}` : ''}`
+  }
+  if (ctx?.kind === 'attack') return `此次攻击：${promptAttackElementName(ctx.attack_element || '')} · ${ctx.damage_status === 'declared' ? '宣告伤害' : '当前伤害'} ${ctx.damage ?? '待结算'}${ctx.cannot_counter ? ' · 禁止应战' : ' · 可用牌已高亮'}`
   if (!prompt.value || !isAttackResponsePrompt.value) return ''
   const attackElement = String(prompt.value.attack_element || '').trim()
   const displayName = promptAttackElementName(attackElement)
@@ -293,7 +312,7 @@ const needsTargetSelection = computed(() => {
 const promptRequiresManualTargetConfirm = computed(() => {
   if (!prompt.value || prompt.value.presentation?.kind !== 'target_picker') return false
   // Multi-target pickers require a manual confirm step
-  return !!prompt.value.presentation?.multi_target
+  return true
 })
 
 const needsCounterTargetSelection = computed(() => {
@@ -313,32 +332,32 @@ const isExtractPrompt = computed(() => prompt.value?.presentation?.layout === 'e
 // 圣疗 3 点治疗分配：每个目标独立 0..3 数字选择，当前前端允许总和不超过 3。
 const isSaintHealAllocatePrompt = computed(() => prompt.value?.presentation?.layout === 'heal_allocate')
 const saintHealAllocations = ref<number[]>([])
-const SAINT_HEAL_TOTAL = 3
+const saintHealTotal = computed(() => prompt.value?.response_context?.allocation_total ?? 3)
 
 // 符文改造分配：战纹/魔纹 0..3 数字选择，要求总和=3。
 const isRuneReforgeAllocatePrompt = computed(() => prompt.value?.presentation?.layout === 'rune_allocate')
 const runeReforgeAllocations = ref<number[]>([])
-const RUNE_REFORGE_TOTAL = 3
+const runeReforgeTotal = computed(() => prompt.value?.response_context?.allocation_total ?? 3)
 
 // 血腥祷言分配：两名队友逐行分配，要求总和等于本次 X。
 const isBloodPrayerAllocatePrompt = computed(() => prompt.value?.presentation?.layout === 'blood_prayer_allocate')
 const bloodPrayerAllocations = ref<number[]>([])
 
 watch(
-  () => prompt.value,
+  () => prompt.value?.prompt_id || prompt.value,
   () => {
     if (isSaintHealAllocatePrompt.value && prompt.value) {
-      saintHealAllocations.value = prompt.value.options.map(() => 0)
+      saintHealAllocations.value = prompt.value.options.map(() => prompt.value?.response_context?.allocation_min ?? 0)
     } else {
       saintHealAllocations.value = []
     }
     if (isRuneReforgeAllocatePrompt.value && prompt.value) {
-      runeReforgeAllocations.value = prompt.value.options.map(() => 0)
+      runeReforgeAllocations.value = prompt.value.options.map(() => prompt.value?.response_context?.allocation_min ?? 0)
     } else {
       runeReforgeAllocations.value = []
     }
     if (isBloodPrayerAllocatePrompt.value && prompt.value) {
-      bloodPrayerAllocations.value = prompt.value.options.map(() => 0)
+      bloodPrayerAllocations.value = prompt.value.options.map(() => prompt.value?.response_context?.allocation_min ?? 0)
     } else {
       bloodPrayerAllocations.value = []
     }
@@ -346,23 +365,31 @@ watch(
   { immediate: true }
 )
 
+const allocationRows = computed(() => (prompt.value?.options || []).map(option => {
+  const target = playerViews.value[option.target_id || option.id]
+  return { ...option, detail: target ? `当前治疗 ${target.heal}/${target.max_heal}` : '' }
+}))
+const allocationMin = computed(() => prompt.value?.response_context?.allocation_min ?? 0)
+const allocationMax = computed(() => prompt.value?.response_context?.allocation_max)
+function allocationIsValid(values: number[], total: number, defaultExact: boolean) {
+  if (inputBlocked.value || !values.length) return false
+  const ctx = prompt.value?.response_context
+  if (values.some(value => !Number.isInteger(value) || value < allocationMin.value || value > (allocationMax.value ?? total))) return false
+  const sum = values.reduce((a, b) => a + b, 0)
+  return (ctx?.allocation_exact ?? defaultExact) ? sum === total : sum <= total
+}
+
 const saintHealRemaining = computed(() => {
   const used = saintHealAllocations.value.reduce((s, v) => s + (v || 0), 0)
-  return SAINT_HEAL_TOTAL - used
+  return saintHealTotal.value - used
 })
 
 const runeReforgeRemaining = computed(() => {
   const used = runeReforgeAllocations.value.reduce((s, v) => s + (v || 0), 0)
-  return RUNE_REFORGE_TOTAL - used
+  return runeReforgeTotal.value - used
 })
 
-const bloodPrayerTotal = computed(() => {
-  if (!isBloodPrayerAllocatePrompt.value || !prompt.value) return 0
-  const message = String(prompt.value.message || '')
-  const match = message.match(/等于\s*(\d+)/)
-  if (match?.[1]) return Number(match[1]) || 0
-  return prompt.value.options?.length || 0
-})
+const bloodPrayerTotal = computed(() => prompt.value?.response_context?.allocation_total ?? 0)
 
 const bloodPrayerRemaining = computed(() => {
   const used = bloodPrayerAllocations.value.reduce((s, v) => s + (v || 0), 0)
@@ -373,8 +400,8 @@ function setSaintHealAllocation(index: number, value: number) {
   if (!isSaintHealAllocatePrompt.value) return
   const current = saintHealAllocations.value[index] || 0
   const otherSum = saintHealAllocations.value.reduce((s, v, i) => s + (i === index ? 0 : (v || 0)), 0)
-  const maxAllowed = Math.max(0, SAINT_HEAL_TOTAL - otherSum)
-  const clamped = Math.max(0, Math.min(value, Math.min(SAINT_HEAL_TOTAL, maxAllowed)))
+  const maxAllowed = Math.max(0, saintHealTotal.value - otherSum)
+  const clamped = Math.max(allocationMin.value, Math.min(value, Math.min(allocationMax.value ?? saintHealTotal.value, maxAllowed)))
   if (clamped === current) return
   const next = saintHealAllocations.value.slice()
   next[index] = clamped
@@ -385,8 +412,8 @@ function setRuneReforgeAllocation(index: number, value: number) {
   if (!isRuneReforgeAllocatePrompt.value) return
   const current = runeReforgeAllocations.value[index] || 0
   const otherSum = runeReforgeAllocations.value.reduce((s, v, i) => s + (i === index ? 0 : (v || 0)), 0)
-  const maxAllowed = Math.max(0, RUNE_REFORGE_TOTAL - otherSum)
-  const clamped = Math.max(0, Math.min(value, Math.min(RUNE_REFORGE_TOTAL, maxAllowed)))
+  const maxAllowed = Math.max(0, runeReforgeTotal.value - otherSum)
+  const clamped = Math.max(allocationMin.value, Math.min(value, Math.min(allocationMax.value ?? runeReforgeTotal.value, maxAllowed)))
   if (clamped === current) return
   const next = runeReforgeAllocations.value.slice()
   next[index] = clamped
@@ -398,7 +425,7 @@ function setBloodPrayerAllocation(index: number, value: number) {
   const current = bloodPrayerAllocations.value[index] || 0
   const otherSum = bloodPrayerAllocations.value.reduce((s, v, i) => s + (i === index ? 0 : (v || 0)), 0)
   const maxAllowed = Math.max(0, bloodPrayerTotal.value - otherSum)
-  const clamped = Math.max(0, Math.min(value, Math.min(bloodPrayerTotal.value, maxAllowed)))
+  const clamped = Math.max(allocationMin.value, Math.min(value, Math.min(allocationMax.value ?? bloodPrayerTotal.value, maxAllowed)))
   if (clamped === current) return
   const next = bloodPrayerAllocations.value.slice()
   next[index] = clamped
@@ -409,25 +436,25 @@ const canSubmitSaintHeal = computed(() => {
   if (!isSaintHealAllocatePrompt.value) return false
   if (saintHealAllocations.value.length === 0) return false
   // 允许总和 <= 3（不强制等于 3）
-  return saintHealAllocations.value.reduce((s, v) => s + (v || 0), 0) <= SAINT_HEAL_TOTAL
+  return allocationIsValid(saintHealAllocations.value, saintHealTotal.value, false)
 })
 
 const canSubmitRuneReforge = computed(() => {
   if (!isRuneReforgeAllocatePrompt.value) return false
   if (runeReforgeAllocations.value.length === 0) return false
   // 符文改造强制总和 = 3
-  return runeReforgeAllocations.value.reduce((s, v) => s + (v || 0), 0) === RUNE_REFORGE_TOTAL
+  return allocationIsValid(runeReforgeAllocations.value, runeReforgeTotal.value, true)
 })
 
 const canSubmitBloodPrayer = computed(() => {
   if (!isBloodPrayerAllocatePrompt.value) return false
   if (bloodPrayerAllocations.value.length !== 2) return false
-  return bloodPrayerAllocations.value.reduce((s, v) => s + (v || 0), 0) === bloodPrayerTotal.value
+  return allocationIsValid(bloodPrayerAllocations.value, bloodPrayerTotal.value, true)
 })
 
 function submitSaintHealAllocation() {
   if (!canSubmitSaintHeal.value) {
-    showPromptError(`治疗分配无效（总和不能超过 ${SAINT_HEAL_TOTAL}）`)
+    showPromptError(`治疗分配无效（总和不能超过 ${saintHealTotal.value}）`)
     return
   }
   submitOptionIndexes([...saintHealAllocations.value])
@@ -435,7 +462,7 @@ function submitSaintHealAllocation() {
 
 function submitRuneReforgeAllocation() {
   if (!canSubmitRuneReforge.value) {
-    showPromptError(`分配无效（战纹+魔纹之和必须等于 ${RUNE_REFORGE_TOTAL}）`)
+    showPromptError(`分配无效（战纹+魔纹之和必须等于 ${runeReforgeTotal.value}）`)
     return
   }
   submitOptionIndexes([...runeReforgeAllocations.value])
@@ -489,6 +516,7 @@ const isResponseSkillConfirmPrompt = computed(() => {
 })
 
 function handleOptionClick(optionId: string) {
+  if (inputBlocked.value) return
   if (optionId === 'counter_disabled') {
     showPromptError('此攻击无法应战')
     return
@@ -627,6 +655,7 @@ function resolvePlagueDeathTouchElementOptionIndex(): number | null {
 }
 
 const canConfirmPrompt = computed(() => {
+  if (inputBlocked.value) return false
   if (!prompt.value) return false
   const contractResult = canConfirmManualSelectContract()
   if (contractResult !== null) return contractResult
@@ -661,7 +690,7 @@ const canConfirmPrompt = computed(() => {
 })
 
 function confirmPromptAction() {
-  if (!canConfirmPrompt.value) return
+  if (inputBlocked.value || !canConfirmPrompt.value) return
   const interactionContract = promptInteraction.value
 
   if (interactionContract?.submit_action === 'select' && interactionContract.confirm_mode === 'manual') {
@@ -954,6 +983,7 @@ type FraudElementCardOption = {
 }
 
 type ResponsePromptOption = {
+  title?: string
   id: string
   buttonLabel: string
   disabled: boolean
@@ -1252,7 +1282,7 @@ const inlinePrimaryButtons = computed<DockButtonOption[]>(() => {
         button_label: option.button_label,
         hint: option.hint,
         optionIndex: prompt.value?.options.indexOf(option),
-        disabled: !!option.disabled,
+        disabled: !!option.disabled || inputBlocked.value,
         disabled_reason: option.disabled_reason
       }))
     return buildDockButtons(options)
@@ -1285,7 +1315,7 @@ const inlinePrimaryButtons = computed<DockButtonOption[]>(() => {
         field_index: option.field_index,
         optionIndex: prompt.value?.options.indexOf(option),
         // 后端可以把选项标为禁用（展示但不可选，并给出原因）
-        disabled: !!option.disabled,
+        disabled: !!option.disabled || inputBlocked.value,
         disabled_reason: option.disabled_reason
       }))
     return buildDockButtons(options)
@@ -1391,7 +1421,7 @@ const skillPromptButtons = computed<SkillPromptButton[]>(() => {
       id: entry.id,
       label,
       disabled: !!entry.disabled,
-      cancel: false
+      cancel: entry.id === 'skip' || entry.id === 'cancel'
     }
   })
 
@@ -1399,7 +1429,7 @@ const skillPromptButtons = computed<SkillPromptButton[]>(() => {
   if (canCancelPrompt.value && !hasCancelLike) {
     buttons.push({
       id: 'cancel',
-      label: '取消',
+      label: prompt.value?.presentation?.cancel_label || '取消',
       disabled: false,
       cancel: true
     })
@@ -1432,10 +1462,7 @@ interface SkillBranchOption {
 
 const skillBranchOptions = computed<SkillBranchOption[]>(() => {
   if (prompt.value?.presentation?.kind !== 'skill_choice') return []
-  const actionableOptions = inlinePrimaryButtons.value.filter((opt) => opt.id !== 'skip' && opt.id !== 'cancel')
-  const includeCancelLikeOption = actionableOptions.length === 1
   return inlinePrimaryButtons.value
-    .filter((opt) => includeCancelLikeOption || (opt.id !== 'skip' && opt.id !== 'cancel'))
     .map((option, index) => {
       const rawLabel = String(option.label || '').trim()
       const isCancelLike = option.id === 'skip' || option.id === 'cancel'
@@ -1446,7 +1473,7 @@ const skillBranchOptions = computed<SkillBranchOption[]>(() => {
         title,
         description: option.hint || (isCancelLike ? String(option.label || option.buttonLabel || '跳过').trim() : undefined),
         cost: costMatch ? costMatch[0] : undefined,
-        disabled: !!option.disabled,
+        disabled: !!option.disabled || inputBlocked.value,
       }
     })
 })
@@ -1488,6 +1515,7 @@ function buildPromptAutoResolveKey(p: NonNullable<typeof prompt.value>): string 
 
 const autoResolveOptionId = computed(() => {
   if (!isVisible.value || !prompt.value) return ''
+  if (['response', 'numeric'].includes(prompt.value.presentation?.kind || '')) return ''
   if (isExtractPrompt.value || isSkillChoicePrompt.value) return ''
   if (hasIndexedCocoonOptions.value) return ''
   // 存在角色目标选项时禁止自动确认，避免“完成选择”类按钮被误触发。
@@ -1579,7 +1607,7 @@ const decisionOverlayOptions = computed(() => {
     label: option.label,
     buttonLabel: option.buttonLabel,
     hint: option.hint,
-    disabled: !!option.disabled,
+    disabled: !!option.disabled || inputBlocked.value,
     disabledReason: option.disabledReason,
   }))
 })
@@ -1667,7 +1695,7 @@ watch(
 watch(
   () => interruptStore.promptCounterTarget,
   (targetId) => {
-    if (!targetId || interruptStore.counterFlowStage !== 'target') return
+    if (!targetId || interruptStore.counterFlowStage !== 'target' || !presentationSettings.quickPlay || inputBlocked.value) return
     if (!submitRespondCounter(isMagicMissilePrompt.value)) {
       interruptStore.setPromptCounterTarget('')
     }
@@ -1677,14 +1705,15 @@ watch(
 const responsePromptOptions = computed<ResponsePromptOption[]>(() => {
   if (!hasCounterOrDefend.value) return []
   return inlinePrimaryButtons.value
-    .map((option) => {
+    .map((option): ResponsePromptOption | null => {
       const kind = promptOptionResponseKind({ id: option.id })
       if (!kind) return null
       return {
         id: option.id,
         buttonLabel: option.buttonLabel,
-        disabled: !!option.disabled,
+        disabled: !!option.disabled || inputBlocked.value,
         kind,
+        title: kind === 'take' ? '承受伤害' : kind === 'counter' ? (isMagicMissilePrompt.value ? '传递魔弹' : '应战') : '圣光抵挡',
         consequence: responseConsequence(kind, option),
         disabledReason: option.disabledReason || '',
       }
@@ -1694,6 +1723,17 @@ const responsePromptOptions = computed<ResponsePromptOption[]>(() => {
 
 /** 响应卡上的后果一句话。引擎提示里没有伤害数值，只按系别与选项文案说明。 */
 function responseConsequence(kind: Exclude<ResponseActionKind, null>, option: DockButtonOption): string {
+  const ctx = prompt.value?.response_context
+  if (ctx) {
+    if (kind === 'take') {
+      if (ctx.has_shield && !ctx.ignore_shield) return '移除场上圣盾 · 本次未命中'
+      const damage = ctx.current_damage ?? ctx.damage
+      const healing = ctx.heal_disabled_reason || (ctx.heal_max === undefined ? '治疗额度待结算' : ctx.heal_max > 0 ? '随后可选择治疗' : '无法使用治疗')
+      return damage === undefined ? '进入伤害结算 · 摸牌数待定' : `当前 ${damage} 伤害 · ${healing}`
+    }
+    if (kind === 'counter') return isMagicMissilePrompt.value ? `选择高亮牌传递 · 威力 ${(ctx.current_damage ?? ctx.damage ?? 1) + 1}` : '选择高亮应战牌 → 攻击者的队友'
+    return isMagicMissilePrompt.value ? '打出圣光 · 未命中；魔弹在此终止' : '打出圣光 · 本次未命中'
+  }
   const label = String(option.label || '')
   const element = promptAttackElementName(String(prompt.value?.attack_element || '').trim())
   if (kind === 'take') {
@@ -1742,6 +1782,7 @@ watch(autoResolveOptionId, (optionId) => {
             :visible="isExtractPrompt && extractPromptOptions.length > 0"
             :options="extractPromptOptions"
             :selected-indexes="selectedExtractIndices"
+            :submit-blocked="inputBlocked"
             :min="prompt?.min ?? 1"
             :max="prompt?.max ?? 2"
             @toggle="toggleExtractOption"
@@ -1751,10 +1792,13 @@ watch(autoResolveOptionId, (optionId) => {
 
         <template v-else>
           <SkillChoicePromptRenderer
+            :key="`inline-skill:${promptRendererEpoch}`"
             v-if="isSkillChoicePrompt && skillPromptButtons.length > 0 && !isMultiSkillNameChoiceMode"
             :inline-visible="true"
             :overlay-visible="false"
             :title="skillPromptTitle"
+            :can-cancel="canCancelPrompt"
+            :blocked="inputBlocked"
             :buttons="skillChoiceRendererButtons"
             :branches="[]"
             @select="handleOptionClick"
@@ -1790,6 +1834,9 @@ watch(autoResolveOptionId, (optionId) => {
             :card-art="counterFlowCard ? cardArtSrc(counterFlowCard) : ''"
             :card-name="counterFlowCard?.name || ''"
             :rule="counterFlowRule"
+            :manual-confirm="!presentationSettings.quickPlay"
+            :can-confirm="!!interruptStore.promptCounterTarget && !inputBlocked"
+            @confirm="submitRespondCounter(isMagicMissilePrompt)"
             @back="backFromCounterFlow"
           />
 
@@ -1924,20 +1971,27 @@ watch(autoResolveOptionId, (optionId) => {
   />
 
   <SkillChoicePromptRenderer
+    :key="`overlay-skill:${promptRendererEpoch}`"
     :inline-visible="false"
     :overlay-visible="isMultiSkillNameChoiceMode && skillBranchOptions.length > 0"
     :title="skillPromptTitle"
     :context="promptContextText"
     :buttons="[]"
     :branches="skillBranchOptions"
+    :can-cancel="canCancelPrompt"
+    :blocked="inputBlocked"
     @select="handleOptionClick"
   />
 
   <DecisionOverlayRenderer
+    :key="`decision:${promptRendererEpoch}`"
     :visible="showDecisionOverlay"
+    :blocked="inputBlocked"
     :title="decisionOverlayTitle"
     :context="promptContextText"
     :mode="decisionOverlayMode"
+    :damage-before-heal="prompt?.response_context?.kind === 'heal' ? prompt.response_context.damage : undefined"
+    :numeric-base="prompt?.presentation?.numeric_base ?? 0"
     :options="decisionOverlayOptions"
     :activation-hint="singleActivationCostConfirmHintText"
     :activation-option-id="singleActivationCostConfirmOption?.id || ''"
@@ -1954,10 +2008,12 @@ watch(autoResolveOptionId, (optionId) => {
   <AllocationOverlayRenderer
     :visible="isVisible && isSaintHealAllocatePrompt"
     :title="prompt?.message || '请分配治疗'"
-    :rows="prompt?.options || []"
+    :rows="allocationRows"
+    :min-value="allocationMin"
+    :max-value="allocationMax"
     :values="saintHealAllocations"
     :remaining="saintHealRemaining"
-    :total="SAINT_HEAL_TOTAL"
+    :total="saintHealTotal"
     :can-submit="canSubmitSaintHeal"
     submit-label="确认分配"
     @change="setSaintHealAllocation"
@@ -1967,10 +2023,12 @@ watch(autoResolveOptionId, (optionId) => {
   <AllocationOverlayRenderer
     :visible="isVisible && isRuneReforgeAllocatePrompt"
     :title="prompt?.message || '请分配战纹/魔纹'"
-    :rows="prompt?.options || []"
+    :rows="allocationRows"
+    :min-value="allocationMin"
+    :max-value="allocationMax"
     :values="runeReforgeAllocations"
     :remaining="runeReforgeRemaining"
-    :total="RUNE_REFORGE_TOTAL"
+    :total="runeReforgeTotal"
     :can-submit="canSubmitRuneReforge"
     submit-label="确认分配"
     @change="setRuneReforgeAllocation"
@@ -1980,7 +2038,9 @@ watch(autoResolveOptionId, (optionId) => {
   <AllocationOverlayRenderer
     :visible="isVisible && isBloodPrayerAllocatePrompt"
     :title="prompt?.message || '请分配治疗'"
-    :rows="prompt?.options || []"
+    :rows="allocationRows"
+    :min-value="allocationMin"
+    :max-value="allocationMax"
     :values="bloodPrayerAllocations"
     :remaining="bloodPrayerRemaining"
     :total="bloodPrayerTotal"
@@ -2002,13 +2062,12 @@ watch(autoResolveOptionId, (optionId) => {
 
 .prompt-inline-surface {
   width: min(760px, 100%);
-  border-radius: 14px;
-  border: 1px solid rgba(146, 183, 207, 0.36);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-line);
   background:
-    linear-gradient(180deg, rgba(12, 24, 40, 0.94), rgba(7, 16, 27, 0.96));
+    var(--sc-surface);
   box-shadow:
-    0 16px 28px rgba(2, 8, 18, 0.44),
-    inset 0 1px 0 rgba(236, 246, 254, 0.1);
+    var(--sc-frame-shadow);
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -2018,10 +2077,10 @@ watch(autoResolveOptionId, (optionId) => {
 /* 决策上下文："谁 → 你，用什么" */
 .prompt-inline-context {
   padding: 4px 8px;
-  border-radius: 8px;
-  border: 1px solid #26354f;
-  background: rgba(10, 16, 28, 0.85);
-  color: #f0c35a;
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  background: var(--sc-ink);
+  color: var(--sc-gold);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
@@ -2040,7 +2099,7 @@ watch(autoResolveOptionId, (optionId) => {
   min-height: 18px;
   padding: 0 4px;
   text-align: center;
-  color: rgba(199, 219, 237, 0.88);
+  color: var(--sc-muted);
   font-size: 11px;
   line-height: 1.35;
   letter-spacing: 0.01em;
@@ -2050,10 +2109,10 @@ watch(autoResolveOptionId, (optionId) => {
   min-height: 0;
   margin: 0 0 6px;
   padding: 4px 8px;
-  border-radius: 9px;
-  border: 1px solid rgba(132, 165, 187, 0.36);
-  background: linear-gradient(180deg, rgba(28, 43, 61, 0.72), rgba(17, 30, 45, 0.75));
-  color: rgba(223, 239, 250, 0.96);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  background: var(--sc-raised);
+  color: var(--sc-paper);
   font-size: 12px;
   font-weight: 640;
   letter-spacing: 0.01em;
@@ -2121,42 +2180,24 @@ watch(autoResolveOptionId, (optionId) => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid rgba(132, 167, 186, 0.36);
-  box-shadow: 0 18px 34px rgba(2, 8, 18, 0.52),
-              inset 0 1px 0 rgba(236, 246, 254, 0.12);
-  background: linear-gradient(180deg, rgba(8, 20, 34, 0.92), rgba(6, 15, 28, 0.95)),
-              url('/assets/ui/modal-aura.svg') center/cover no-repeat;
-}
-.overlay-panel-root--decision .overlay-panel {
-  border-color: rgba(180, 150, 90, 0.32);
-  box-shadow: 0 18px 34px rgba(2, 8, 18, 0.52),
-              inset 0 1px 0 rgba(255, 240, 200, 0.1);
-  background: linear-gradient(180deg, rgba(10, 18, 30, 0.94), rgba(6, 12, 22, 0.96));
 }
 
 .overlay-panel-header {
   flex-shrink: 0;
   padding: 20px 24px 16px;
-  background: linear-gradient(110deg, rgba(34, 74, 97, 0.88), rgba(94, 72, 43, 0.88));
-  border-bottom: 1px solid rgba(149, 186, 204, 0.26);
   text-align: center;
 }
 .overlay-panel-header h2 {
   font-size: 1.05rem;
   font-weight: 600;
-  color: #ffe2ad;
   margin: 0;
   line-height: 1.5;
 }
 .overlay-panel-header--decision {
   padding: 18px 24px 14px;
-  background: linear-gradient(110deg, rgba(40, 56, 80, 0.9), rgba(80, 60, 30, 0.85));
-  border-bottom-color: rgba(180, 150, 90, 0.24);
 }
 .overlay-panel-header--decision h2 {
   font-size: 1rem;
-  color: #ffd98a;
 }
 
 .overlay-panel-body {
@@ -2166,10 +2207,6 @@ watch(autoResolveOptionId, (optionId) => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: rgba(6, 17, 29, 0.42);
-}
-.overlay-panel-root--decision .overlay-panel-body {
-  background: rgba(6, 14, 24, 0.4);
 }
 
 .overlay-panel-item {
@@ -2177,21 +2214,11 @@ watch(autoResolveOptionId, (optionId) => {
   width: 100%;
   text-align: left;
   padding: 14px 18px;
-  border-radius: 10px;
-  border: 1px solid rgba(118, 152, 173, 0.34);
-  background: rgba(14, 32, 48, 0.56);
-  box-shadow: inset 0 1px 0 rgba(237, 247, 254, 0.06);
   cursor: pointer;
   transition: all 0.18s ease;
   font-family: inherit;
   font-size: inherit;
   line-height: inherit;
-}
-.overlay-panel-item:hover:not(:disabled) {
-  border-color: rgba(211, 188, 142, 0.6);
-  background: rgba(20, 42, 60, 0.72);
-  box-shadow: 0 0 12px rgba(211, 188, 142, 0.15),
-              inset 0 1px 0 rgba(237, 247, 254, 0.1);
 }
 .overlay-panel-item:active:not(:disabled) {
   transform: scale(0.98);
@@ -2200,32 +2227,16 @@ watch(autoResolveOptionId, (optionId) => {
   opacity: 0.4;
   cursor: not-allowed;
 }
-.overlay-panel-item--text {
-  border-color: rgba(150, 130, 80, 0.3);
-  background: rgba(14, 28, 44, 0.56);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.05);
-}
-.overlay-panel-item--text:hover:not(:disabled) {
-  border-color: rgba(255, 210, 120, 0.55);
-  background: rgba(22, 38, 56, 0.72);
-  box-shadow: 0 0 12px rgba(255, 210, 120, 0.12),
-              inset 0 1px 0 rgba(255, 240, 200, 0.08);
-}
 
 .overlay-panel-item-title {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #ffe2ad;
   margin-bottom: 4px;
-}
-.overlay-panel-root--decision .overlay-panel-item-title {
-  color: #ffd98a;
 }
 
 .overlay-panel-item-desc {
   font-size: 0.8rem;
   line-height: 1.5;
-  color: rgba(199, 219, 237, 0.78);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -2233,19 +2244,12 @@ watch(autoResolveOptionId, (optionId) => {
 .overlay-panel-item-cost {
   margin-top: 6px;
   font-size: 0.75rem;
-  color: rgba(156, 166, 184, 0.8);
 }
 
 .overlay-panel-footer {
   flex-shrink: 0;
   padding: 12px 20px 16px;
   text-align: center;
-  background: rgba(6, 16, 28, 0.66);
-  border-top: 1px solid rgba(118, 153, 173, 0.24);
-}
-.overlay-panel-root--decision .overlay-panel-footer {
-  background: rgba(6, 14, 24, 0.66);
-  border-top-color: rgba(150, 130, 80, 0.2);
 }
 
 /* ── Decision-specific body variants ── */
@@ -2289,14 +2293,14 @@ watch(autoResolveOptionId, (optionId) => {
 }
 .overlay-cost-card {
   padding: 16px 24px;
-  border-radius: 10px;
-  border: 1px solid rgba(180, 150, 90, 0.3);
-  background: rgba(14, 28, 44, 0.6);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  background: var(--sc-ink);
   text-align: center;
 }
 .overlay-cost-text {
   font-size: 0.9rem;
-  color: rgba(225, 238, 249, 0.92);
+  color: var(--sc-paper);
   line-height: 1.5;
 }
 

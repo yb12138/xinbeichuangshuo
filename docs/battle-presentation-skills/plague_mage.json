@@ -1,0 +1,272 @@
+{
+  "role_id": "plague_mage",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "plague_blasphemy",
+      "flow": [
+        "初始化及派生检查增加治疗上限",
+        "攻击伤害不允许治疗抵御；法术伤害保留合法额度",
+        "禁用原因引用技能，不能自动把治疗显示为无效资源"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1027
+        },
+        {
+          "file": "internal/engine/player/plague_mage/module.go",
+          "line": 48
+        },
+        {
+          "file": "internal/engine/player/plague_mage/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "plague_death_touch",
+      "flow": [
+        "行动技菜单先选择1名合法目标并确认本地草稿，服务端保留该目标",
+        "选择至少2点治疗X，再选择至少2张同系牌Y；所选牌直接确定元素，不额外选择元素样本",
+        "按实际支付X治疗与Y张牌计算X+Y-3法伤；已有预选目标时直接结算，无预选目标的兼容入口才补选目标",
+        "本次法术行动结束抑制不朽；X/同系牌步骤的返回与取消遵守服务端策略，不能撤销已发生结果",
+        "plague_death_touch_element仅是旧注册标识，当前提示构造/处理器不再进入该步骤，不作为可达实测分支"
+      ],
+      "choice_types": [
+        "plague_death_touch_cards",
+        "plague_death_touch_element",
+        "plague_death_touch_target",
+        "plague_death_touch_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1043
+        },
+        {
+          "file": "internal/engine/player/plague_mage/module.go",
+          "line": 51
+        },
+        {
+          "file": "internal/engine/player/plague_mage/choices.go",
+          "line": 17
+        },
+        {
+          "file": "internal/engine/player/plague_mage/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/plague_mage/plague_mage_skill_regression_test.go",
+        "internal/server/same_element_available_skills_test.go",
+        "web/e2e/tests/room/plagueMageDeathTouch.real.test.ts"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "plague_death_touch_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "plague_death_touch_element",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。",
+          "reachability": "legacy_registration_only",
+          "notes": "旧元素样本标识；当前从X直接进入同系牌选择，未产生此提示"
+        },
+        {
+          "choice_type": "plague_death_touch_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "plague_death_touch_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "plague_immortal",
+      "flow": [
+        "法术行动结束后检查是否死亡之触及抑制标记",
+        "允许时治疗+1；被死亡之触抑制时无收益",
+        "不为未实际发生的治疗播放动画"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1018
+        },
+        {
+          "file": "internal/engine/player/plague_mage/module.go",
+          "line": 47
+        },
+        {
+          "file": "internal/engine/player/plague_mage/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "plague_outbreak",
+      "flow": [
+        "选择地牌费用并确认",
+        "按引擎逆序对除自己外所有角色各结算1法术伤害",
+        "记录这些伤害是否实际造成士气下降",
+        "满足条件则在回合结束给自己治疗，不能提前到账"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1034
+        },
+        {
+          "file": "internal/engine/player/plague_mage/timing_hooks.go",
+          "line": 40,
+          "symbol": "starcup-engine/internal/engine/player/plague_mage.turnEndHook"
+        },
+        {
+          "file": "internal/engine/player/plague_mage/module.go",
+          "line": 24
+        },
+        {
+          "file": "internal/engine/player/plague_mage/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/timing_hooks.go",
+          "line": 31
+        },
+        {
+          "file": "internal/engine/player/plague_mage/skill_handlers.go",
+          "line": 69
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/plague_mage/plague_mage_skill_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "plague_toxic_nova",
+      "flow": [
+        "确认个人红宝石费用",
+        "按当前引擎顺序处理自身治疗与除自己外全体2法术伤害",
+        "每名目标独立治疗／响应／爆牌",
+        "不把自己当受伤目标，也不省略其他队友"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1052
+        },
+        {
+          "file": "internal/engine/player/plague_mage/module.go",
+          "line": 57
+        },
+        {
+          "file": "internal/engine/player/plague_mage/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/plague_mage/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/plague_mage/plague_mage_skill_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {
+    "plague_mage_toxic_nova_pick": "仅保留无SkillID旧路由；当前剧毒新星直接由处理器结算，无此选择的提示构建。",
+    "plague_death_touch_element": "旧元素样本选择标识：当前从X进入同系牌选择并从牌确定元素；没有当前提示构造或处理入口"
+  }
+}

@@ -122,6 +122,7 @@ func handleAngelBondHealChoice(rt engineplayer.ChoiceRuntime, playerID string, s
 	if target == nil {
 		return fmt.Errorf("目标不存在")
 	}
+	rt.ConfirmSkillTargets(playerID, "angel_bond", []string{target.ID}, false)
 	rt.Heal(target.ID, 1)
 	userName := playerID
 	if user := rt.GetPlayers()[playerID]; user != nil {

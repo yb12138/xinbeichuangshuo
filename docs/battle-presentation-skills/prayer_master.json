@@ -1,0 +1,302 @@
+{
+  "role_id": "prayer_master",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "prayer_dark_curse",
+      "flow": [
+        "祈祷形态选目标并确认移除1符文",
+        "先结算目标2法术伤害，再结算自己2法术伤害",
+        "保留父技能与两个子伤害归属"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1230
+        },
+        {
+          "file": "internal/engine/player/prayer_master/module.go",
+          "line": 56
+        },
+        {
+          "file": "internal/engine/player/prayer_master/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "prayer_enter_form",
+      "flow": [
+        "启动时确认个人红宝石费用",
+        "横置进入祈祷形态",
+        "后续主动攻击累计祈祷符文，分别显示本次增加"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1209
+        },
+        {
+          "file": "internal/engine/player/prayer_master/module.go",
+          "line": 41
+        },
+        {
+          "file": "internal/engine/player/prayer_master/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/prayer_master/prayer_master_config_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "prayer_mana_tide",
+      "flow": [
+        "法术行动结束且本回合未使用时可发动",
+        "确认个人水晶类费用",
+        "生成额外法术行动并记录回合限定"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1269
+        },
+        {
+          "file": "internal/engine/player/prayer_master/module.go",
+          "line": 59
+        },
+        {
+          "file": "internal/engine/player/prayer_master/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_swordsman/magic_swordsman_prayer_css_bugfix_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "prayer_power_blessing",
+      "flow": [
+        "选独有技实体牌与队友确认放置威力赐福",
+        "该队友攻击命中时由正确持有者选择是否移除",
+        "确认移除此牌并给本次待结算攻击伤害+2",
+        "拒绝保留状态并继续原伤害"
+      ],
+      "choice_types": [
+        "prayer_power_blessing_response"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1239
+        },
+        {
+          "file": "internal/engine/player/prayer_master/module.go",
+          "line": 57
+        },
+        {
+          "file": "internal/engine/player/prayer_master/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/prayer_master/prayer_master_config_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "prayer_power_blessing_response",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "prayer_radiant_faith",
+      "flow": [
+        "祈祷形态选择2张费用手牌与合法队友",
+        "确认移除1符文并弃牌",
+        "团队未满时宝石+1，所选队友治疗+1",
+        "不同资源落到不同位置，不把团队宝石当个人能量"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1220
+        },
+        {
+          "file": "internal/engine/player/prayer_master/module.go",
+          "line": 43
+        },
+        {
+          "file": "internal/engine/player/prayer_master/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/prayer_master/prayer_skill_fix_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 2,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "prayer_swift_blessing",
+      "flow": [
+        "选独有技实体牌与队友确认放置迅捷赐福",
+        "该队友攻击／法术行动结束时选择是否移除",
+        "确认移除此牌并生成额外攻击机会",
+        "拒绝继续原行动结束，不自行开放特殊行动"
+      ],
+      "choice_types": [
+        "prayer_swift_blessing_response"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1254
+        },
+        {
+          "file": "internal/engine/player/prayer_master/module.go",
+          "line": 58
+        },
+        {
+          "file": "internal/engine/player/prayer_master/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/prayer_master/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/prayer_master/prayer_master_config_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "prayer_swift_blessing_response",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "prayer_master_extra_action_pick": "旧路由无当前技能提示构建；实际额外攻击由迅捷赐福响应路由处理。",
+    "prayer_master_rune_pick": "仅保留旧路由，无当前技能产生此选择的路径；符文增减由实际处理器执行。"
+  }
+}

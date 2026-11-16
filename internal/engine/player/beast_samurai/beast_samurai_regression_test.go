@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	beast_samurai "starcup-engine/internal/engine/player/beast_samurai"
-	skills "starcup-engine/internal/engine/skill"
 	"starcup-engine/internal/model"
 	"starcup-engine/internal/rules"
 )
@@ -802,21 +801,15 @@ func TestBeastSamurai_BeastReturn_MultiDiscardAndOverflowKept(t *testing.T) {
 }
 
 func TestBeastSamurai_IaijutsuStyle_CanOverflowBeastSoulAndEnterForm(t *testing.T) {
-	game, p1, _ := newBeastSamuraiTestEngine(t, testutils.NoopObserver{}, "")
+	obs := &testutils.CaptureObserver{}
+	game, p1, _ := newBeastSamuraiTestEngine(t, obs, "")
 	p1.Gem = 1
 	p1.Tokens["bs_beast_soul"] = 2
 
-	handler := skills.GetHandler("bs_iaijutsu_style")
-	if handler == nil {
-		t.Fatalf("expected iaijutsu style handler")
-	}
 	game.State.TurnStage = model.TurnStageActionStart
-	ctx := game.BuildContext(p1, nil, model.TimingTurnStart, &model.EventContext{
-		Type:     model.EventTurnStart,
-		SourceID: p1.ID,
-	})
-	if err := handler.Execute(ctx); err != nil {
-		t.Fatalf("execute iaijutsu style failed: %v", err)
+	game.Drive()
+	if err := game.ConfirmStartupSkill(p1.ID, "bs_iaijutsu_style"); err != nil {
+		t.Fatalf("confirm iaijutsu startup: %v", err)
 	}
 	testutils.RequireChoicePrompt(t, game, "p1", "bs_iaijutsu_style_mode")
 
@@ -832,6 +825,10 @@ func TestBeastSamurai_IaijutsuStyle_CanOverflowBeastSoulAndEnterForm(t *testing.
 	}
 	if p1.Form != "beast_samurai_iaijutsu_form" {
 		t.Fatalf("expected iaijutsu style to enter iaijutsu form, got %s", p1.Form)
+	}
+	testutils.RequireSingleSkillActivation(t, obs, "bs_iaijutsu_style", p1.ID)
+	if len(p1.Hand) != 1 || p1.Gem != 0 {
+		t.Fatalf("expected one card drawn and the gem paid, got hand=%d gem=%d", len(p1.Hand), p1.Gem)
 	}
 }
 

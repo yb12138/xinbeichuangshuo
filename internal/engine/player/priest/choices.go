@@ -216,6 +216,7 @@ func (choiceHandler) HandleChoice(rt engineplayer.ChoiceRuntime, _ string, selec
 			if user.Heal <= 0 {
 				return true, fmt.Errorf("神圣领域分支①需要至少1点治疗")
 			}
+			rt.ConfirmSkillTargets(user.ID, "priest_divine_domain", []string{targetID}, false)
 			user.Heal--
 			rt.AddPendingDamage(model.PendingDamage{SourceID: user.ID, TargetID: targetID, Damage: 2, DamageType: model.MagicAttack})
 			rt.Log(fmt.Sprintf("%s 的 [神圣领域] 分支①生效：移除1点治疗，对 %s 造成2点法术伤害", user.Name, target.Name))
@@ -231,6 +232,7 @@ func (choiceHandler) HandleChoice(rt engineplayer.ChoiceRuntime, _ string, selec
 		if target.Camp != user.Camp || target.ID == user.ID {
 			return true, fmt.Errorf("神圣领域分支②目标必须是其他队友")
 		}
+		rt.ConfirmSkillTargets(user.ID, "priest_divine_domain", []string{targetID}, false)
 		rt.Heal(user.ID, 2)
 		rt.Heal(targetID, 1)
 		rt.Log(fmt.Sprintf("%s 的 [神圣领域] 分支②生效：自身+2治疗，%s +1治疗", user.Name, target.Name))

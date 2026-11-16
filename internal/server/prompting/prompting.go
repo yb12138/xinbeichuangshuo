@@ -25,6 +25,7 @@ func ClonePrompt(src *model.Prompt) *model.Prompt {
 
 func BuildRequireActionPayload(prompt *model.Prompt) protocol.RequireActionPayload {
 	payload := protocol.RequireActionPayload{
+		MatchID: prompt.MatchID, PromptID: prompt.PromptID, AfterEventID: prompt.AfterEventID,
 		InterruptType: InferInterruptType(prompt),
 		TargetUserID:  prompt.PlayerID,
 		Timeout:       0,

@@ -1,7 +1,9 @@
-import { watch } from 'vue'
+import { useBattleRecordStore } from '../stores/battleRecord.store'
+import { publicStateChange } from '../constants/publicStateChange'
+import { ref, watch } from 'vue'
 import type { GameEvent, GameStateUpdate, Prompt } from '../types/game'
 import { extractGameplayEventsFromTimeline } from './gameplayTimeline'
-import type { RequireActionPayload, SyncStatePayload, TimelineDelta, TimelineNotifyPayload } from './protocol'
+import type { ActionResult, RequireActionPayload, SyncStatePayload, TimelineDelta, TimelineNotifyPayload } from './protocol'
 import { buildGameStateUpdateFromSyncState } from './syncState'
 import { useBattleFxStore } from '../stores/battlefx.store'
 import { useBattleReviewStore, type MoraleCamp } from '../stores/battleReview.store'
@@ -55,6 +57,7 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
       return snapshotStore.characters[role]?.name || ''
     },
     cardImage: (card) => (card?.name ? cardArtSrc(card) : undefined),
+    fieldIndex: turn => useBattleRecordStore().fieldIndex(turn),
     playerCamp: (id: string) => snapshotStore.players[id]?.camp || '',
   })
 
@@ -71,7 +74,7 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
 
   /**
    * 回合徽章内容：主标题"狂战士 的回合"（轮到我时为"你的回合"），
-   * 副标题"红阵营 · 第 12 回合"；角色未知时退回玩家名。
+   * 副标题"红阵营 · 全场第 12 回合"；角色未知时退回玩家名。
    */
   const turnBannerContent = (playerId: string) => {
     const player = snapshotStore.players[playerId]
@@ -81,7 +84,7 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
     const isMine = !!sessionStore.myPlayerId && playerId === sessionStore.myPlayerId
     const campName = player.camp === 'Red' ? '红阵营' : player.camp === 'Blue' ? '蓝阵营' : ''
     const turn = snapshotStore.turnNumber
-    const subtitle = [campName, turn > 0 ? `第 ${turn} 回合` : ''].filter(Boolean).join(' · ')
+    const subtitle = [campName, turn > 0 ? `全场第 ${turn} 回合` : ''].filter(Boolean).join(' · ')
     return { text: isMine ? '你的回合' : `${roleName} 的回合`, subtitle, roleId, isMine }
   }
 
@@ -102,6 +105,8 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
 
   const stateDeltaTitle = (delta: TimelineDelta) => {
     const label = playerLabel(delta.target_user_id)
+    const transition = publicStateChange(delta)
+    if (transition) return `${label} ${transition}`.trim()
     switch (delta.type) {
       case 'morale':
         return `${campLabel(delta.camp)}士气 ${signed(delta.value)}`
@@ -158,6 +163,16 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
     return ''
   }
 
+  const authoritativeEndMessage = () => {
+    const result = matchLifecycleStore.authoritativeResult
+    if (!result) return ''
+    const winner = result.winner === 'Red' ? '红方' : result.winner === 'Blue' ? '蓝方' : ''
+    if (!winner) return '游戏结束'
+    if (result.reason === 'cups') return `${winner}胜利！星杯达到 5`
+    if (result.reason === 'morale') return `${winner}胜利！${result.winner === 'Red' ? '蓝方' : '红方'}士气归零`
+    return `${winner}胜利！`
+  }
+
   const isResponsePrompt = (prompt?: Prompt | null) => {
     if (!prompt) return false
     if (prompt.attacker_id || prompt.attack_element || (prompt.counter_target_ids?.length ?? 0) > 0) return true
@@ -179,59 +194,111 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
     battleFxStore.startActingPlayerFocus(playerId, 'skill')
   }
 
-  /**
-   * 战斗链还在播放时先压住我的操作提示，播完再交出操作权，避免上一手还没看清就被催着决策。
-   * 新的 state_update 会作废压着的提示（与 syncAfterStateUpdate 语义一致）；
-   * 最多等 PROMPT_GATE_MAX_MS，防止后台标签页 rAF 暂停时永远拿不到操作权。
-   */
-  const PROMPT_GATE_MAX_MS = 8000
-  let gatedPrompt: Prompt | null = null
+  // A missing packet on recovery gets a short grace period. Once its animation
+  // is on the stage, only the stage clock can declare that step finished.
+  const MISSING_EVENT_GRACE_MS = 2000
   let gateTimer: ReturnType<typeof setTimeout> | null = null
   let stopGateWatch: (() => void) | null = null
 
   function clearPromptGate() {
-    gatedPrompt = null
-    interruptStore.setPromptGated(false)
-    if (gateTimer) clearTimeout(gateTimer)
+    if (gateTimer !== null) clearTimeout(gateTimer)
     gateTimer = null
     stopGateWatch?.()
     stopGateWatch = null
+    interruptStore.setPromptGated(false)
   }
 
-  function releaseGatedPrompt() {
-    const prompt = gatedPrompt
-    clearPromptGate()
-    if (!prompt) return
-    showMyPrompt(prompt)
-  }
-
-  /** 把操作权交给我；从"没有提示"变成"有提示"时响一声，重复同步同一提示不重复提醒。 */
-  function showMyPrompt(prompt: Prompt) {
-    const wasIdle = !interruptStore.currentPrompt
+  function presentMyPrompt(prompt: Prompt, awaitsPlay = false) {
+    if (uiStore.isGameEnded) return
+    const repeated = !!prompt.prompt_id && prompt.prompt_id === interruptStore.currentPrompt?.prompt_id
+    const notify = prompt.prompt_id ? !repeated : !interruptStore.currentPrompt
     interruptStore.setPrompt(prompt)
     interruptStore.setWaiting('')
-    if (wasIdle) playSfx('prompt')
-  }
-
-  function presentMyPrompt(prompt: Prompt) {
+    if (repeated) return
     clearPromptGate()
-    if (!uiStore.stageOverlayEnabled || !stageQueue.isPlaying) {
-      showMyPrompt(prompt)
+    const barrier = prompt.after_event_id
+    const graceElapsed = ref(false)
+    function ready() {
+      if (!uiStore.stageOverlayEnabled) return true
+      if (awaitsPlay) {
+        // The defender reads the held card, which cannot finish until they reply.
+        if (stageQueue.responseRead === 'ready') return true
+        if (stageQueue.responseRead === 'reading' || !graceElapsed.value) return false
+      }
+      return !barrier || stageQueue.hasCompletedEvent(barrier) ||
+        (graceElapsed.value && !stageQueue.hasPendingEvent(barrier))
+    }
+    function open() {
+      clearPromptGate()
+      focusPromptActor(prompt)
+      if (notify && document.visibilityState !== 'hidden') playSfx('prompt')
+    }
+    if (ready()) {
+      open()
       return
     }
-    gatedPrompt = prompt
-    interruptStore.setPrompt(null)
-    interruptStore.setWaiting('')
-    // 压着期间界面角落提示"即将轮到你"，并压住行动枢纽
-    interruptStore.setPromptGated(true)
-    stopGateWatch = watch(
-      () => stageQueue.isPlaying,
-      (playing) => {
-        if (!playing) releaseGatedPrompt()
-      },
-      { flush: 'sync' },
-    )
-    gateTimer = setTimeout(releaseGatedPrompt, PROMPT_GATE_MAX_MS)
+    interruptStore.setPromptGated(true, awaitsPlay ? 'read' : 'event')
+    stopGateWatch = watch(ready, value => { if (value) open() })
+    gateTimer = setTimeout(() => {
+      graceElapsed.value = true
+      if (ready()) open()
+    }, MISSING_EVENT_GRACE_MS)
+  }
+
+  const seenEvents = new Set<number>()
+  const retiredMatches = new Set<string>()
+  let currentMatch = sessionStore.matchId
+  let endCueCleanup: (() => void) | null = null
+  let receivedSnapshot = false
+  function resetFormTransitions() {
+    receivedSnapshot = false
+    snapshotStore.animateFormChanges = false
+  }
+  watch(() => sessionStore.isConnected, resetFormTransitions, { flush: 'sync' })
+  function resetPresentationMemory() {
+    resetFormTransitions()
+    clearPromptGate()
+    endCueCleanup?.()
+    endCueCleanup = null
+    seenEvents.clear()
+    stageBridge.reset()
+  }
+  watch(() => matchLifecycleStore.presentationEpoch, resetPresentationMemory, { flush: 'sync' })
+  watch(() => sessionStore.roomCode, () => {
+    currentMatch = ''
+    sessionStore.matchId = ''
+    retiredMatches.clear()
+    resetPresentationMemory()
+  }, { flush: 'sync' })
+  function acceptMatch(matchId?: string) {
+    if (!matchId) return true
+    if (retiredMatches.has(matchId)) return false
+    if (currentMatch && currentMatch !== matchId) {
+      retiredMatches.add(currentMatch)
+      matchLifecycleStore.resetPresentation()
+      timelineStore.clear()
+      interruptStore.reset()
+      battleFxStore.reset()
+      battleReviewStore.reset()
+      uiStore.setGameEnded(false, '', null)
+    }
+    currentMatch = matchId
+    sessionStore.matchId = matchId
+    return true
+  }
+  function handleActionResult(result: ActionResult) {
+    if (result.match_id !== sessionStore.matchId) return
+    const pending = interruptStore.pendingRequest
+    if (!pending || pending.client_request_id !== result.client_request_id) return
+    if (result.accepted) {
+      interruptStore.endSubmit()
+    } else {
+      if (interruptStore.currentPrompt?.prompt_id === pending.prompt_id) interruptStore.restoreSubmission()
+      else interruptStore.endSubmit()
+      // A restored target must never trigger the quick-response watcher.
+      interruptStore.setPromptCounterTarget('')
+      interruptStore.showError(result.message || '操作未被接受，请重新选择')
+    }
   }
 
   /**
@@ -244,7 +311,7 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
   }
 
   /** 结尾音乐等最后一手演出播完再响，免得盖住决胜的那一下；最多等 END_CUE_MAX_WAIT_MS。 */
-  const END_CUE_MAX_WAIT_MS = 4000
+  const END_CUE_MAX_WAIT_MS = 2000
   function playEndCue(cue: Parameters<typeof playSfx>[0]) {
     if (!stageQueue.isPlaying) {
       playSfx(cue)
@@ -265,9 +332,23 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
       },
     )
     const timer = setTimeout(fire, END_CUE_MAX_WAIT_MS)
+    endCueCleanup = () => { done = true; stop(); clearTimeout(timer) }
   }
 
   function handleSyncState(payload: SyncStatePayload) {
+    if (!acceptMatch(payload.match_id)) return
+    sessionStore.tutorial = payload.tutorial ?? null
+    if (payload.tutorial?.step === 'review' || payload.tutorial?.step === 'complete') {
+      clearPromptGate()
+      interruptStore.setPrompt(null)
+      interruptStore.setWaiting('')
+    }
+    useBattleRecordStore().archiveAvailable=!!payload.battle_turn_archive
+    if (payload.game_result || (!payload.combat_stage && !payload.subflow)) stageBridge.waitForResponse()
+    if (payload.game_result) matchLifecycleStore.authoritativeResult = payload.game_result
+    if (payload.recent_action_summaries) {
+      battleReviewStore.actionSummaryLines = payload.recent_action_summaries.slice(-12)
+    }
     const state = buildGameStateUpdateFromSyncState(payload)
 
     if (!sessionStore.gameStarted && payload.room_state === 'Playing') {
@@ -277,16 +358,21 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
     handleGameplayEvent({
       event_type: 'state_update',
       state,
-    })
+    }, { staticRecovery: !!payload.match_id })
   }
 
   function handleRequireAction(payload: RequireActionPayload) {
-    const prompt = payload.prompt
+    if (!acceptMatch(payload.match_id)) return
+    stageBridge.finishOpeningDeal()
+    const prompt = payload.prompt && { ...payload.prompt, after_event_id: payload.prompt.after_event_id || payload.after_event_id }
+    const ctx = prompt?.response_context
+    const awaitsPlay = stageBridge.waitForResponse(payload.response_action_id || prompt?.action_id,
+      payload.response_source_id || ctx?.source_id, payload.response_target_id || ctx?.target_id || payload.target_user_id, payload.response_kind || (ctx?.kind === 'attack' || ctx?.kind === 'magic_missile' ? ctx.kind : undefined))
     if (prompt) {
-      focusPromptActor(prompt, payload.target_user_id)
       if (payload.target_user_id === sessionStore.myPlayerId) {
-        presentMyPrompt(prompt)
+        presentMyPrompt(prompt, awaitsPlay)
       } else {
+        focusPromptActor(prompt, payload.target_user_id)
         clearPromptGate()
         interruptStore.setPrompt(null)
         interruptStore.setWaiting(payload.target_user_id || '')
@@ -307,15 +393,34 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
   }
 
   function handleNotifyTimeline(payload: TimelineNotifyPayload) {
+    if (!acceptMatch(payload.match_id)) return
+    payload = { ...payload, events: (payload.events || []).filter(event => {
+      if (event.event_id <= 0) return true
+      if (seenEvents.has(event.event_id)) return false
+      seenEvents.add(event.event_id)
+      return true
+    }) }
+    for (const event of payload.events) {
+      if (event.game_result) {
+        stageBridge.waitForResponse()
+        matchLifecycleStore.authoritativeResult = event.game_result
+      }
+    }
+    const fieldChanges = useBattleRecordStore().receive(payload)
     timelineStore.push(payload)
     if (uiStore.stageOverlayEnabled) {
-      stageBridge.onTimeline(payload)
+      stageBridge.onTimeline(payload, fieldChanges)
     }
     const hasStructuredNarrative = battleFxStore.hasStructuredNarrative(payload.events || [])
     if (hasStructuredNarrative) {
       battleFxStore.applyStructuredTimelineNarrative(payload)
     }
     if (payload.is_replay) {
+      const message = authoritativeEndMessage()
+      if (message) {
+        clearPromptGate()
+        matchLifecycleStore.setGameEnded(message)
+      }
       return
     }
     for (const event of extractGameplayEventsFromTimeline(payload.events || [])) {
@@ -323,7 +428,7 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
     }
   }
 
-  function handleGameplayEvent(event: GameEvent, options: { suppressNarrative?: boolean } = {}) {
+  function handleGameplayEvent(event: GameEvent, options: { suppressNarrative?: boolean; staticRecovery?: boolean } = {}) {
     console.log('Game event:', event)
 
     switch (event.event_type) {
@@ -338,10 +443,19 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
           if (!sessionStore.gameStarted) {
             matchLifecycleStore.setGameStarted()
           }
+          const prevTurn = snapshotStore.turnNumber
           const prevCurrent = snapshotStore.currentPlayer
           battleFxStore.prepareForFlowUpdate(event.state.combat_stage, event.state.subflow)
+          const playableIds = () => {
+            const me = snapshotStore.players[sessionStore.myPlayerId]
+            return [...(me?.hand || []).map(card => card.id), ...(me?.field || []).filter(field => field.mode === 'Cover' && field.effect === 'ElfBlessing').map(field => field.card.id)]
+          }
+          const beforeIds = playableIds()
+          snapshotStore.animateFormChanges = receivedSnapshot && typeof document !== 'undefined' && !document.hidden
+          receivedSnapshot = true
           snapshotStore.updateGameState(event.state)
-          clearPromptGate()
+          interruptStore.reconcileCards(beforeIds, playableIds())
+          if (!interruptStore.currentPrompt?.prompt_id) clearPromptGate()
           interruptStore.syncAfterStateUpdate()
           const me = sessionStore.myPlayerId ? event.state.players[sessionStore.myPlayerId] : undefined
           if (me?.camp || me?.role) {
@@ -349,18 +463,22 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
           }
           battleFxStore.syncInitiatorFocusWithState(event.state.combat_stage, event.state.subflow)
           if (uiStore.isGameEnded) {
-            matchLifecycleStore.refreshGameEndSnapshot(uiStore.gameEndMessage || '游戏结束')
+            matchLifecycleStore.refreshGameEndSnapshot(authoritativeEndMessage() || uiStore.gameEndMessage || '游戏结束')
           }
-          const fallbackEndMsg = deriveEndMessageFromState(event.state)
+          // Identified sessions wait for the engine's terminal result. Legacy
+          // clients retain the threshold fallback for their older protocol.
+          const fallbackEndMsg = authoritativeEndMessage() || (!sessionStore.matchId ? deriveEndMessageFromState(event.state) : '')
           if (fallbackEndMsg && !uiStore.isGameEnded) {
+            clearPromptGate()
             matchLifecycleStore.setGameEnded(fallbackEndMsg)
-            playEndCueFor(fallbackEndMsg)
+            if (!options.staticRecovery) playEndCueFor(fallbackEndMsg)
             battleReviewStore.addLog(`游戏结束: ${fallbackEndMsg}`)
           }
+          if (uiStore.isGameEnded) break
           const nextCurrent = event.state.current_player
+          const newTurn = nextCurrent !== prevCurrent || (prevTurn > 0 && snapshotStore.turnNumber > prevTurn)
           const nextActionPlayerStarted =
-            !!nextCurrent &&
-            nextCurrent !== prevCurrent &&
+            !!nextCurrent && newTurn &&
             event.state.turn_stage === 'ActionExecution'
           if (nextActionPlayerStarted) {
             battleFxStore.clearActionNarrative()
@@ -369,12 +487,14 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
             battleFxStore.beginActionNarrative(nextCurrent)
             battleFxStore.startActingPlayerFocus(nextCurrent, 'turn')
           }
-          if (nextCurrent && nextCurrent !== prevCurrent) {
+          if (nextCurrent && newTurn) {
             const banner = turnBannerContent(nextCurrent)
             if (banner) {
-              battleFxStore.showTurnBanner(banner.text, normalizeCamp(snapshotStore.players[nextCurrent]?.camp) || '', {
+              const title = nextCurrent === prevCurrent && snapshotStore.turnNumber === prevTurn + 1 ? `${banner.text} · 额外回合` : banner.text
+              battleFxStore.showTurnBanner(title, normalizeCamp(snapshotStore.players[nextCurrent]?.camp) || '', {
                 subtitle: banner.subtitle,
                 roleId: banner.roleId,
+                form: snapshotStore.players[nextCurrent]?.form,
                 isMine: banner.isMine,
               })
             }
@@ -400,7 +520,6 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
 
       case 'prompt':
         if (event.prompt) {
-          focusPromptActor(event.prompt)
           presentMyPrompt(event.prompt)
         }
         break
@@ -416,14 +535,15 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
         {
           const msg = event.message || '游戏错误'
           interruptStore.showError(msg)
-          recoverFromRejectedSubmission(interruptStore, msg)
+          if (!interruptStore.pendingRequest?.client_request_id) recoverFromRejectedSubmission(interruptStore, msg)
         }
         break
 
       case 'game_end':
         {
-          const message = event.message || '游戏结束'
+          const message = authoritativeEndMessage() || event.message || '游戏结束'
           const isFirstEndSignal = !uiStore.isGameEnded
+          clearPromptGate()
           matchLifecycleStore.setGameEnded(message)
           if (isFirstEndSignal) {
             playEndCueFor(message)
@@ -575,6 +695,7 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
   }
 
   return {
+    handleActionResult,
     handleSyncState,
     handleRequireAction,
     handleNotifyTimeline,

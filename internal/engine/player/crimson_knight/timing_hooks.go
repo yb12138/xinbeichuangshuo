@@ -11,20 +11,23 @@ import (
 
 // healResistHook 红莲骑士：仅允许"腥红信仰白名单"中的自伤使用治疗抵御。
 // 非自伤 或 未在腥红信仰白名单中的自伤，设置 IgnoreHeal = true。
+func healingRestriction(players map[string]*model.Player, pd *model.PendingDamage) string {
+	if pd == nil {
+		return ""
+	}
+	p := players[pd.TargetID]
+	if p == nil || !engineplayer.IsCharacter(p, "crimson_knight") {
+		return ""
+	}
+	if pd.SourceID == p.ID && pd.AllowCrimsonFaithHeal {
+		return ""
+	}
+	return "腥红信仰：治疗仅能抵御允许的自身伤害"
+}
 func healResistHook(rt engineplayer.HookRuntime, ctx engineplayer.TimingHookContext) engineplayer.TimingHookResult {
-	if ctx.PendingDamage == nil || ctx.PendingDamage.IgnoreHeal {
-		return engineplayer.TimingHookResult{}
+	if ctx.PendingDamage != nil && !ctx.PendingDamage.IgnoreHeal && healingRestriction(rt.GetPlayers(), ctx.PendingDamage) != "" {
+		ctx.PendingDamage.IgnoreHeal = true
 	}
-	target := rt.GetPlayers()[ctx.TargetID]
-	if target == nil || !engineplayer.IsCharacter(target, "crimson_knight") {
-		return engineplayer.TimingHookResult{}
-	}
-	// 自伤 + 腥红信仰白名单：允许治疗抵御
-	if target.ID == ctx.PendingDamage.SourceID && ctx.PendingDamage.AllowCrimsonFaithHeal {
-		return engineplayer.TimingHookResult{}
-	}
-	// 非自伤 或 未在白名单中：禁止治疗抵御
-	ctx.PendingDamage.IgnoreHeal = true
 	return engineplayer.TimingHookResult{}
 }
 

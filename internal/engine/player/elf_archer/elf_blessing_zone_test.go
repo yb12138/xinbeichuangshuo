@@ -11,14 +11,15 @@ import (
 	"starcup-engine/internal/rules"
 )
 
-type noopElfBlessingObserver struct{}
-
-func (noopElfBlessingObserver) OnGameEvent(event model.GameEvent) {}
-
 func buildElfBlessingGame(t *testing.T) *engine.GameEngine {
 	t.Helper()
 
-	game := engine.NewGameEngine(noopElfBlessingObserver{})
+	return buildElfBlessingGameWithObserver(t, testutils.NoopObserver{})
+}
+
+func buildElfBlessingGameWithObserver(t *testing.T, obs model.GameObserver) *engine.GameEngine {
+	t.Helper()
+	game := engine.NewGameEngine(obs)
 	game.State.Deck = rules.InitDeck()
 
 	if err := game.AddPlayer("p1", "Elf", "elf_archer", model.RedCamp); err != nil {
@@ -165,7 +166,8 @@ func TestElfBlessingCanBePlayedAsAttack(t *testing.T) {
 }
 
 func TestElfRitualStartupConfirmShouldNotLeaveOverflowDiscard(t *testing.T) {
-	game := buildElfBlessingGame(t)
+	obs := &testutils.CaptureObserver{}
+	game := buildElfBlessingGameWithObserver(t, obs)
 	p1 := game.State.Players["p1"]
 
 	p1.Gem = 1
@@ -178,17 +180,11 @@ func TestElfRitualStartupConfirmShouldNotLeaveOverflowDiscard(t *testing.T) {
 		{ID: "h6", Name: "手牌6", Type: model.CardTypeMagic, Element: model.ElementLight, Damage: 0},
 	}
 
-	startupCtx := game.BuildContext(p1, nil, model.TimingTurnStart, &model.EventContext{
-		Type:     model.EventTurnStart,
-		SourceID: p1.ID,
-	})
-	game.State.PendingInterrupt = &model.Interrupt{
-		Type:     model.InterruptStartupSkill,
-		PlayerID: p1.ID,
-		SkillIDs: []string{"elf_ritual"},
-		Context:  startupCtx,
-	}
 	game.State.TurnStage = model.TurnStageActionStart
+	game.Drive()
+	if !testutils.InterruptHasSkillID(game.State.PendingInterrupt, "elf_ritual") {
+		t.Fatalf("expected the turn's startup prompt to offer elf_ritual, got %+v", game.State.PendingInterrupt)
+	}
 
 	if err := game.ConfirmStartupSkill(p1.ID, "elf_ritual"); err != nil {
 		t.Fatalf("confirm startup ritual failed: %v", err)
@@ -207,5 +203,9 @@ func TestElfRitualStartupConfirmShouldNotLeaveOverflowDiscard(t *testing.T) {
 		if intr != nil && engine.IsDiscardSelectionInterrupt(intr) && intr.PlayerID == p1.ID {
 			t.Fatalf("should not keep queued discard interrupt for ritual player")
 		}
+	}
+	testutils.RequireSingleSkillActivation(t, obs, "elf_ritual", p1.ID)
+	if p1.Gem != 0 {
+		t.Fatalf("expected the startup gem payment, got %d", p1.Gem)
 	}
 }

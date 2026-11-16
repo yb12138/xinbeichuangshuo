@@ -224,6 +224,7 @@ func resolveMagicMissileTake(rt player.ChoiceRuntime, p *model.Player, chain *mo
 			break
 		}
 		if removed {
+			rt.NotifyCombatCue(p.ID, chain.SourcePlayerID, "shield")
 			rt.NotifyActionStep(fmt.Sprintf("%s 的【圣盾】触发，自动抵挡了魔弹", p.Name))
 			rt.Log(fmt.Sprintf("[Magic] %s 选择承受，触发【圣盾】自动抵挡魔弹", p.Name))
 			rt.SetMagicBulletChain(nil)
@@ -312,10 +313,12 @@ func resolveMagicMissileCounter(rt player.ChoiceRuntime, p *model.Player, chain 
 	if err != nil {
 		return err
 	}
+	effective := consumed
+	effective.Type = model.CardTypeMagic
+	rt.NotifyEffectiveCombatCard(p.ID, "", consumed, effective, "missile")
 	fused := consumed.Name != "魔弹"
 	if fused {
 		// 【魔弹融合】：地/火系牌视为魔弹传递，直接在魔弹响应面板里完成（不再单独弹响应技能窗口）。
-		rt.NotifyCardRevealed(p.ID, []model.Card{consumed}, "counter")
 		rt.Log(fmt.Sprintf("[Skill] %s 发动【魔弹融合】，将 %s 视为魔弹继续传递！伤害+1", p.Name, consumed.Name))
 	} else {
 		rt.Log(fmt.Sprintf("[Magic] %s 打出魔弹，将伤害传递给下一位！伤害+1", p.Name))
@@ -330,7 +333,7 @@ func resolveMagicMissileCounter(rt player.ChoiceRuntime, p *model.Player, chain 
 		if next := rt.GetMagicBulletChain(); next != nil && next.TargetID != "" {
 			targetIDs = []string{next.TargetID}
 		}
-		player.NotifySkillActivated(rt, p, p.ID, "magic_bullet_fusion_chain", targetIDs...)
+		rt.WithCardTrigger(&consumed, func() { player.NotifySkillActivated(rt, p, p.ID, "magic_bullet_fusion_chain", targetIDs...) })
 	}
 	return nil
 }
@@ -356,6 +359,8 @@ func resolveMagicMissileDefend(rt player.ChoiceRuntime, p *model.Player, chain *
 	if err != nil {
 		return err
 	}
+	rt.NotifyCardRevealed(p.ID, []model.Card{consumed}, "defend")
+	rt.NotifyCombatCue(p.ID, chain.SourcePlayerID, "defend")
 	rt.AppendToDiscard([]model.Card{consumed})
 
 	rt.SetMagicBulletChain(nil)
@@ -387,6 +392,7 @@ func passMagicMissileToNext(rt player.ChoiceRuntime, p *model.Player, chain *mod
 	chain.InvolvedIDs = append(chain.InvolvedIDs, p.ID)
 	aliveCount := len(rt.GetPlayerOrder())
 	if len(chain.InvolvedIDs) >= aliveCount {
+		rt.NotifyCombatCue(p.ID, p.ID, "missile_end")
 		rt.Log("[Magic] 本轮魔弹传递已覆盖所有角色，魔弹结算结束")
 		rt.SetMagicBulletChain(nil)
 		rt.PopInterrupt()
@@ -395,6 +401,7 @@ func passMagicMissileToNext(rt player.ChoiceRuntime, p *model.Player, chain *mod
 
 	nextTargetID := rt.FindNextMagicBulletTarget(p.ID)
 	if nextTargetID == "" {
+		rt.NotifyCombatCue(p.ID, p.ID, "missile_end")
 		rt.Log("[Magic] 没有下一个目标，魔弹失效")
 		rt.SetMagicBulletChain(nil)
 		rt.PopInterrupt()
@@ -403,6 +410,7 @@ func passMagicMissileToNext(rt player.ChoiceRuntime, p *model.Player, chain *mod
 
 	nextTarget := rt.GetPlayers()[nextTargetID]
 	chain.TargetID = nextTargetID
+	rt.NotifyCombatCue(p.ID, nextTargetID, "missile")
 	if intr := rt.GetPendingInterrupt(); intr != nil {
 		intr.PlayerID = nextTargetID
 		intr.Context = map[string]interface{}{
@@ -474,7 +482,12 @@ func resolveMagicBulletDirectionAction(rt player.ChoiceRuntime, act model.Player
 		if chain := rt.GetMagicBulletChain(); chain != nil && chain.TargetID != "" {
 			targetIDs = []string{chain.TargetID}
 		}
-		player.NotifySkillActivated(rt, p, p.ID, "magic_bullet_control", targetIDs...)
+		playedID, _ := data["played_card_id"].(string)
+		trigger := fusionCard
+		if trigger == nil && playedID != "" {
+			trigger = &model.Card{ID: playedID}
+		}
+		rt.WithCardTrigger(trigger, func() { player.NotifySkillActivated(rt, p, p.ID, "magic_bullet_control", targetIDs...) })
 	}
 	return nil
 }

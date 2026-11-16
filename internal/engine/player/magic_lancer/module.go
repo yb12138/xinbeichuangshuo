@@ -32,7 +32,8 @@ func RoleEntry() player.RoleEntry {
 			model.FlowContinuationAfterDiscard: handleMagicLancerAfterDiscard,
 		},
 		TimingHookSpecs: []player.TimingHookSpec{
-			{Timing: player.TimingDamageSourceDeal, Priority: 300, Hook: damageCalculateHook},
+			{Timing: player.TimingDamageSourceDeal, Priority: 300, Hook: darkReleaseDamageHook, SkillID: "ml_dark_release"},
+			{Timing: player.TimingDamageSourceDeal, Priority: 301, Hook: fullnessDamageHook, SkillID: "ml_fullness"},
 			{Timing: player.TimingAttackStateReset, Priority: 300, Hook: darkReleaseAttackDeclareHook, SkillID: "ml_dark_release"},
 			{Timing: player.TimingAttackMiss, Priority: 300, Hook: darkReleaseAttackMissHook, SkillID: "ml_dark_release"},
 			{Timing: player.TimingPostDamageResolved, Priority: 300, Hook: postDamageResolvedHook, SkillID: "ml_phantom_stardust"},

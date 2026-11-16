@@ -59,9 +59,11 @@ test.describe('sealer five elements bind protocol harness', () => {
     await protocolHarness.bootGame(fiveElementsBindScenario());
 
     await activatePanelSkill(page, SEALER_FIVE_ELEMENTS_BIND_ID);
+    await selectTarget(page, ENEMY_PLAYER_ID);
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: SEALER_FIVE_ELEMENTS_BIND_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
 
     // Server pushes target selection
@@ -82,9 +84,11 @@ test.describe('sealer elemental seal protocol harness', () => {
     await protocolHarness.bootGame(waterSealScenario());
 
     await activatePanelSkill(page, SEALER_WATER_SEAL_ID);
+    await selectTarget(page, ENEMY_PLAYER_ID);
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: SEALER_WATER_SEAL_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
 
     // Server pushes target selection
@@ -101,9 +105,11 @@ test.describe('sealer elemental seal protocol harness', () => {
     await protocolHarness.bootGame(fireSealScenario());
 
     await activatePanelSkill(page, SEALER_FIRE_SEAL_ID);
+    await selectTarget(page, ENEMY_PLAYER_ID);
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: SEALER_FIRE_SEAL_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
 
     // Server pushes target selection

@@ -24,6 +24,7 @@ func RoleEntry() player.RoleEntry {
 			{Timing: player.TimingActionStart, Priority: 100, Hook: beforeActionShadowReleaseHook},
 			{Timing: player.TimingCombatInteraction, Priority: 400, Hook: darkElementResponseHook},
 			{Timing: player.TimingCombatCounterCard, Priority: 100, Hook: shadowRejectMagicBulletHook, SkillID: "ms_shadow_reject"},
+			{Timing: player.TimingCounterResolve, Priority: 200, Hook: shadowRejectCounterResolved, SkillID: "ms_shadow_reject"},
 			{Timing: player.TimingAfterCannotAct, Priority: 100, Hook: cannotActRedrawHook},
 		},
 		SkillUsabilityCheckers: map[string]player.SkillUsabilityChecker{

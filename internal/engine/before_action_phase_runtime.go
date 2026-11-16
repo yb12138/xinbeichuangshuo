@@ -171,12 +171,17 @@ func (e *GameEngine) driveBeforeActionAttack(currentPid string, player *model.Pl
 
 	card := *head.Card
 	if !head.UsesVirtualCard {
-		if _, err := e.consumeQueuedActionCard(player, head); err != nil {
+		printed, err := e.consumeQueuedActionCard(player, head)
+		if err != nil {
 			e.Log("[Warn] PhaseBeforeAction: 卡牌ID失效，丢弃该行动")
 			e.enterExtraActionStage()
 			return driveContinueLoop
 		}
-		e.NotifyCardRevealed(currentPid, []model.Card{card}, "attack")
+		effective := card
+		if eventCtx.AttackInfo.ElementOverride != "" {
+			effective.Element = model.Element(eventCtx.AttackInfo.ElementOverride)
+		}
+		e.NotifyEffectiveCombatCard(currentPid, targetID, printed, effective, "attack")
 		e.State.DiscardPile = append(e.State.DiscardPile, card)
 	}
 

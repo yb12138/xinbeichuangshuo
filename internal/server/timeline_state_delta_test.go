@@ -22,6 +22,8 @@ func TestPublicTimelineStateDeltaDiffsVisibleState(t *testing.T) {
 	state.RedMorale = 13
 	state.RedGems = 2
 	state.DiscardPile = append(state.DiscardPile, model.Card{ID: "discarded", Name: "弃牌", Type: model.CardTypeAttack})
+	state.Players["p1"].MaxHand = 5
+	state.Players["p1"].MaxHeal++
 	state.Players["p1"].Gem = 1
 	state.Players["p1"].Hand = append(state.Players["p1"].Hand, model.Card{ID: "h1", Name: "手牌", Type: model.CardTypeMagic})
 	state.Players["p1"].Field = append(state.Players["p1"].Field, &model.FieldCard{
@@ -49,6 +51,8 @@ func TestPublicTimelineStateDeltaDiffsVisibleState(t *testing.T) {
 	assertDelta("discard_count")
 	assertDelta("player_gem")
 	assertDelta("hand_count")
+	assertDelta("max_hand")
+	assertDelta("max_heal")
 	assertDelta("field_card_added")
 
 	for _, delta := range deltas {
@@ -60,5 +64,20 @@ func TestPublicTimelineStateDeltaDiffsVisibleState(t *testing.T) {
 				t.Fatalf("field delta leaked cover card front: %+v", delta.FieldCard.Card)
 			}
 		}
+	}
+}
+
+func TestRemovingEarlierFieldCardDoesNotRevealSurvivorsAsNewPlacements(t *testing.T) {
+	player := &model.Player{ID: "p1"}
+	for _, id := range []string{"removed", "kept"} {
+		player.Field = append(player.Field, &model.FieldCard{
+			Card: model.Card{ID: id, Name: "圣盾"}, OwnerID: player.ID, Mode: model.FieldEffect,
+		})
+	}
+	before := publicTimelineField(player)
+	player.Field = player.Field[1:]
+	deltas := diffFieldCardDeltas(player.ID, "", before, publicTimelineField(player), "")
+	if len(deltas) != 1 || deltas[0].Type != "field_card_removed" || deltas[0].FieldCard.Card.ID != "removed" {
+		t.Fatalf("removing one card generated spurious reveals: %+v", deltas)
 	}
 }

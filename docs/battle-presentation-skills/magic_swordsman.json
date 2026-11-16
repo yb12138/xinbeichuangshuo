@@ -1,0 +1,320 @@
+{
+  "role_id": "magic_swordsman",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "ms_asura_combo",
+      "flow": [
+        "攻击行动结束后可发动",
+        "增加仅火系的额外攻击机会",
+        "行动票显示元素限制，不能改为其他元素或特殊行动"
+      ],
+      "choice_types": [
+        "ms_asura_combo_pick"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1072
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/module.go",
+          "line": 41
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_swordsman/magic_swordsman_config_regression_test.go",
+        "internal/engine/player/magical_girl/new_roles_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ms_asura_combo_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ms_shadow_gather",
+      "flow": [
+        "启动时确认发动并对自己造成1法术伤害",
+        "完成自伤后进入暗影形态",
+        "持续至下个己方行动阶段开始前退出并转正"
+      ],
+      "choice_types": [
+        "ms_shadow_gather_pick"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1082
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/module.go",
+          "line": 42
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magical_girl/new_roles_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ms_shadow_gather_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ms_shadow_meteor",
+      "flow": [
+        "暗影形态选2法术牌弃置与目标并确认",
+        "先完整处理目标2法术伤害",
+        "再询问是否额外支付团队2星石",
+        "确认则扣团队资源、转正退出形态并获得个人红宝石；拒绝保留已发生主效果"
+      ],
+      "choice_types": [
+        "ms_shadow_meteor_release_confirm"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1107
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/skill_usability.go",
+          "line": 12,
+          "symbol": "starcup-engine/internal/engine/player/magic_swordsman.CheckShadowMeteorUsability"
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/module.go",
+          "line": 30
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_swordsman/magic_swordsman_config_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 2,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ms_shadow_meteor_release_confirm",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ms_shadow_power",
+      "flow": [
+        "暗影形态下发起攻击时自动加1伤害",
+        "应用于本笔实际攻击，不为每次修正再弹独立大招"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1093
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/timing_hooks.go",
+          "line": 13,
+          "symbol": "starcup-engine/internal/engine/player/magic_swordsman.damageCalculateHook"
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/module.go",
+          "line": 20
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/timing_hooks.go",
+          "line": 29
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_swordsman/magic_swordsman_skill_activated_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ms_shadow_reject",
+      "flow": [
+        "自己行动阶段不能把法术牌作为普通法术使用",
+        "非自己行动阶段仍保留服务端允许的魔弹／圣光或角色特殊响应",
+        "只高亮该次实际合法牌"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1100
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/policy_hooks.go",
+          "line": 34,
+          "symbol": "starcup-engine/internal/engine/player/magic_swordsman.shadowRejectMagicBulletHook"
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/module.go",
+          "line": 26
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ms_yellow_spring",
+      "flow": [
+        "主动攻击前可确认个人红宝石费用并记录回合限定",
+        "本次攻击不可应战",
+        "命中后先补到真实手牌上限，再由本人额外选弃2",
+        "补牌与额外弃牌不能合并成单个手牌差值"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1118
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/module.go",
+          "line": 46
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_swordsman/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_swordsman/magic_swordsman_prayer_css_bugfix_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {}
+}

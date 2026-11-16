@@ -412,6 +412,15 @@ export function multiShotTargetPrompt(): WsMessage {
   } satisfies Prompt);
 }
 
+export function magicBowStartupPrompt(skillID: typeof MB_CHARGE_SKILL_ID | typeof MB_DEMON_EYE_SKILL_ID): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: MB_PLAYER_ID,
+    message: '请选择启动技能，或跳过',
+    options: [{ id: skillID, label: skillID === MB_CHARGE_SKILL_ID ? '充能' : '魔眼', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    min: 1, max: 1, presentation: { kind: 'skill_choice', layout: 'overlay', numeric_base: 0 },
+  } satisfies Prompt);
+}
+
 export function chargeScenario(): ProtocolHarnessScenario {
   return magicBowScenario({
     hand: magicBowLargeHand(),

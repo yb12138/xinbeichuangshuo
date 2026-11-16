@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import PlayerArea from '../PlayerArea.vue'
@@ -51,6 +51,18 @@ function buildEffectField(effect: string): FieldCard {
 describe('PlayerArea indicators', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+  })
+
+  it('lets keyboard users select a legal target and removes it from tab order when illegal', async () => {
+    const { emitted, rerender } = render(PlayerArea, { props: { player: buildPlayer(), selectable: true }, global: { plugins: [createPinia()] } })
+    const seat = screen.getByRole('button', { name: '选择P1' })
+    await fireEvent.keyDown(seat, { key: 'Enter' })
+    await fireEvent.keyDown(seat, { key: ' ' })
+    expect(emitted().select).toEqual([['p1'], ['p1']])
+    await rerender({ selectable: false })
+    expect(seat.hasAttribute('tabindex')).toBe(false)
+    await fireEvent.keyDown(seat, { key: 'Enter' })
+    expect(emitted().select).toHaveLength(2)
   })
 
   it('renders sword emperor sword qi as an icon with its Chinese name', () => {
@@ -256,9 +268,11 @@ describe('PlayerArea indicators', () => {
     })
     expect(getByTestId('seat-form-badge').textContent).toContain('圣煌形态')
     expect(getByTestId('seat-form-aura')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'P1' })).toHaveAttribute('src', '/characters/forms/holy_bow_holy_glory_form.webp')
 
     await rerender({ player: buildPlayer({ role: 'holy_bow', form: '' }) })
     expect(queryByTestId('seat-form-aura')).toBeNull()
     expect(queryByTestId('seat-form-badge')).toBeNull()
+    expect(screen.getByRole('img', { name: 'P1' })).toHaveAttribute('src', '/characters/art/holy_bow.webp')
   })
 })

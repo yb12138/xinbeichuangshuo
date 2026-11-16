@@ -130,7 +130,8 @@ func (e *GameEngine) PerformMagicByID(sourceID, targetID, cardID string) error {
 				Type:     model.InterruptMagicBulletDirection,
 				PlayerID: player.ID,
 				Context: map[string]interface{}{
-					"source_id": player.ID,
+					"source_id":      player.ID,
+					"played_card_id": card.ID,
 				},
 			})
 			e.Log(fmt.Sprintf("[Skill] %s 可以发动【魔弹掌控】选择魔弹传递方向", player.Name))
@@ -288,6 +289,7 @@ func (e *GameEngine) executeMagicBullet(player *model.Player, reverse bool, isFu
 	e.State.MagicBulletChain.TargetID = nextTargetID
 
 	nextTarget := e.State.Players[nextTargetID]
+	e.NotifyCombatCue(player.ID, nextTargetID, "missile")
 
 	// 设置中断，等待目标响应
 	e.PushInterrupt(&model.Interrupt{
@@ -369,17 +371,20 @@ func (e *GameEngine) resumeMagicMissileAfterResponseSkill(ctx *model.Context, mi
 	}
 	aliveCount := len(e.State.PlayerOrder)
 	if len(chain.InvolvedIDs) >= aliveCount {
+		e.NotifyCombatCue(ctx.User.ID, ctx.User.ID, "missile_end")
 		e.Log("[Magic] 本轮魔弹传递已覆盖所有角色，魔弹结算结束")
 		e.State.MagicBulletChain = nil
 		return true
 	}
 	nextTargetID := e.findNextMagicBulletTarget(ctx.User.ID)
 	if nextTargetID == "" {
+		e.NotifyCombatCue(ctx.User.ID, ctx.User.ID, "missile_end")
 		e.Log("[Magic] 没有下一个目标，魔弹失效")
 		e.State.MagicBulletChain = nil
 		return true
 	}
 	nextTarget := e.State.Players[nextTargetID]
+	e.NotifyCombatCue(ctx.User.ID, nextTargetID, "missile")
 	chain.TargetID = nextTargetID
 	missileInterrupt.PlayerID = nextTargetID
 	missileInterrupt.Context = map[string]interface{}{

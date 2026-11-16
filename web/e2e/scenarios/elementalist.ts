@@ -46,7 +46,7 @@ const elementalistCharacter = characterView({
       title: '元素点燃',
       description: '（移除3点［元素］）对目标角色造成2点法术伤害③，额外+1［法术行动］；不能和［元素吸收］同时发动。',
       type: 2, // 法术
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
     {
@@ -54,7 +54,7 @@ const elementalistCharacter = characterView({
       title: '雷击',
       description: '对目标角色造成1点法术伤害③，我方战绩区+1宝石，（若你额外弃1张雷系牌［展示］）本次法术伤害额外+1。',
       type: 2, // 法术(独有)
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
     {
@@ -62,7 +62,7 @@ const elementalistCharacter = characterView({
       title: '冰冻',
       description: '对目标角色造成1点法术伤害③，并指定1名角色+1［治疗］，（若你额外弃1张水系牌［展示］）本次法术伤害额外+1。',
       type: 2, // 法术(独有)
-      min_targets: 2, max_targets: 2, target_type: 0,
+      min_targets: 2, max_targets: 2, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
     {
@@ -70,7 +70,7 @@ const elementalistCharacter = characterView({
       title: '风刃',
       description: '对目标角色造成1点法术伤害③，额外+1［攻击行动］，（若你额外弃1张风系牌［展示］）本次法术伤害额外+1。',
       type: 2, // 法术(独有)
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
     {
@@ -78,7 +78,7 @@ const elementalistCharacter = characterView({
       title: '陨石',
       description: '对目标角色造成1点法术伤害③，额外+1［法术行动］，（若你额外弃1张地系牌［展示］）本次法术伤害额外+1。',
       type: 2, // 法术(独有)
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
     {
@@ -86,7 +86,7 @@ const elementalistCharacter = characterView({
       title: '火球',
       description: '对目标角色造成2点法术伤害③，（若你额外弃1张火系牌［展示］）本次法术伤害额外+1。',
       type: 2, // 法术(独有)
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
     {
@@ -94,7 +94,7 @@ const elementalistCharacter = characterView({
       title: '月光',
       description: '［宝石］对目标角色造成（X+1）点法术伤害③，X为你剩余的能量数。',
       type: 2, // 法术(大招)
-      min_targets: 1, max_targets: 1, target_type: 3,
+      min_targets: 1, max_targets: 1, target_type: 5,
       cost_gem: 0, cost_crystal: 0, cost_discards: 0,
     },
   ],
@@ -215,7 +215,7 @@ export function elementIgniteScenario(options: {
     availableSkills: [
       elementalistAvailableSkill({
         id: ELEMENTALIST_ELEMENT_IGNITE_ID, title: '元素点燃',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });
@@ -245,7 +245,7 @@ export function thunderStrikeScenario(): ProtocolHarnessScenario {
     availableSkills: [
       elementalistAvailableSkill({
         id: ELEMENTALIST_THUNDER_STRIKE_ID, title: '雷击',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });
@@ -290,7 +290,7 @@ export function freezeScenario(): ProtocolHarnessScenario {
     availableSkills: [
       elementalistAvailableSkill({
         id: ELEMENTALIST_FREEZE_ID, title: '冰冻',
-        min_targets: 2, max_targets: 2, target_type: 0,
+        min_targets: 2, max_targets: 2, target_type: 5,
       }),
     ],
   });
@@ -351,7 +351,7 @@ export function windBladeScenario(): ProtocolHarnessScenario {
     availableSkills: [
       elementalistAvailableSkill({
         id: ELEMENTALIST_WIND_BLADE_ID, title: '风刃',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });
@@ -381,7 +381,7 @@ export function meteorScenario(): ProtocolHarnessScenario {
     availableSkills: [
       elementalistAvailableSkill({
         id: ELEMENTALIST_METEOR_ID, title: '陨石',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });
@@ -411,7 +411,7 @@ export function fireballScenario(): ProtocolHarnessScenario {
     availableSkills: [
       elementalistAvailableSkill({
         id: ELEMENTALIST_FIREBALL_ID, title: '火球',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });
@@ -445,7 +445,7 @@ export function moonlightScenario(options: {
     availableSkills: [
       elementalistAvailableSkill({
         id: ELEMENTALIST_MOONLIGHT_ID, title: '月光',
-        min_targets: 1, max_targets: 1, target_type: 3,
+        min_targets: 1, max_targets: 1, target_type: 5,
       }),
     ],
   });

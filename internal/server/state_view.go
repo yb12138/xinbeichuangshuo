@@ -97,6 +97,7 @@ func (r *Room) buildStateForPlayer(playerID string) GameStateUpdate {
 	players := make(map[string]PlayerView)
 	for pid, p := range state.Players {
 		view := PlayerView{
+			EnergyCap:           r.Engine.GetPlayerEnergyCap(p),
 			ID:                  p.ID,
 			Name:                p.Name,
 			Camp:                string(p.Camp),

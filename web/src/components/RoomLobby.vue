@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useInterruptStore } from '../stores/interrupt.store'
 import { useSessionStore } from '../stores/session.store'
 import { useSnapshotStore } from '../stores/snapshot.store'
 import { useSubmitAction } from '../composables/useSubmitAction'
 import { useWebSocket } from '../composables/useWebSocket'
+import { characterArtSrc, characterFullCardSrc } from '../constants/characterArt'
 import { ROLE_NAME_MAP } from '../constants/roleNameMap'
 import { autoJoinRoomFromUrl } from '../utils/autoJoinRoom'
+import { hasFinishedTutorial, tutorialDestination, tutorialRoomURL } from '../constants/tutorial'
 import SkillDetailModal from './SkillDetailModal.vue'
+import TutorialRules from './TutorialRules.vue'
+import LobbyTitleScreen from './LobbyTitleScreen.vue'
+import DraftHeroPlate from './DraftHeroPlate.vue'
+import ConfirmRoomDissolve from './ConfirmRoomDissolve.vue'
+import '../styles/lobby-theme.css'
 
 const interruptStore = useInterruptStore()
 const sessionStore = useSessionStore()
@@ -18,7 +25,17 @@ const ws = useWebSocket()
 const playerName = ref('')
 const roomCodeInput = ref('')
 const isJoining = ref(false)
+const tutorialPending = ref<'creating' | 'seating' | ''>('')
+const tutorialReady = computed(() => sessionStore.tutorialLesson)
+function enterTutorial() {
+  if (isJoining.value || tutorialPending.value) return
+  tutorialPending.value = 'creating'
+  createRoom()
+}
+const quickDraft = ref(false)
+const quickStarting = ref(false)
 const errorMsg = ref('')
+const confirmingDissolve = ref(false)
 const copyFeedback = ref(false)
 const skillModalRoleId = ref('')
 const portraitFallbackStep = ref<Record<string, number>>({})
@@ -30,7 +47,6 @@ const inviteFeedback = ref(false)
 
 const PAGE_SIZE = 12
 
-const IMAGE_EXTS = ['png', 'webp', 'jpg', 'jpeg']
 
 /**
  * 复制到剪贴板。navigator.clipboard 只在安全上下文（https / localhost）存在，
@@ -71,6 +87,24 @@ async function copyRoomCode() {
 
 const roomPlayers = computed(() => sessionStore.roomPlayers)
 const isHost = computed(() => roomPlayers.value.some(p => p.id === sessionStore.myPlayerId && p.is_host))
+const canQuickStart = computed(() => isHost.value && roomPlayers.value.length === 1 &&
+  sessionStore.isConnected && !sessionStore.gameStarted && !quickStarting.value)
+watch(() => isHost.value && sessionStore.isConnected && tutorialPending.value === 'creating', ready => {
+  if (!ready) return
+  tutorialPending.value = 'seating'
+  ws.startTutorial()
+})
+watch(tutorialReady, ready => {
+  if (ready) tutorialPending.value = ''
+})
+
+// An expired bookmarked room can be restarted from the lobby.
+watch(() => sessionStore.roomPlayers, players => {
+  if (!players.length || tutorialReady.value || !new URLSearchParams(window.location.search).has('lesson')) return
+  ws.disconnect()
+  tutorialRoomURL('')
+  errorMsg.value = '这间教学房已结束，点「新手教学」可以再练一次。'
+})
 const botCount = computed(() => roomPlayers.value.filter(p => p.is_bot).length)
 
 const redCount = computed(() => roomPlayers.value.filter(p => p.camp === 'Red').length)
@@ -83,7 +117,10 @@ const allRolesSelected = computed(() => {
   if (roomPlayers.value.length < 2) return false
   return roomPlayers.value.every(p => p.char_role && p.char_role !== '')
 })
-const allReadyToStart = computed(() => allCampsSelected.value && allRolesSelected.value)
+const lineupComplete = computed(() => allCampsSelected.value && allRolesSelected.value && redCount.value > 0 && blueCount.value > 0)
+const readyCount = computed(() => roomPlayers.value.filter(player => player.ready).length)
+const myReady = computed(() => roomPlayers.value.some(player => player.id === sessionStore.myPlayerId && player.ready))
+const allReadyToStart = computed(() => lineupComplete.value && readyCount.value === roomPlayers.value.length)
 
 const characterOptions = computed(() => Object.values(snapshotStore.characters))
 const characterMap = computed(() => {
@@ -143,26 +180,37 @@ const lobbyHint = computed(() => {
   if (roomPlayers.value.length < 2) return `至少需要 2 名玩家（当前 ${roomPlayers.value.length}/6）`
   if (!allCampsSelected.value) return '等待所有玩家选择阵营'
   if (!allRolesSelected.value) return '等待所有玩家锁定角色'
-  return '所有玩家已完成阵营与角色选择，系统将自动开始对局...'
+  if (!redCount.value || !blueCount.value) return '红蓝双方各需要至少一名玩家'
+  if (allReadyToStart.value) return '全员已准备，正在发牌…'
+  if (myReady.value) return '你已准备，等待其他玩家'
+  return '全员准备后发放起手牌'
 })
 
-function createRoom() {
-  if (!playerName.value.trim()) {
+function createRoom(quick = false) {
+  if (isJoining.value) return
+  if (!playerName.value.trim() && !quick && !tutorialPending.value) {
     errorMsg.value = '请输入玩家名称'
+    document.getElementById('lobby-player-name')?.focus()
     return
   }
   isJoining.value = true
   errorMsg.value = ''
-  ws.connect('', playerName.value.trim(), true)
+  quickDraft.value = quick
+  interruptStore.clearError()
+  ws.connect('', playerName.value.trim() || '玩家', true)
 }
 
 function joinRoom() {
+  if (isJoining.value) return
+  quickDraft.value = false
   if (!playerName.value.trim()) {
     errorMsg.value = '请输入玩家名称'
+    document.getElementById('lobby-player-name')?.focus()
     return
   }
   if (!roomCodeInput.value.trim()) {
     errorMsg.value = '请输入房间码'
+    document.getElementById('lobby-room-code')?.focus()
     return
   }
   isJoining.value = true
@@ -170,9 +218,62 @@ function joinRoom() {
   ws.connect(roomCodeInput.value.trim().toUpperCase(), playerName.value.trim())
 }
 
+watch(() => sessionStore.isInRoom, inRoom => {
+  isJoining.value = false
+  if (!inRoom) {
+    confirmingDissolve.value = false
+    quickDraft.value = false
+    quickStarting.value = false
+    previewRoleId.value = ''
+  }
+})
+
+watch(() => interruptStore.errorMessage, message => {
+  if (message) {
+    if (tutorialPending.value === 'seating') {
+      ws.disconnect()
+      errorMsg.value = message
+    }
+    tutorialPending.value = ''
+    isJoining.value = false
+    quickStarting.value = false
+    if (!sessionStore.isInRoom && new URLSearchParams(window.location.search).has('lesson')) {
+      tutorialRoomURL('')
+    }
+  }
+})
+// If another player enters while the host is browsing, keep their seat and use the normal lobby.
+watch(() => roomPlayers.value.length, count => {
+  if (count > 1) {
+    quickDraft.value = false
+    quickStarting.value = false
+  }
+})
+watch(() => sessionStore.isConnected, connected => {
+  if (!connected) {
+    tutorialPending.value = ''
+    isJoining.value = false
+    quickStarting.value = false
+  }
+})
+
+function startWithBots(role: string) {
+  if (!role || !canQuickStart.value) return
+  interruptStore.clearError()
+  quickStarting.value = true
+  actions.quickStart(role)
+}
+
 onMounted(() => {
   if (typeof window === 'undefined') return
 
+  if (tutorialDestination.value) {
+    const destination = tutorialDestination.value
+    tutorialDestination.value = ''
+    interruptStore.clearError()
+    if (destination === 'quick') createRoom(true)
+    return
+  }
   const didAutoJoin = autoJoinRoomFromUrl({
     search: window.location.search,
     isInRoom: () => sessionStore.isInRoom,
@@ -199,25 +300,13 @@ function getCharacterName(roleId: string) {
 
 function portraitSrc(roleId: string) {
   const step = portraitFallbackStep.value[roleId] ?? 0
-  const ext = IMAGE_EXTS[Math.min(step, IMAGE_EXTS.length - 1)]
-  return `/characters/${roleId}.${ext}`
+  if (step === 0) return characterArtSrc(roleId)
+  return step === 1 ? characterFullCardSrc(roleId) : '/assets/card-back.webp'
 }
 
-function onPortraitError(roleId: string, event: Event) {
+function onPortraitError(roleId: string) {
   const current = portraitFallbackStep.value[roleId] ?? 0
-  const next = current + 1
-  if (next < IMAGE_EXTS.length) {
-    portraitFallbackStep.value = { ...portraitFallbackStep.value, [roleId]: next }
-    const img = event.target as HTMLImageElement | null
-    if (img) {
-      img.src = `/characters/${roleId}.${IMAGE_EXTS[next]}`
-    }
-    return
-  }
-  const img = event.target as HTMLImageElement | null
-  if (img) {
-    img.src = '/assets/card-back.webp'
-  }
+  if (current < 2) portraitFallbackStep.value = { ...portraitFallbackStep.value, [roleId]: current + 1 }
 }
 
 function roleTakenBy(roleId: string) {
@@ -279,14 +368,9 @@ function removeBot(playerId: string) {
   actions.removeBot(playerId)
 }
 
-function startGame() {
-  actions.startRoom()
-}
-
 function dissolveRoom() {
   if (!isHost.value) return
-  const confirmed = window.confirm('确认解散房间吗？所有玩家将被退出到大厅。')
-  if (!confirmed) return
+  confirmingDissolve.value = false
   actions.dissolveRoom()
 }
 
@@ -317,6 +401,8 @@ const previewCharacter = computed(() => {
   const id = previewRoleId.value || sessionStore.myCharRole || ''
   return (id && characterMap.value.get(id)) || null
 })
+
+const featuredRole = computed(() => previewCharacter.value || pagedRoles.value[0])
 
 const previewSkillLine = computed(() => {
   const skill = previewCharacter.value?.skills?.[0]
@@ -351,7 +437,8 @@ function previewRole(roleId: string) {
 function confirmPreview() {
   const role = previewCharacter.value
   if (!role || !canConfirmPreview.value) return
-  pickRole(role.id)
+  if (quickDraft.value) startWithBots(role.id)
+  else pickRole(role.id)
 }
 
 async function copyInviteLink() {
@@ -370,67 +457,39 @@ async function copyInviteLink() {
 
 <template>
   <div class="lobby-shell" :class="sessionStore.isInRoom ? 'lobby-shell-draft' : 'lobby-shell-login'">
-    <!-- 登录 / 入口 -->
-    <div v-if="!sessionStore.isInRoom" class="login-stage">
-      <div class="login-brand">
-        <img class="brand-emblem" src="/assets/ui/star-emblem.svg" alt="" aria-hidden="true" />
-        <h1 class="brand-title">星杯传说</h1>
-        <div class="brand-sub"><span class="brand-line"></span>STAR CUP LEGEND<span class="brand-line"></span></div>
-      </div>
+    <LobbyTitleScreen v-if="!sessionStore.isInRoom"
+      v-model:player-name="playerName" v-model:room-code="roomCodeInput" :busy="isJoining" :error="displayError"
+      @quick="createRoom(true)" @tutorial="enterTutorial" @create="createRoom()" @join="joinRoom"
+    />
 
-      <div class="login-card ornate-panel">
-        <span class="panel-crest" aria-hidden="true">✦</span>
-        <label class="field-label" for="lobby-player-name">玩家名称</label>
-        <div class="field">
-          <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.4-8 5.4V21h16v-1.6c0-3-3.6-5.4-8-5.4Z" /></svg>
-          <input
-            id="lobby-player-name"
-            v-model="playerName"
-            type="text"
-            placeholder="输入你的名字"
-            maxlength="20"
-            @keyup.enter="createRoom"
-          />
-        </div>
-
-        <button
-          class="gold-btn login-create"
-          data-testid="create-room-button"
-          :disabled="isJoining"
-          @click="createRoom"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3L12 3Z" /></svg>
-          创建房间
-        </button>
-
-        <div class="login-divider"><span>或者</span></div>
-
-        <div class="login-join">
-          <div class="field">
-            <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V6Zm6 3v2h6V9H9Zm0 4v2h6v-2H9Z" /></svg>
-            <input
-              v-model="roomCodeInput"
-              type="text"
-              placeholder="请输入房间码"
-              aria-label="房间码"
-              class="uppercase"
-              maxlength="4"
-              @keyup.enter="joinRoom"
-            />
+    <div v-else-if="tutorialReady || tutorialPending" class="login-stage">
+      <section v-if="tutorialReady" class="lesson-ready ornate-panel" data-testid="tutorial-ready">
+        <h2>新手教学</h2>
+        <div class="lesson-body">
+          <div class="lesson-lineup">
+            <p>{{ hasFinishedTutorial() ? '你已完成过这场练习，可以再打一遍。' : '你是蓝方的神箭手，与圣女、祈祷师并肩作战。准备后，每人领四张手牌。' }}</p>
+            <div v-for="team in teams" :key="team.key" class="lesson-team" :class="'lesson-team--' + team.key">
+              <strong>{{ team.label }}</strong>
+              <div class="lesson-seats">
+                <span v-for="p in team.slots.filter(Boolean)" :key="p!.id">
+                  <img :src="portraitSrc(p!.char_role)" alt="" />{{ getCharacterName(p!.char_role) }}{{ p!.id === sessionStore.myPlayerId ? '（你）' : '' }}
+                </span>
+              </div>
+            </div>
           </div>
-          <button class="blue-btn" :disabled="isJoining" @click="joinRoom">加入</button>
+          <TutorialRules />
         </div>
-
-        <div v-if="displayError" class="login-error" role="alert">{{ displayError }}</div>
-        <div v-if="isJoining" class="login-pending">
-          <span class="spinner" aria-hidden="true"></span>
-          连接中...
-        </div>
-      </div>
+        <footer class="lesson-actions">
+          <button type="button" class="bronze-btn" @click="ws.leaveTutorial('lobby'); tutorialDestination = ''">返回大厅</button>
+          <button type="button" class="gold-btn" data-testid="room-ready-button" :disabled="myReady || !sessionStore.isConnected" @click="actions.readyForGame()">准备</button>
+        </footer>
+        <p v-if="displayError" role="alert">{{ displayError }}</p>
+      </section>
+      <p v-else class="login-pending" role="status">正在安排陪练…</p>
     </div>
 
     <!-- 英雄选择 -->
-    <div v-else class="draft-stage">
+    <main v-else class="draft-stage" :class="quickDraft ? 'quick-draft' : 'ready-table'">
       <header class="draft-topbar">
         <div class="topbar-brand">
           <img class="topbar-emblem" src="/assets/ui/star-emblem.svg" alt="" aria-hidden="true" />
@@ -439,16 +498,20 @@ async function copyInviteLink() {
             <div class="topbar-sub">STAR CUP LEGEND</div>
           </div>
         </div>
-        <div class="topbar-center">
-          <div class="topbar-heading">英雄选择</div>
-          <div class="topbar-caption">3v3 卡牌对战游戏</div>
+        <span v-if="quickDraft" class="mast-rule" aria-hidden="true"></span>
+        <div v-else class="topbar-center">
+          <h1 class="topbar-heading">{{ lineupComplete ? '房间准备' : '英雄选择' }}</h1>
         </div>
-        <div class="topbar-ready" :class="{ ready: allReadyToStart }">
-          已锁定 {{ roomPlayers.filter(p => p.char_role).length }}/{{ roomPlayers.length }}
+        <button v-if="quickDraft" type="button" class="quick-back" :disabled="quickStarting" @click="ws.disconnect()">返回大厅</button>
+        <div v-else class="topbar-ready" :class="{ ready: allReadyToStart }">
+          已准备 {{ readyCount }}/{{ roomPlayers.length }}
         </div>
       </header>
 
-      <div class="draft-info-row">
+      <DraftHeroPlate v-if="quickDraft" :role="featuredRole" :art="featuredRole ? portraitSrc(featuredRole.id) : ''"
+        :companion="!previewCharacter ? pagedRoles[1] : undefined" :selected="!!previewCharacter"
+        @art-error="onPortraitError" @preview="previewRole" @inspect="openSkillModal" />
+      <div v-else class="draft-info-row">
         <div class="room-box ornate-panel">
           <div class="room-box-label">房间码</div>
           <!-- 房间码本身可选中复制；按钮只包“复制”字样（按钮内的文字浏览器不让选中） -->
@@ -461,9 +524,14 @@ async function copyInviteLink() {
         <div class="status-box ornate-panel" :class="{ 'status-ready': allReadyToStart }">
           <div class="status-text">
             <div class="status-main">{{ lobbyHint }}</div>
-            <div class="status-sub">蓝方 {{ blueCount }}/3 · 红方 {{ redCount }}/3 · 总人数 {{ roomPlayers.length }}/6</div>
           </div>
           <div class="status-actions">
+            <button
+              v-if="isHost && roomPlayers.length === 1 && sessionStore.myCharRole"
+              class="gold-btn compact"
+              :disabled="!canQuickStart"
+              @click="startWithBots(sessionStore.myCharRole)"
+            >快速开始</button>
             <button class="blue-btn" @click="copyInviteLink">{{ inviteFeedback ? '✓ 链接已复制' : '+ 邀请队友' }}</button>
             <button
               v-if="isHost && !sessionStore.gameStarted && roomPlayers.length < 6"
@@ -474,28 +542,29 @@ async function copyInviteLink() {
               + 添加机器人
             </button>
             <button
-              v-if="isHost && allReadyToStart && !sessionStore.gameStarted"
+              v-if="roomPlayers.length >= 2"
               class="gold-btn compact"
-              data-testid="start-game-button"
-              @click="startGame"
+              data-testid="room-ready-button"
+              :disabled="!lineupComplete || myReady || !sessionStore.isConnected"
+              @click="actions.readyForGame()"
             >
-              手动开始
+              {{ myReady ? '已准备' : '准备' }}
             </button>
-            <button v-if="isHost" class="bronze-btn" @click="dissolveRoom">解散房间</button>
+            <button v-if="isHost" class="bronze-btn" @click="confirmingDissolve = true">解散房间</button>
           </div>
         </div>
       </div>
 
-      <div class="draft-main">
+      <div class="draft-main" :class="{ 'quick-pool': quickDraft }">
         <aside
-          v-for="team in teams"
+          v-for="team in (quickDraft ? [] : teams)"
           :key="team.camp"
           class="team-panel ornate-panel"
           :class="`team-${team.key}`"
         >
           <div class="team-head">
-            <span class="team-badge" aria-hidden="true">✦</span>
             <span class="team-title">{{ team.label }}</span>
+            <span class="team-count">{{ team.camp === 'Blue' ? blueCount : redCount }} / 3</span>
             <button
               v-if="!sessionStore.gameStarted"
               class="team-join-btn"
@@ -526,7 +595,7 @@ async function copyInviteLink() {
                     v-if="player.char_role"
                     :src="portraitSrc(player.char_role)"
                     :alt="getCharacterName(player.char_role)"
-                    @error="onPortraitError(player.char_role, $event)"
+                    @error="onPortraitError(player.char_role)"
                   />
                   <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.4-8 5.4V21h16v-1.6c0-3-3.6-5.4-8-5.4Z" /></svg>
                 </button>
@@ -536,7 +605,8 @@ async function copyInviteLink() {
                   <div class="slot-tags">
                     <span v-if="player.id === sessionStore.myPlayerId" class="slot-tag me">你</span>
                     <span v-if="player.is_host" class="slot-tag host">房主</span>
-                    <span v-if="player.is_bot" class="slot-tag bot">BOT</span>
+                    <span v-if="player.is_bot && !player.name.includes('机器人')" class="slot-tag">机器人</span>
+                    <span v-if="player.char_role" class="slot-tag" :class="{ 'slot-tag--ready': player.ready }">{{ player.ready ? '已准备' : '未准备' }}</span>
                     <span v-if="!player.is_bot && player.is_online === false" class="slot-tag offline">离线</span>
                   </div>
                 </div>
@@ -566,7 +636,7 @@ async function copyInviteLink() {
                       :disabled="team.otherKey === 'red' ? redCount >= 3 : blueCount >= 3"
                       @click="selectCampFor(player.id, team.otherCamp)"
                     >
-                      改去{{ team.otherKey === 'red' ? '红方' : '蓝方' }}
+                      转到{{ team.otherKey === 'red' ? '红方' : '蓝方' }}
                     </button>
                     <button class="bot-mini-btn danger" @click="removeBot(player.id)">移除</button>
                   </div>
@@ -583,7 +653,7 @@ async function copyInviteLink() {
         </aside>
 
         <section class="pool-panel ornate-panel">
-          <div v-if="unassignedPlayers.length > 0" class="unassigned-strip">
+          <div v-if="!quickDraft && unassignedPlayers.length > 0" class="unassigned-strip">
             <span class="unassigned-title">待分配阵营</span>
             <div v-for="player in unassignedPlayers" :key="`pending-${player.id}`" class="pending-chip">
               <span>{{ player.name }}</span>
@@ -595,8 +665,12 @@ async function copyInviteLink() {
             </div>
           </div>
 
+          <div v-if="quickDraft" class="catalog-heading">
+            <h1>选择英雄</h1>
+            <p>与两名机器人队友一起，迎战三名对手。</p>
+          </div>
           <div class="pool-toolbar">
-            <div class="faction-tabs" role="tablist" aria-label="派系筛选">
+            <div class="faction-tabs" role="tablist" aria-label="命格筛选">
               <button
                 type="button"
                 role="tab"
@@ -624,7 +698,7 @@ async function copyInviteLink() {
               <input
                 v-model="searchKeyword"
                 type="search"
-                placeholder="搜索角色..."
+                placeholder="搜索英雄"
                 aria-label="搜索角色"
                 data-testid="role-search"
                 @input="onSearchInput"
@@ -647,25 +721,29 @@ async function copyInviteLink() {
               :data-testid="`role-card-${role.id}`"
               :aria-pressed="previewCharacter?.id === role.id"
               @click="previewRole(role.id)"
-              @dblclick="pickRole(role.id)"
+              @dblclick="!quickDraft && pickRole(role.id)"
             >
               <img
                 class="role-portrait"
                 :src="portraitSrc(role.id)"
-                :alt="role.name"
+                alt=""
                 loading="lazy"
-                @error="onPortraitError(role.id, $event)"
+                @error="onPortraitError(role.id)"
               />
-              <span class="role-faction" aria-hidden="true">{{ role.faction }}</span>
+              <span class="role-faction" :aria-label="role.faction + '命格'">{{ role.faction }}</span>
               <span class="role-name">{{ role.name }}</span>
               <span v-if="roleTakenBy(role.id)" class="role-owner">
                 {{ sessionStore.myCharRole === role.id ? '已锁定' : roleTakenBy(role.id)?.name }}
               </span>
             </button>
-            <div v-if="pagedRoles.length === 0" class="role-empty">没有符合条件的角色</div>
+            <div v-if="pagedRoles.length === 0" class="role-empty">
+              <span>没有符合条件的英雄</span>
+              <button v-if="factionFilter || searchKeyword" type="button" @click="searchKeyword = ''; setFaction('')">清除筛选</button>
+            </div>
           </div>
 
           <div class="pool-pager">
+            <span class="pool-count">{{ filteredRoles.length }} 位英雄</span>
             <button type="button" class="pager-btn" aria-label="上一页" :disabled="page <= 0" @click="changePage(-1)">‹</button>
             <span class="pager-text">{{ Math.min(page, pageCount - 1) + 1 }} / {{ pageCount }}</span>
             <button type="button" class="pager-btn" aria-label="下一页" :disabled="page >= pageCount - 1" @click="changePage(1)">›</button>
@@ -675,37 +753,40 @@ async function copyInviteLink() {
 
       <footer class="preview-bar ornate-panel">
         <template v-if="previewCharacter">
-          <button type="button" class="preview-portrait" aria-label="查看技能详情" @click="openSkillModal(previewCharacter.id)">
+          <button v-if="!quickDraft" type="button" class="preview-portrait" aria-label="查看技能详情" @click="openSkillModal(previewCharacter.id)">
             <img
               :src="portraitSrc(previewCharacter.id)"
               :alt="previewCharacter.name"
-              @error="onPortraitError(previewCharacter.id, $event)"
+              @error="onPortraitError(previewCharacter.id)"
             />
           </button>
           <div class="preview-info">
             <div class="preview-head">
               <span class="preview-name">{{ previewCharacter.name }}</span>
-              <span class="preview-tag">{{ previewCharacter.faction }} / {{ previewCharacter.title }}</span>
+              <span class="preview-tag">{{ previewCharacter.faction }}命格<span v-if="previewCharacter.title && previewCharacter.title !== previewCharacter.faction"> · {{ previewCharacter.title }}</span></span>
               <button type="button" class="preview-detail" @click="openSkillModal(previewCharacter.id)">技能详情</button>
             </div>
             <p class="preview-desc">{{ previewSkillLine || '点击「技能详情」查看完整技能描述。' }}</p>
           </div>
         </template>
-        <div v-else class="preview-empty">点击上方英雄卡查看介绍，确认后锁定。</div>
+        <div v-else class="preview-empty">点选英雄卡查看技能，确认后锁定。</div>
 
         <button
-          class="gold-btn preview-confirm"
+          class="lobby-gilded preview-confirm"
           data-testid="confirm-role-button"
-          :disabled="!canConfirmPreview"
+          :disabled="!canConfirmPreview || (quickDraft && !canQuickStart)"
           @click="confirmPreview"
         >
-          {{ previewLockedByMe ? '已锁定' : previewCharacter && isRoleTakenByOther(previewCharacter.id) ? '已被选择' : '确认选择' }}
+          <img src="/assets/ui/star-emblem.svg" alt="" />
+          {{ quickDraft ? (quickStarting ? '正在分配…' : '选定角色') : previewLockedByMe ? '已锁定' : previewCharacter && isRoleTakenByOther(previewCharacter.id) ? '已被选择' : '确认选择' }}
+          <i aria-hidden="true"></i>
         </button>
       </footer>
 
       <div v-if="displayError" class="draft-error" role="alert">{{ displayError }}</div>
-    </div>
+    </main>
 
+    <ConfirmRoomDissolve v-if="confirmingDissolve && isHost" @cancel="confirmingDissolve = false" @confirm="dissolveRoom" />
     <SkillDetailModal
       :character="skillModalCharacter"
       :visible="!!skillModalCharacter"
@@ -714,1192 +795,4 @@ async function copyInviteLink() {
   </div>
 </template>
 
-<style scoped>
-.lobby-shell {
-  position: relative;
-  min-height: calc(100 * var(--vh, 1vh));
-  height: calc(100 * var(--vh, 1vh));
-  overflow-y: auto;
-  color: #e6ecf5;
-  background-color: #070b1c;
-  background-position: center;
-  background-size: cover;
-  padding: max(16px, var(--safe-top)) max(20px, var(--safe-right)) calc(16px + var(--safe-bottom)) max(20px, var(--safe-left));
-}
-
-.lobby-shell-login {
-  background-image:
-    radial-gradient(ellipse at 50% 45%, rgba(10, 14, 38, 0.15), rgba(4, 6, 18, 0.7) 85%),
-    url('/assets/bg/arena_starlit_cathedral.webp');
-}
-
-.lobby-shell-draft {
-  background-image:
-    linear-gradient(180deg, rgba(6, 9, 26, 0.72), rgba(5, 7, 20, 0.88)),
-    url('/assets/bg/arena_starlit_cathedral.webp');
-}
-
-/* ---------- 通用组件 ---------- */
-.ornate-panel {
-  position: relative;
-  border: 1px solid rgba(201, 170, 113, 0.42);
-  border-radius: 6px;
-  background: linear-gradient(180deg, rgba(16, 20, 44, 0.86), rgba(9, 12, 30, 0.9));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 236, 196, 0.05),
-    inset 0 0 24px rgba(80, 100, 190, 0.08),
-    0 12px 30px rgba(0, 0, 0, 0.45);
-}
-
-/* 四角饰线 */
-.ornate-panel::before,
-.ornate-panel::after {
-  content: '';
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  pointer-events: none;
-  border-color: rgba(232, 202, 140, 0.8);
-  border-style: solid;
-}
-.ornate-panel::before {
-  top: -1px;
-  left: -1px;
-  border-width: 2px 0 0 2px;
-}
-.ornate-panel::after {
-  right: -1px;
-  bottom: -1px;
-  border-width: 0 2px 2px 0;
-}
-
-.gold-btn,
-.blue-btn,
-.bronze-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 6px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-  white-space: nowrap;
-}
-
-.gold-btn {
-  color: #fff7e4;
-  border: 1px solid #e3c27e;
-  background: linear-gradient(180deg, #a2804a 0%, #6d522a 55%, #4f3a1d 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.45), 0 0 14px rgba(226, 186, 110, 0.25);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-.gold-btn svg {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-}
-.gold-btn.compact {
-  padding: 8px 14px;
-}
-
-.blue-btn {
-  padding: 8px 16px;
-  color: #e9f1ff;
-  border: 1px solid rgba(124, 160, 230, 0.7);
-  background: linear-gradient(180deg, #2b4a86 0%, #1a2f5c 100%);
-  box-shadow: inset 0 1px 0 rgba(190, 215, 255, 0.25);
-}
-
-.bronze-btn {
-  padding: 8px 16px;
-  color: #fbe9cf;
-  border: 1px solid rgba(214, 170, 112, 0.75);
-  background: linear-gradient(180deg, #7a5634 0%, #4a321c 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.28);
-}
-
-.gold-btn:hover:not(:disabled),
-.blue-btn:hover:not(:disabled),
-.bronze-btn:hover:not(:disabled) {
-  filter: brightness(1.15);
-}
-
-.gold-btn:disabled,
-.blue-btn:disabled,
-.bronze-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 2px solid #f0d08f;
-  outline-offset: 2px;
-}
-
-/* ---------- 登录 ---------- */
-.login-stage {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  padding-bottom: calc(6 * var(--vh, 1vh));
-}
-
-.login-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.brand-emblem {
-  width: 110px;
-  height: 110px;
-  margin-bottom: -18px;
-  filter: drop-shadow(0 0 14px rgba(255, 224, 160, 0.45));
-}
-
-.brand-title {
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: clamp(44px, calc(6 * var(--vw, 1vw)), 72px);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  background: linear-gradient(180deg, #fff3d6 0%, #e7c98d 55%, #a98446 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.6));
-}
-
-.brand-sub {
-  display: flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 14px;
-  margin-top: 2px;
-  font-family: "Times New Roman", serif;
-  font-size: 17px;
-  letter-spacing: 0.22em;
-  color: #e6d3a6;
-}
-
-.brand-line {
-  width: clamp(24px, calc(10 * var(--vw, 1vw)), 90px);
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(230, 205, 150, 0.8), transparent);
-}
-
-.login-card {
-  width: min(520px, 100%);
-  padding: 34px 36px 30px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.panel-crest {
-  position: absolute;
-  top: -13px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: #f0d595;
-  font-size: 22px;
-  line-height: 1;
-  text-shadow: 0 0 10px rgba(255, 220, 150, 0.8);
-}
-
-.field-label {
-  font-size: 15px;
-  color: #dfe5f2;
-}
-
-.field {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1;
-}
-
-.field-icon {
-  position: absolute;
-  left: 16px;
-  width: 20px;
-  height: 20px;
-  fill: #aab4cc;
-  pointer-events: none;
-}
-
-.field input {
-  width: 100%;
-  height: 52px;
-  padding: 0 16px 0 48px;
-  border-radius: 6px;
-  border: 1px solid rgba(150, 165, 205, 0.32);
-  background: rgba(10, 13, 30, 0.78);
-  color: #f2f5fb;
-  font-size: 16px;
-}
-
-.field input::placeholder {
-  color: #7f89a3;
-  text-transform: none;
-}
-
-.field input:focus {
-  border-color: rgba(230, 200, 135, 0.75);
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(230, 200, 135, 0.15);
-}
-
-.login-create {
-  height: 54px;
-  font-size: 18px;
-  margin-top: 8px;
-}
-
-.login-divider {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: #aab3c8;
-  font-size: 14px;
-}
-.login-divider::before,
-.login-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgba(170, 180, 210, 0.25);
-}
-
-.login-join {
-  display: flex;
-  gap: 12px;
-}
-
-.login-join .blue-btn {
-  width: 104px;
-  height: 52px;
-  font-size: 17px;
-}
-
-.login-error {
-  color: #ff9a8f;
-  font-size: 14px;
-  text-align: center;
-}
-
-.login-pending {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  color: #b9c3da;
-  font-size: 14px;
-}
-
-.spinner {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-top-color: transparent;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ---------- 选将 ---------- */
-.draft-stage {
-  max-width: 1600px;
-  min-height: 100%;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.draft-topbar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-}
-
-.topbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.topbar-emblem {
-  width: 54px;
-  height: 54px;
-}
-
-.topbar-title {
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #f1dfb6;
-}
-
-.topbar-sub {
-  font-family: "Times New Roman", serif;
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: #c9b68d;
-}
-
-.topbar-center {
-  text-align: center;
-}
-
-.topbar-heading {
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: #f6ead0;
-}
-.topbar-heading::before,
-.topbar-heading::after {
-  content: '✦';
-  margin: 0 14px;
-  font-size: 18px;
-  color: #e3c47f;
-  vertical-align: middle;
-}
-
-.topbar-caption {
-  font-size: 13px;
-  color: #b8c0d6;
-}
-
-.topbar-ready {
-  justify-self: end;
-  padding: 8px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(180, 190, 220, 0.3);
-  background: rgba(10, 14, 32, 0.7);
-  color: #d4dbea;
-  font-size: 14px;
-}
-.topbar-ready.ready {
-  color: #f6dc9b;
-  border-color: rgba(230, 200, 135, 0.6);
-}
-
-.draft-info-row {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 14px;
-}
-
-.room-box {
-  padding: 12px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.room-box-label {
-  font-size: 13px;
-  color: #c7cfe0;
-}
-
-.room-code-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid rgba(160, 170, 210, 0.3);
-  background: rgba(6, 9, 24, 0.7);
-}
-
-.room-code {
-  user-select: all;
-  cursor: text;
-  color: #f3d389;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-}
-
-.room-copy-hint {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  color: #c3cbe0;
-}
-.room-copy-hint:hover,
-.room-copy-hint:focus-visible {
-  color: #f3d389;
-}
-
-.status-box {
-  padding: 12px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.status-box.status-ready {
-  border-color: rgba(240, 210, 140, 0.75);
-}
-
-.status-main {
-  font-size: 16px;
-  color: #eef1f8;
-}
-
-.status-sub {
-  margin-top: 4px;
-  font-size: 13px;
-  color: #aeb7cc;
-}
-
-.status-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.draft-main {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 270px minmax(0, 1fr) 270px;
-  gap: 14px;
-  min-height: 0;
-}
-
-.team-blue {
-  order: 1;
-}
-.pool-panel {
-  order: 2;
-}
-.team-red {
-  order: 3;
-}
-
-.team-panel {
-  display: flex;
-  flex-direction: column;
-  padding: 0 12px 12px;
-}
-
-.team-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 -12px 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.team-blue .team-head {
-  background: linear-gradient(90deg, rgba(48, 86, 170, 0.75), rgba(25, 40, 90, 0.2));
-}
-.team-red .team-head {
-  flex-direction: row-reverse;
-  background: linear-gradient(270deg, rgba(150, 38, 52, 0.75), rgba(80, 20, 30, 0.2));
-}
-
-.team-badge {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  font-size: 20px;
-}
-.team-blue .team-badge {
-  color: #cfe0ff;
-  background: radial-gradient(circle, #3d66c4, #1a2c62);
-  box-shadow: 0 0 12px rgba(90, 140, 255, 0.6);
-}
-.team-red .team-badge {
-  color: #ffd6d6;
-  background: radial-gradient(circle, #c13a48, #5e1520);
-  box-shadow: 0 0 12px rgba(255, 90, 100, 0.55);
-}
-
-.team-title {
-  flex: 1;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-.team-blue .team-title {
-  color: #dbe6ff;
-}
-.team-red .team-title {
-  color: #ffdede;
-  text-align: right;
-}
-
-.team-join-btn {
-  padding: 4px 12px;
-  border-radius: 4px;
-  font-size: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(0, 0, 0, 0.25);
-  color: #f2f4fa;
-}
-.team-join-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.team-slots {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.team-slot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  min-height: 92px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(160, 170, 210, 0.16);
-  background: rgba(6, 9, 24, 0.55);
-}
-.team-red .team-slot {
-  flex-direction: row-reverse;
-  text-align: right;
-}
-.team-slot.filled {
-  border-color: rgba(170, 185, 225, 0.32);
-}
-.team-blue .team-slot.locked {
-  border-color: rgba(110, 160, 255, 0.65);
-  box-shadow: inset 0 0 18px rgba(80, 130, 255, 0.15);
-}
-.team-red .team-slot.locked {
-  border-color: rgba(255, 110, 120, 0.6);
-  box-shadow: inset 0 0 18px rgba(255, 90, 100, 0.13);
-}
-.team-slot.me {
-  outline: 1px solid rgba(240, 210, 140, 0.55);
-}
-
-.slot-avatar {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 1px solid rgba(180, 190, 220, 0.35);
-  background: rgba(40, 46, 72, 0.8);
-}
-.slot-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-.slot-avatar svg {
-  width: 38px;
-  height: 38px;
-  fill: #5a6382;
-  margin-top: 8px;
-}
-.slot-avatar:disabled {
-  cursor: default;
-}
-
-.slot-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.slot-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: #eef1f8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.slot-role {
-  margin-top: 2px;
-  font-size: 13px;
-  color: #f0d595;
-}
-
-.slot-tags {
-  display: flex;
-  gap: 4px;
-  margin-top: 4px;
-}
-.team-red .slot-tags {
-  justify-content: flex-end;
-}
-
-.slot-tag {
-  padding: 0 6px;
-  border-radius: 3px;
-  font-size: 11px;
-  line-height: 18px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #d6dbe8;
-}
-.slot-tag.me {
-  background: rgba(240, 210, 140, 0.25);
-  color: #f6dfa5;
-}
-.slot-tag.host {
-  background: rgba(120, 160, 255, 0.25);
-  color: #cddcff;
-}
-.slot-tag.offline {
-  background: rgba(255, 110, 110, 0.25);
-  color: #ffc1c1;
-}
-
-.slot-empty-text {
-  color: #8790aa;
-  font-size: 15px;
-}
-
-.slot-bot-controls {
-  flex-basis: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bot-role-select {
-  width: 100%;
-  padding: 5px 8px;
-  border-radius: 4px;
-  border: 1px solid rgba(160, 170, 210, 0.3);
-  background: rgba(6, 9, 24, 0.85);
-  color: #e6ecf5;
-  font-size: 12px;
-}
-
-.bot-btn-row {
-  display: flex;
-  gap: 6px;
-}
-
-.bot-mini-btn {
-  flex: 1;
-  padding: 4px 0;
-  border-radius: 4px;
-  font-size: 12px;
-  border: 1px solid rgba(160, 170, 210, 0.3);
-  background: rgba(30, 40, 75, 0.7);
-  color: #dfe5f2;
-}
-.bot-mini-btn.danger {
-  border-color: rgba(255, 120, 120, 0.4);
-  color: #ffc4c4;
-}
-.bot-mini-btn:disabled {
-  opacity: 0.45;
-}
-
-.pool-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 14px 18px;
-  min-width: 0;
-}
-
-.unassigned-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px dashed rgba(230, 200, 135, 0.4);
-  background: rgba(30, 26, 14, 0.35);
-}
-
-.unassigned-title {
-  font-size: 13px;
-  color: #f0d595;
-}
-
-.pending-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 13px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.pending-me {
-  color: #f6dfa5;
-}
-
-.pending-btn {
-  padding: 1px 8px;
-  border-radius: 3px;
-  font-size: 12px;
-}
-.pending-btn.blue {
-  background: #2b4a86;
-}
-.pending-btn.red {
-  background: #8a2a36;
-}
-.pending-btn:disabled {
-  opacity: 0.45;
-}
-
-.pool-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.faction-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.faction-tab {
-  min-width: 64px;
-  padding: 6px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(160, 170, 210, 0.25);
-  background: rgba(14, 18, 40, 0.8);
-  color: #c9d0e2;
-  font-size: 14px;
-}
-.faction-tab.active {
-  border-color: rgba(120, 165, 255, 0.8);
-  background: linear-gradient(180deg, #2c4f96, #1b3266);
-  color: #fff;
-}
-
-.pool-search {
-  position: relative;
-  width: min(290px, 100%);
-}
-.pool-search input {
-  width: 100%;
-  height: 38px;
-  padding: 0 40px 0 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(160, 170, 210, 0.3);
-  background: rgba(6, 9, 24, 0.8);
-  color: #eef1f8;
-  font-size: 14px;
-}
-.pool-search svg {
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 18px;
-  height: 18px;
-  transform: translateY(-50%);
-  fill: #aab4cc;
-  pointer-events: none;
-}
-
-.role-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: min-content;
-  gap: 16px 18px;
-  align-content: start;
-}
-
-.role-card {
-  position: relative;
-  aspect-ratio: 3 / 4;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid rgba(160, 140, 200, 0.45);
-  background: #12152c;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-}
-.role-card:hover:not(.taken) {
-  transform: translateY(-3px);
-  border-color: rgba(240, 210, 140, 0.8);
-}
-.role-card.previewing {
-  border: 2px solid #f0d08f;
-  box-shadow: 0 0 0 2px rgba(240, 208, 143, 0.25), 0 0 20px rgba(240, 208, 143, 0.45);
-}
-.role-card.mine {
-  border: 2px solid #f0d08f;
-}
-.role-card.taken .role-portrait {
-  filter: grayscale(0.9) brightness(0.55);
-}
-
-.role-portrait {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-
-.role-faction {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1px solid #e3c47f;
-  background: rgba(20, 16, 40, 0.85);
-  color: #f3d796;
-  font-size: 12px;
-  line-height: 1;
-}
-
-.role-name {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 18px 4px 6px;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 600;
-  color: #fff;
-  background: linear-gradient(180deg, transparent, rgba(6, 8, 20, 0.92) 55%);
-}
-
-.role-owner {
-  position: absolute;
-  top: 40%;
-  left: 0;
-  right: 0;
-  padding: 3px 4px;
-  text-align: center;
-  font-size: 12px;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.6);
-}
-.role-card.mine .role-owner {
-  background: rgba(150, 115, 50, 0.85);
-}
-
-.role-empty {
-  grid-column: 1 / -1;
-  padding: 40px 0;
-  text-align: center;
-  color: #8790aa;
-}
-
-.pool-pager {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-}
-
-.pager-btn {
-  width: 48px;
-  height: 32px;
-  font-size: 22px;
-  line-height: 1;
-  color: #fff;
-  border: 1px solid rgba(120, 160, 230, 0.6);
-  background: linear-gradient(180deg, #2b4a86, #1a2f5c);
-}
-.pager-btn:first-child {
-  border-radius: 16px 0 0 16px;
-}
-.pager-btn:last-child {
-  border-radius: 0 16px 16px 0;
-}
-.pager-btn:disabled {
-  opacity: 0.4;
-}
-
-.pager-text {
-  min-width: 140px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  color: #cfd6e6;
-  background: rgba(6, 9, 24, 0.8);
-  border-top: 1px solid rgba(160, 170, 210, 0.25);
-  border-bottom: 1px solid rgba(160, 170, 210, 0.25);
-}
-
-.preview-bar {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  min-height: 132px;
-  padding: 12px 22px 12px 14px;
-}
-
-.preview-portrait {
-  flex-shrink: 0;
-  width: 150px;
-  height: 108px;
-  border-radius: 4px;
-  overflow: hidden;
-  border: 1px solid #e3c47f;
-}
-.preview-portrait img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-
-.preview-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.preview-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.preview-name {
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: 26px;
-  font-weight: 700;
-  color: #f6e2b0;
-}
-.preview-name::before {
-  content: '✦ ';
-  color: #e3c47f;
-  font-size: 18px;
-}
-
-.preview-tag {
-  padding: 3px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(180, 190, 220, 0.35);
-  color: #d4dbea;
-  font-size: 13px;
-}
-
-.preview-detail {
-  font-size: 13px;
-  color: #9ec0ff;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.preview-desc {
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.6;
-  color: #d2d8e6;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.preview-empty {
-  flex: 1;
-  color: #9aa3bb;
-}
-
-.preview-confirm {
-  flex-shrink: 0;
-  width: 250px;
-  height: 64px;
-  font-size: 22px;
-  letter-spacing: 0.2em;
-  border-radius: 10px;
-}
-
-.draft-error {
-  color: #ff9a8f;
-  font-size: 14px;
-  text-align: center;
-}
-
-@container stage (max-width: 1400px) {
-  .role-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@container stage (max-width: 1100px) {
-  .draft-main {
-    grid-template-columns: 1fr 1fr;
-  }
-  .pool-panel {
-    grid-column: 1 / -1;
-    order: 0;
-  }
-  .draft-info-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-@container stage (max-width: 640px) {
-  .draft-topbar {
-    grid-template-columns: 1fr auto;
-  }
-  .topbar-center {
-    display: none;
-  }
-  .draft-main {
-    grid-template-columns: 1fr;
-  }
-  .role-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .preview-bar {
-    flex-wrap: wrap;
-  }
-  .preview-portrait {
-    width: 96px;
-    height: 80px;
-  }
-  .preview-confirm {
-    width: 100%;
-    height: 52px;
-  }
-  .login-card {
-    padding: 28px 20px 22px;
-  }
-}
-
-/* 手机横屏等矮屏（大厅不缩放，逻辑高度即视口高度 ≈320–430）：
- * logo 与标题缩小、和登录卡左右并排，压缩卡片内边距，让输入框、「创建房间」「加入」都在首屏。 */
-@container stage (max-height: 520px) {
-  .lobby-shell {
-    padding: max(8px, var(--safe-top)) max(12px, var(--safe-right)) calc(8px + var(--safe-bottom)) max(12px, var(--safe-left));
-  }
-
-  .login-stage {
-    flex-direction: row;
-    gap: clamp(12px, calc(4 * var(--vw, 1vw)), 40px);
-    padding-bottom: 0;
-  }
-
-  .login-brand {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
-  .brand-emblem {
-    width: clamp(44px, calc(16 * var(--vh, 1vh)), 72px);
-    height: clamp(44px, calc(16 * var(--vh, 1vh)), 72px);
-    margin-bottom: -8px;
-  }
-
-  .brand-title {
-    font-size: clamp(26px, min(calc(11 * var(--vh, 1vh)), calc(5.4 * var(--vw, 1vw))), 44px);
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-  }
-
-  .brand-sub {
-    gap: 8px;
-    font-size: 11px;
-    letter-spacing: 0.16em;
-  }
-
-  .brand-line {
-    width: clamp(12px, calc(3 * var(--vw, 1vw)), 36px);
-  }
-
-  .login-card {
-    flex: 0 1 380px;
-    width: auto;
-    min-width: 0;
-    padding: 16px 18px 14px;
-    gap: 8px;
-  }
-
-  .panel-crest {
-    top: -11px;
-    font-size: 18px;
-  }
-
-  .field-label {
-    font-size: 14px;
-  }
-
-  .field input {
-    height: 42px;
-    font-size: 16px;
-  }
-
-  .login-create {
-    height: 42px;
-    margin-top: 2px;
-    font-size: 16px;
-  }
-
-  .login-divider {
-    font-size: 13px;
-  }
-
-  .login-join {
-    gap: 8px;
-  }
-
-  .login-join .blue-btn {
-    width: 84px;
-    height: 42px;
-    font-size: 16px;
-  }
-}
-
-/* 特别窄的横屏（iPhone SE 568 宽）：去掉副标题，名称标签收进占位文字 */
-@container stage (max-height: 520px) and (max-width: 640px) {
-  .brand-sub {
-    display: none;
-  }
-
-  .field-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .login-card {
-    padding-top: 14px;
-  }
-}
-</style>
+<style scoped src="../styles/room-table.css"></style>

@@ -1,0 +1,469 @@
+{
+  "role_id": "butterfly_dancer",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "bt_chrysalis",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "1宝石先付；蛹与4茧直接改变局面。溢出舍弃虽为 PromptFlow abort，取消不撤销已增加的蛹/茧或返还宝石。"
+      },
+      "flow": [
+        "蝶舞者主动提交蛹化，框架先付1宝石。",
+        "ResolveChrysalis 先蛹标记+1，再从牌堆原始取4张盖为茧；这是场牌补充，不是普通 DrawCards，不能表现为先入手再盖。",
+        "蛹数增加降低手牌上限，立即检查当前手牌并先处理必要的超限弃牌。",
+        "茧总数超过8时，本人通过 bt_cocoon_overflow_discard 精确选择超出数量的茧舍弃；完成恢复 ExtraAction。"
+      ],
+      "branches": [
+        "手牌超限与茧超限是两个来源/选区不同的选择，不能用同一个手牌选择器。",
+        "bt_cocoon_pick 是兼容注册名；实际茧上限由 overflow_discard 处理。"
+      ],
+      "choice_types": [
+        "bt_cocoon_overflow_discard",
+        "bt_cocoon_pick",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "1宝石先付；蛹与4茧直接改变局面。溢出舍弃虽为 PromptFlow abort，取消不撤销已增加的蛹/茧或返还宝石。",
+      "cancel_policy": {
+        "deny": "已加蛹/茧不可撤销；精确舍弃数按当前flow校验。",
+        "abort": "overflow_discard 的实际 PromptFlow 明确 abort；这是当前引擎策略，不应在表现规格擅改为deny。",
+        "decline": "主动蛹化无后置“不发动”。",
+        "back": "无返回重新抽4茧的步骤。"
+      },
+      "visibility": "新茧只显示数量给他人，持有者可看本人茧；超限舍弃未调用公开展示，不应自动翻开所有茧。手牌爆牌候选私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2629
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/runtime.go",
+          "line": 66
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 575
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 607
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/module.go",
+          "line": 16
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/butterfly_dancer/butterfly_dancer_regression_test.go",
+        "internal/server/action_flow_cause_test.go"
+      ]
+    },
+    {
+      "skill_id": "bt_dance",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无能量费；选弃牌提交时才实际弃1，摸牌模式则真实DrawCards。茧溢出的后续取消不能撤销前面的摸/弃牌。"
+      },
+      "flow": [
+        "蝶舞者主动舞动，先由本人选摸牌模式或弃牌模式；无手牌时只允许摸牌。",
+        "摸牌模式强制普通摸1，可能插入摸牌响应/手牌爆牌；弃牌模式由本人选1手牌公开弃置。",
+        "模式效果之后从牌堆原始取1张盖放为茧；不是把刚摸/刚弃的牌作为茧。",
+        "茧超过8则本人在场区精确舍弃超出数，完成后恢复 ExtraAction。"
+      ],
+      "branches": [
+        "弃牌时手牌变空不妨碍已确定的随后盖1茧。",
+        "溢出舍弃不触发这里没有调用的“移除法术茧”凋零，不自行增加触发。"
+      ],
+      "choice_types": [
+        "bt_dance_discard",
+        "bt_dance_mode",
+        "bt_cocoon_overflow_discard",
+        "bt_cocoon_pick",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "无能量费；选弃牌提交时才实际弃1，摸牌模式则真实DrawCards。茧溢出的后续取消不能撤销前面的摸/弃牌。",
+      "cancel_policy": {
+        "deny": "已执行摸/弃牌与盖茧不回滚。",
+        "abort": "茧溢出 flow 显式abort，结束该选择不退舞动前半段。",
+        "decline": "舞动模式没有可选响应式跳过。",
+        "back": "模式/手牌选择无角色专属back；以实际Prompt策略为准。"
+      },
+      "visibility": "本人手牌与茧候选私有，舞动弃牌公开，新增茧/茧溢出舍弃保持隐蔽数量信息。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2594
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 493
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 541
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 1319
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 575
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/butterfly_dancer/butterfly_dancer_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "bt_life_fire",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无资源代价；不可取消被动上限规则，不因每次重绘再扣手牌。"
+      },
+      "flow": [
+        "每次计算蝶舞者当前手牌上限，模块 HandLimit modifier 从基础上限减去蛹数。",
+        "结果最低3；蛹增加/减少后取真实计算结果，发生需要检查的节点再进入系统超限流程。",
+        "没有本技能主动按钮、确认或牌选；它作为蛹化/倒逆之蝶等的派生状态持续展示。"
+      ],
+      "branches": [
+        "上限最低3，不会随蛹无限降为0。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无资源代价；不可取消被动上限规则，不因每次重绘再扣手牌。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "手牌上限/蛹数公开；当前手牌身份仍仅持有者可见。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2587
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/module.go",
+          "line": 16
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/module.go",
+          "line": 18
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "bt_poison_powder",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "只消耗实际选中的1茧，无能量费；跳过不移除。原伤害是同一段+1，不另排1法术。"
+      },
+      "flow": [
+        "任意角色的正数法术伤害在⑤治疗抵御后若恰好1，真实 hook 为有茧蝶舞者给一次毒粉选择，原 PendingDamage 标记已检查。",
+        "本人选0跳过，或从自己的茧中选1；选择时才移除、公开展示并弃该茧。",
+        "原单段伤害由1增为2；若移除的是法术茧，登记一次凋零待响应。",
+        "若新值2满足镜花水月可继续进入镜花水月，否则回伤害；之后⑥朝圣再把2减为1也不倒回⑤重复毒粉。"
+      ],
+      "branches": [
+        "⑤只检查一次，保留 PendingDamageCheckBeforeApplyPoison。",
+        "不是只有蝶舞者自己受伤才能用毒粉。"
+      ],
+      "choice_types": [
+        "bt_poison_pick"
+      ],
+      "payment_and_cancel": "只消耗实际选中的1茧，无能量费；跳过不移除。原伤害是同一段+1，不另排1法术。",
+      "cancel_policy": {
+        "deny": "移除茧并修改原伤害后不可回滚。",
+        "abort": "无终止整个原伤害的取消。",
+        "decline": "提示CancelPolicy=decline，0或取消跳过本次毒粉并恢复原伤害。",
+        "back": "无返回治疗抵御窗口。"
+      },
+      "visibility": "待选茧面/UUID只本人见；最终移除茧公开展示，伤害修正和凋零确认公开来源，不泄其他茧。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2601
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/timing_hooks.go",
+          "line": 40
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 334
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 942
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 1026
+        }
+      ],
+      "tested_by": [
+        "internal/engine/cause_attribution_test.go",
+        "internal/engine/player/butterfly_dancer/skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "bt_pilgrimage",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "仅选中时付1茧；伤害不必为法术，治疗已经在前面的窗口用过，不再重问。"
+      },
+      "flow": [
+        "蝶舞者自己将于⑥承受任意正数伤害且有茧时，hook 标记本段朝圣已检查后开一步选茧。",
+        "本人选0/取消表示不发动；选1茧即移除并展示/弃置，不再先开二次确认。",
+        "原伤害减1最低0，法术茧另登记凋零待响应；原段为0仍应表现最终0和实际摸0。",
+        "恢复当前伤害，不倒回⑤毒粉/镜花水月；旧 bt_pilgrimage_confirm 兼容路径仍归朝圣。"
+      ],
+      "branches": [
+        "攻击/法术/其他类型以真实正数伤害检查，不用UI牌种筛掉。"
+      ],
+      "choice_types": [
+        "bt_pilgrimage_confirm",
+        "bt_pilgrimage_pick"
+      ],
+      "payment_and_cancel": "仅选中时付1茧；伤害不必为法术，治疗已经在前面的窗口用过，不再重问。",
+      "cancel_policy": {
+        "deny": "已移除的茧与改后的原伤害不可撤回。",
+        "abort": "无取消整个伤害流程。",
+        "decline": "pick/兼容confirm为decline，角色处理器关闭本次窗口并恢复伤害。",
+        "back": "不返回⑤或治疗选择。"
+      },
+      "visibility": "本人见可用茧，选中茧公开；剩余茧私有。实际伤害/摸牌数公开，新牌身份私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2608
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/timing_hooks.go",
+          "line": 107
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 942
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 112
+        }
+      ],
+      "tested_by": [
+        "internal/engine/cause_attribution_test.go",
+        "internal/engine/player/butterfly_dancer/skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "bt_mirror",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "只在选配对时付2同元素茧，不付能量；两张牌必须仍存在且同元素。原段归零属于已生效结果，后续新段不能撤回原配对。"
+      },
+      "flow": [
+        "任意正数法术伤害在⑤治疗后恰好2且蝶舞者有2张同元素茧时，计算可选配对并给本人一次响应。",
+        "本人拒绝则保留原段2；选一对则按真实场牌对象移除2茧、公开展示并弃置，原 PendingDamage 改为0。",
+        "代码对原受害者再排入两段独立1法术伤害，来源仍蝶舞者；并不是反弹给原来源。",
+        "每张被移除的法术茧分别登记凋零；恢复队列，各新段重新走合法伤害窗口，不把两段并为2。"
+      ],
+      "branches": [
+        "当前实现目标=originTargetID，若规则文案写反伤给来源属于文档冲突，动画按代码。",
+        "每一段1独立结算；不合并否则会改变后续响应。"
+      ],
+      "choice_types": [
+        "bt_mirror_pair"
+      ],
+      "payment_and_cancel": "只在选配对时付2同元素茧，不付能量；两张牌必须仍存在且同元素。原段归零属于已生效结果，后续新段不能撤回原配对。",
+      "cancel_policy": {
+        "deny": "付茧并把原伤害归零后不可撤销。",
+        "abort": "不终止伤害队列。",
+        "decline": "mirror_pair明确decline，拒绝保留原伤害。",
+        "back": "无配对提交后的返回。"
+      },
+      "visibility": "只有本人见所有配对内牌面；选定2茧公开，原段0与新建两个1分别公开，其他茧仍私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2615
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 413
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 1036
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/timing_hooks.go",
+          "line": 40
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/butterfly_dancer/skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "bt_reverse_butterfly",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1,
+          "cost_discards": 2
+        },
+        "runtime": "框架先付水晶类1与2手牌，模式②再付2茧或4自伤，不把第二层代价混成可退的前置选牌。"
+      },
+      "flow": [
+        "蝶舞者主动倒逆之蝶，通用框架先付1水晶类资源并公开弃2手牌，再本人选择模式。",
+        "模式①选择任意角色，排入1法术伤害且 IgnoreHeal=true；目标仍走后续其他合法减伤，不显示可用治疗按钮。",
+        "模式②仅蛹>0时可用；本人再选支付方式：有至少2茧可选择移除2茧，否则/也可选择承受自己4法术伤害。",
+        "付2茧方式在精确选够2时才移除展示、蛹−1；法术茧各登记凋零。自伤方式先蛹−1并排本人4法术伤害。",
+        "完整处理伤害/凋零后恢复 ExtraAction；上限变化取真实蛹数，不自动退前面2手牌。"
+      ],
+      "branches": [
+        "模式①IgnoreHeal禁止治疗，不表示强制跳过其他伤害修正。",
+        "branch1_pick 为注册兼容名，当前实际选人用 target。"
+      ],
+      "choice_types": [
+        "bt_reverse_branch1_pick",
+        "bt_reverse_branch2_cost",
+        "bt_reverse_branch2_pick",
+        "bt_reverse_mode",
+        "bt_reverse_target",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "框架先付水晶类1与2手牌，模式②再付2茧或4自伤，不把第二层代价混成可退的前置选牌。",
+      "cancel_policy": {
+        "deny": "前置公开弃2牌后不回滚；已扣蛹/移除茧也不回滚。",
+        "abort": "branch2_pick的PromptFlow明确abort；终止后续选茧不代表退前置费用。",
+        "decline": "主动模式无通用响应式跳过，具体按钮取当前Prompt。",
+        "back": "本技能没有专属back链。"
+      },
+      "visibility": "前置弃手牌与实际移除茧公开；未选茧私有。模式/目标/蛹变化和IgnoreHeal状态公开，受伤摸牌身份私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2638
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/runtime.go",
+          "line": 91
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 760
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 794
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 824
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 867
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/butterfly_dancer/butterfly_dancer_regression_test.go",
+        "internal/engine/player/butterfly_dancer/presentation_paths_reverse_test.go"
+      ]
+    },
+    {
+      "skill_id": "bt_wither",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无额外能量；原法术茧已经在来源技能支付，凋零不再额外移一张。确认发动选人后没有返还原茧的途径。"
+      },
+      "flow": [
+        "蝶舞者通过毒粉/朝圣/镜花水月/倒逆之蝶实际移除法术茧时，每张登记1次待响应，按 pending 计数逐次确认。",
+        "本人选择否，消费本次待响应计数，若还有计数继续问；选择是，再从所有角色含自己选1目标。",
+        "提交目标后排目标1法术，再排自己2法术，设置 bt_wither_active；若目标为自己仍为两段。",
+        "待响应全部处理后进入伤害队列；生效期间对方阵营士气损失最低保留1。",
+        "保护在蝶舞者本人下个 TurnBeforeStart 清除（以实际 expiry hook 的目标为准）；不按日志“其下回合”猜成敌方回合。"
+      ],
+      "branches": [
+        "一次移除两张法术茧产生两次独立确认，不合成2/4伤害。",
+        "待响应否只跳过本次，不能把剩余pending全部清空。"
+      ],
+      "choice_types": [
+        "bt_wither_confirm",
+        "bt_wither_target"
+      ],
+      "payment_and_cancel": "无额外能量；原法术茧已经在来源技能支付，凋零不再额外移一张。确认发动选人后没有返还原茧的途径。",
+      "cancel_policy": {
+        "deny": "目标提交后两段伤害和保护已生效不可撤销。",
+        "abort": "无角色专属整个待响应队列终止。",
+        "decline": "confirm提供否，逐次减少1 pending并继续下一次。",
+        "back": "没有从选人返回取回原茧的路径。"
+      },
+      "visibility": "移除茧已按来源展示；是否发动、目标、两段伤害与士气保护状态公开，待选其他茧/新手牌保持私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2622
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/runtime.go",
+          "line": 42
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 1138
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/choices.go",
+          "line": 1187
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/timing_hooks.go",
+          "line": 25
+        },
+        {
+          "file": "internal/engine/player/butterfly_dancer/module.go",
+          "line": 34
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/butterfly_dancer/skill_activated_test.go",
+        "internal/server/action_flow_cause_test.go"
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "bt_cocoon_pick": "注册的兼容场牌选择名，当前实际提示按来源用专属pick或overflow_discard。",
+    "bt_cocoon_overflow_discard": "舞动/蛹化导致茧数量超8的共享善后流程，已在两技能归属，不是独立技能。",
+    "bt_pilgrimage_confirm": "历史确认步骤：当前pilgrimageBeforeApplyHook直接进入bt_pilgrimage_pick选茧并可decline，不先进入本确认"
+  }
+}

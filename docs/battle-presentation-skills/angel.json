@@ -1,0 +1,232 @@
+{
+  "role_id": "angel",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "angel_bond",
+      "flow": [
+        "天使本人主动移除基础效果，或以天使为来源放置圣盾时，在 field_mark_changed 检查；来源必须是天使本人，中毒/虚弱的放置和来源为空的被动封印移除不触发。",
+        "强制响应自动推入 angel_bond_heal_target，由天使选择任意一名服务器列出的角色，界面同时展示该角色当前治疗/上限。",
+        "目标获得1治疗（实际增加受上限约束），公开更新目标治疗数；弹出此中断并恢复保存的 resume_phase，不能重开一个普通行动。"
+      ],
+      "choice_types": [
+        "angel_bond_heal_target"
+      ],
+      "payment_and_cancel": "没有额外牌或能量费用。它是强制响应，选目标提示没有取消策略；只能提交合法目标。之前移除/放置基础效果的结果不因本次选择而撤销。",
+      "visibility": "基础效果移除/圣盾放置、施法者、治疗目标和实际治疗变化公开；只在天使客户端显示可提交的完整目标提示，其他人显示等待天使选目标。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 154
+        },
+        {
+          "file": "internal/engine/player/angel/choices.go",
+          "line": 19
+        },
+        {
+          "file": "internal/engine/player/angel/choices.go",
+          "line": 115
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/angel/angel_skill_fix_regression_test.go",
+        "internal/engine/player/angel/angel_config_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "angel_blessing",
+      "flow": [
+        "天使在行动阶段选择1张水系手牌作为代价，并指定1名或2名不重复目标；目标数由模块策略限制为1至2。",
+        "若客户端尚未随发动请求提供代价牌，服务器先用共享system_discard_cards收集技能费用牌；选齐后恢复UseSkill并重新校验，选牌本身尚未消费。",
+        "服务器校验后先公开弃置这张水系牌，再执行天使祝福。若弃牌触发封印等伤害，先处理待结算伤害再恢复技能。",
+        "指定1人时，该人交出 min(2,其手牌数) 张；指定2人时，各交1张。有手牌的目标依所选顺序分别进入 InterruptGiveCards，空手目标直接跳过。",
+        "每一名给牌者在自己的手牌中选足数量并确认，按实际卡牌UUID提交；牌从给牌者手牌移到天使手牌。",
+        "每次交牌后检查天使手牌上限，必要时先完成爆牌弃牌和阵营士气结算，再继续剩余给牌者及原阶段。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "水系牌在通用 consumeSkillInputs 阶段先弃置。提交发动前可取消本地选牌/目标；进入给牌阶段后是强制 InterruptGiveCards，不是可取消 choice_type，必须交足已要求数量。已公开弃置的水系牌不在通用能量退款范围内。",
+      "visibility": "发动时公开展示作为代价的水系牌。交牌只公开给牌者、接收者和数量，不发公开亮牌事件；只有给牌者和接收者能看到所交牌内容，其他人的飞牌必须使用牌背。爆牌是否公开按后续弃牌流程处理。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/angel/module.go",
+          "line": 21
+        },
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 219
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 13
+        },
+        {
+          "file": "internal/engine/interrupt_prompt_framework.go",
+          "line": 151
+        },
+        {
+          "file": "internal/engine/interrupt_runtime.go",
+          "line": 244
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 13
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/angel/angel_config_regression_test.go",
+        "web/src/network/__tests__/stageQueueBridge.spec.ts"
+      ]
+    },
+    {
+      "skill_id": "angel_cleanse",
+      "flow": [
+        "场上至少有一个基础效果、天使手中至少有一张风系牌时，可以在行动阶段发动风之洁净。",
+        "若客户端尚未随发动请求提供代价牌，服务器先用共享system_discard_cards收集技能费用牌；选齐后恢复UseSkill并重新校验，选牌本身尚未消费。",
+        "选择1张风系牌并确认发动；通用输入消费先公开弃牌。处理器重新收集全场所有基础效果，不以预先点击的单个角色限制结果列表。",
+        "天使在 basic_effect_pick 列表中选择具体角色面前的具体基础效果，防止同一角色有多个效果时选错。",
+        "服务器移除指定场牌并以天使为移除来源，公开更新场上效果；因此可能再触发天使羁绊的独立选治疗目标流程。之后恢复行动阶段。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "basic_effect_pick"
+      ],
+      "payment_and_cancel": "公开弃置1张风系牌是发动成本。效果列表声明 cancel_policy=decline，可放弃移除；但弃牌已改变手牌和弃牌堆，通用退款指纹不会把这张牌退回。确认发动前的本地取消不支付；列表中的放弃不能被宣传为免费撤销整次技能。",
+      "visibility": "风系代价牌、场上可移除基础效果和最终被移除的效果公开；手牌其余内容不公开。列表完整选择权属于天使。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 279
+        },
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 295
+        },
+        {
+          "file": "internal/engine/basic_effect_choice.go",
+          "line": 77
+        },
+        {
+          "file": "internal/engine/skill_cancel_refund.go",
+          "line": 61
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 13
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/angel/angel_skill_fix_regression_test.go",
+        "internal/engine/test/config_alignment_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "angel_song",
+      "flow": [
+        "天使的回合开始前，若场上存在基础效果且能支付1点水晶类能量，响应技能列表提供天使之歌；这是回合限定技能。",
+        "天使选择发动后，处理器重新检查全场效果，实际扣除1点水晶类能量，再推入 basic_effect_pick。",
+        "天使选择要移除的具体基础效果；服务器以天使为来源移除，必要时插入天使羁绊选治疗目标。",
+        "恢复 TurnBeforeStart，继续该回合的中毒、虚弱等回合前处理，不直接跳到一般行动。"
+      ],
+      "choice_types": [
+        "basic_effect_pick"
+      ],
+      "payment_and_cancel": "初始可选响应可选择不发动，尚不扣费；确认发动时由 SpendCrystalLike 扣1点，允许红宝石替代水晶。进入效果列表后未声明取消策略，必须选效果；不得在扣费后人为提供免费返回按钮。成功执行计入本回合次数。",
+      "visibility": "发动、实际个人能量支出、移除目标和随后的治疗变化公开；不展示无关手牌。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 324
+        },
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 344
+        },
+        {
+          "file": "internal/engine/basic_effect_choice.go",
+          "line": 140
+        },
+        {
+          "file": "internal/engine/runtime/skill/trigger.go",
+          "line": 24
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/angel/angel_config_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "god_protection",
+      "flow": [
+        "我方将因法术伤害爆牌而损失士气时，在 morale_loss_check 检查天使是否拥有至少1点可用水晶类能量，非对应法术士气损失不提供此技能。",
+        "天使在可选响应列表决定是否发动；发动后进入 god_protection_x。",
+        "X为1至 min(本次待损失士气,可用水晶类能量)，界面显示实际X；wire option_index从0起，不能把索引0显示成不发动。",
+        "服务器重新验证当前待损失值，支付X点能量并将同一士气损失上下文减少X，最低为0。",
+        "弹出数值中断并继续原来的士气结算，公开显示最终实际士气损失；不把它画成抵消伤害摸牌或增加治疗。"
+      ],
+      "choice_types": [
+        "god_protection_x"
+      ],
+      "payment_and_cancel": "在初始响应选择不发动不扣费。X确认后由 ConsumeCrystalCost 扣X，允许红宝石替代；进入X提示后没有取消策略、没有X=0分支。无效/超过当前额度的X被拒绝，保持当前选择上下文。",
+      "visibility": "技能发起者、选择X、能量支出、我方士气实际变化公开；不泄露造成爆牌的其余手牌。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 376
+        },
+        {
+          "file": "internal/engine/player/angel/choices.go",
+          "line": 40
+        },
+        {
+          "file": "internal/engine/player/angel/choices.go",
+          "line": 78
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/angel/angel_config_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "angel_wall",
+      "flow": [
+        "天使在行动阶段选择绑定天使之墙的独有技手牌，并选择一个尚可接受圣盾效果的目标。",
+        "若客户端尚未随发动请求提供代价牌，服务器先用共享system_discard_cards收集技能费用牌；选齐后恢复UseSkill并重新校验，选牌本身尚未消费。",
+        "通用技能输入消费公开该牌，并将它放在目标面前，Mode=Effect、Effect=Shield，记录来源为天使；这张牌不是先进入弃牌堆再复制一张圣盾。",
+        "处理器输出天使之墙的来源和目标说明，场上圣盾成为持续标记；放置通知可按天使羁绊的独立事件规则触发治疗选择。",
+        "后续遭到攻击/魔弹时，由通用圣盾/拦截流程移除或忽略该效果；不在发动天使之墙时提前演出抵挡。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "消耗并放置1张对应独有牌，无额外能量费用。提交前可取消选牌/目标；成功放置后无撤销提示。目标重复效果由通用放置校验处理，不由前端另造叠盾规则。",
+      "visibility": "独有牌以场上效果牌公开展示，所有人可见圣盾及来源；天使的其余手牌保持隐藏。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 72
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 13
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 80
+        },
+        {
+          "file": "internal/engine/player/angel/skill_handlers.go",
+          "line": 419
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 13
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/angel/angel_config_regression_test.go"
+      ]
+    }
+  ]
+}

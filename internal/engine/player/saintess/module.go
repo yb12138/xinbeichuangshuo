@@ -30,6 +30,9 @@ func (h *FrostPrayerHandler) CanUse(ctx *model.Context) bool {
 	return card.Element == model.ElementWater || card.Name == "圣光"
 }
 
+// The player chooses the treatment recipient after this reaction opens.
+func (*FrostPrayerHandler) PublicActivationTargets(*model.Context) []string { return nil }
+
 func (h *FrostPrayerHandler) Execute(ctx *model.Context) error {
 	if ctx == nil || ctx.Game == nil || ctx.User == nil {
 		return fmt.Errorf("冰霜祷言上下文无效")

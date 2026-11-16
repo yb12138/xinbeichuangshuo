@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { AvailableSkill, Prompt } from '../types/game'
+import type { ClientActionRequest } from '../network/protocol'
 
-type SkillMode = 'none' | 'choosing_skill' | 'choosing_exclusive' | 'choosing_discard' | 'choosing_target'
+type SkillMode = 'none' | 'confirming_skill' | 'choosing_skill' | 'choosing_exclusive' | 'choosing_discard' | 'choosing_target'
 
 /** 提交前的选择快照：后端报错时恢复，玩家不用从头再来。 */
 type SubmissionSnapshot = {
@@ -16,6 +17,7 @@ type SubmissionSnapshot = {
   selectedHandIndexes: number[]
   selectedTargets: string[]
   promptCounterTarget: string
+  selectedActionTarget: string
   counterFlowStage: 'none' | 'card' | 'target'
 }
 
@@ -45,7 +47,13 @@ export const useInterruptStore = defineStore('interrupt', () => {
   // 已发出操作、还没等到 state_update / prompt / error 回包；期间不重新显示行动枢纽
   const isSubmitting = ref(false)
   // 我的提示被战斗链播放压住（gameplayMessageHandlers 的 prompt gate）；期间同样压住行动枢纽
-  const promptGated = ref(false)
+  const promptGate = ref<'event' | 'read' | null>(null)
+  const promptGated = computed(() => promptGate.value !== null)
+  const presentedPrompt = computed(() => promptGated.value ? null : currentPrompt.value)
+  const readingBeforeResponse = computed(() => promptGate.value === 'read')
+  const pendingRequest = ref<ClientActionRequest | null>(null)
+  const submissionTimedOut = ref(false)
+  const selectedActionTarget = ref('')
   let pendingSubmission: SubmissionSnapshot | null = null
   let submitTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -73,6 +81,7 @@ export const useInterruptStore = defineStore('interrupt', () => {
     actionMode.value = 'none'
     magicSubChoice.value = 'none'
     selectedHandIndexForAction.value = null
+    selectedActionTarget.value = ''
     skillMode.value = 'none'
     selectedSkill.value = null
     skillTargetIds.value = []
@@ -91,6 +100,7 @@ export const useInterruptStore = defineStore('interrupt', () => {
   }
 
   function setSelectedHandIndexForAction(cardIndex: number | null) {
+    if (selectedHandIndexForAction.value !== cardIndex) selectedActionTarget.value = ''
     selectedHandIndexForAction.value = cardIndex
   }
 
@@ -98,6 +108,7 @@ export const useInterruptStore = defineStore('interrupt', () => {
     actionMode.value = 'none'
     magicSubChoice.value = 'none'
     selectedHandIndexForAction.value = null
+    selectedActionTarget.value = ''
   }
 
   function setSkillMode(mode: SkillMode) {
@@ -146,14 +157,36 @@ export const useInterruptStore = defineStore('interrupt', () => {
   }
 
   function setPrompt(prompt: Prompt | null) {
-    // 提交中收到新提示 / 提示被收回：说明上一步已被服务器受理，残留的本地选择一并作废
-    const acknowledged = isSubmitting.value
+    const same = !!prompt?.prompt_id && prompt.prompt_id === currentPrompt.value?.prompt_id
     currentPrompt.value = prompt
+    if (same) return
+    const acknowledged = isSubmitting.value
     clearSelections()
-    if (prompt || acknowledged) {
-      clearActionState()
-    }
+    if (prompt || acknowledged) clearActionState()
     endSubmit()
+  }
+
+  function setSelectedActionTarget(playerId: string) {
+    selectedActionTarget.value = playerId
+  }
+
+  /** Keep UUID identity while the public UI continues to use display indexes. */
+  function reconcileCards(before: string[], after: string[]) {
+    const remap = (index: number) => after.indexOf(before[index] || '')
+    const remapMany = (indices: number[]) => indices.map(remap).filter(index => index >= 0)
+    if (selectedHandIndexForAction.value !== null) {
+      const next = remap(selectedHandIndexForAction.value)
+      selectedHandIndexForAction.value = next >= 0 ? next : null
+      if (next < 0) selectedActionTarget.value = ''
+    }
+    selectedHandIndexes.value = remapMany(selectedHandIndexes.value)
+    skillDiscardHandIndexes.value = remapMany(skillDiscardHandIndexes.value)
+    if (pendingSubmission) {
+      pendingSubmission.selectedHandIndexes = remapMany(pendingSubmission.selectedHandIndexes)
+      pendingSubmission.skillDiscardHandIndexes = remapMany(pendingSubmission.skillDiscardHandIndexes)
+      const index = pendingSubmission.selectedHandIndexForAction
+      pendingSubmission.selectedHandIndexForAction = index === null ? null : (remap(index) >= 0 ? remap(index) : null)
+    }
   }
 
   function setWaiting(playerId: string) {
@@ -186,9 +219,19 @@ export const useInterruptStore = defineStore('interrupt', () => {
     submitTimer = null
   }
 
+  function markSubmissionUncertain(message: string) {
+    clearSubmitTimer()
+    isSubmitting.value = false
+    submissionTimedOut.value = true
+    showError(message, 0)
+  }
+
   /** 发出操作前调用：记下当前选择并进入"提交中"。 */
   function beginSubmit() {
+    if (promptGated.value || isSubmitting.value || pendingRequest.value) return false
+    submissionTimedOut.value = false
     pendingSubmission = {
+      selectedActionTarget: selectedActionTarget.value,
       actionMode: actionMode.value,
       magicSubChoice: magicSubChoice.value,
       selectedHandIndexForAction: selectedHandIndexForAction.value,
@@ -205,8 +248,19 @@ export const useInterruptStore = defineStore('interrupt', () => {
     clearSubmitTimer()
     // 兜底：迟迟没有回包（断线、服务器静默受理）时只解除"提交中"，不改动当前选择
     submitTimer = setTimeout(() => {
-      submitTimer = null
-      endSubmit()
+      markSubmissionUncertain('尚未收到操作回执，请检查连接；可安全重试同一操作。')
+    }, SUBMIT_RESPONSE_TIMEOUT_MS)
+    return true
+  }
+
+  function resumeSubmission() {
+    if (!pendingRequest.value) return
+    clearSubmitTimer()
+    isSubmitting.value = true
+    submissionTimedOut.value = false
+    clearError()
+    submitTimer = setTimeout(() => {
+      markSubmissionUncertain('尚未收到操作回执，可安全重试同一操作。')
     }, SUBMIT_RESPONSE_TIMEOUT_MS)
   }
 
@@ -214,6 +268,8 @@ export const useInterruptStore = defineStore('interrupt', () => {
   function endSubmit() {
     clearSubmitTimer()
     isSubmitting.value = false
+    pendingRequest.value = null
+    submissionTimedOut.value = false
     pendingSubmission = null
   }
 
@@ -222,6 +278,7 @@ export const useInterruptStore = defineStore('interrupt', () => {
     const snap = pendingSubmission
     endSubmit()
     if (!snap) return false
+    selectedActionTarget.value = snap.selectedActionTarget
     actionMode.value = snap.actionMode
     magicSubChoice.value = snap.magicSubChoice
     selectedHandIndexForAction.value = snap.selectedHandIndexForAction
@@ -240,11 +297,13 @@ export const useInterruptStore = defineStore('interrupt', () => {
     return pendingSubmission !== null
   }
 
-  function setPromptGated(gated: boolean) {
-    promptGated.value = gated
+  function setPromptGated(gated: boolean, reason: 'event' | 'read' = 'event') {
+    promptGate.value = gated ? reason : null
   }
 
   function syncAfterStateUpdate() {
+    // Identified prompts are revoked/replaced explicitly; a broadcast snapshot is not an acknowledgement.
+    if (currentPrompt.value?.prompt_id || pendingRequest.value?.client_request_id) return
     // state_update means the previous prompt was accepted or superseded.
     // If a new prompt is needed, the server sends RequireAction right after
     // the fresh SyncState, so clearing here prevents stale controls sticking.
@@ -299,7 +358,7 @@ export const useInterruptStore = defineStore('interrupt', () => {
     clearError()
     clearSkillEffectToast()
     endSubmit()
-    promptGated.value = false
+    promptGate.value = null
   }
 
   return {
@@ -321,7 +380,16 @@ export const useInterruptStore = defineStore('interrupt', () => {
     skillDiscardHandIndexes,
     isSubmitting,
     promptGated,
+    presentedPrompt,
+    readingBeforeResponse,
+    pendingRequest,
+    submissionTimedOut,
+    selectedActionTarget,
+    setSelectedActionTarget,
+    reconcileCards,
     beginSubmit,
+    resumeSubmission,
+    markSubmissionUncertain,
     endSubmit,
     restoreSubmission,
     hasPendingSubmission,

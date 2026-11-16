@@ -71,6 +71,7 @@ func handleFrostPrayerChoice(rt engineplayer.ChoiceRuntime, selectionIndex int, 
 		return fmt.Errorf("目标不存在")
 	}
 
+	rt.ConfirmSkillTargets(user.ID, "frost_prayer", []string{targetID}, false)
 	rt.Heal(targetID, 1)
 	rt.Log(fmt.Sprintf("%s 的 [冰霜祷言] 生效：%s +1治疗", user.Name, target.Name))
 	rt.PopInterrupt()

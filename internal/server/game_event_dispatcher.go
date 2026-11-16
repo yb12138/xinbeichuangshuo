@@ -21,6 +21,9 @@ func (r *Room) OnGameEvent(event model.GameEvent) {
 		r.eventCause = nil
 		r.eventTrace = nil
 	}()
+	if r.tutorial != nil {
+		r.observeTutorial(event)
+	}
 	scheduledBot := r.dispatchGameEvent(event)
 	if event.Type != model.EventStateDelta {
 		r.broadcastPublicStateDelta(string(event.Type))
@@ -86,6 +89,7 @@ func (r *Room) handleAskInputGameEvent(event model.GameEvent) scheduledBotPrompt
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	prompt = r.identifyPrompt(prompt, event)
 	r.botPromptEpoch++
 	scheduledBot := scheduledBotPrompt{epoch: r.botPromptEpoch}
 
@@ -116,7 +120,7 @@ func (r *Room) handleAskInputGameEvent(event model.GameEvent) scheduledBotPrompt
 		}
 	}
 
-	r.broadcastTimeline(timeline.Payload{Type: "prompt", PlayerID: prompt.PlayerID, Message: prompt.Message})
+	r.broadcastTimeline(timeline.Payload{Type: "prompt", PlayerID: prompt.PlayerID, Message: "等待玩家完成决策"})
 
 	return scheduledBot
 }
@@ -126,7 +130,8 @@ func (r *Room) handleErrorGameEvent(event model.GameEvent) {
 }
 
 func (r *Room) handleGameEndGameEvent(event model.GameEvent) {
-	r.broadcastTimeline(timeline.Payload{Type: "game_end", Message: event.Message})
+	r.activePrompt = nil
+	r.broadcastTimeline(timeline.Payload{Type: "game_end", Message: event.Message, GameResult: r.currentGameResult()})
 }
 
 func (r *Room) handleCardRevealedGameEvent(event model.GameEvent) {
@@ -136,13 +141,15 @@ func (r *Room) handleCardRevealedGameEvent(event model.GameEvent) {
 	}
 	r.botIntel.ObserveCardRevealed(*payload)
 	r.broadcastTimeline(timeline.Payload{
-		Type:       "card_revealed",
-		PlayerID:   payload.PlayerID,
-		PlayerName: payload.PlayerName,
-		Cards:      payload.Cards,
-		ActionType: payload.ActionType,
-		Hidden:     payload.Hidden,
-		Trace:      event.Narrative,
+		Type:          "card_revealed",
+		EffectiveCard: payload.EffectiveCard,
+		TargetID:      payload.TargetID,
+		PlayerID:      payload.PlayerID,
+		PlayerName:    payload.PlayerName,
+		Cards:         payload.Cards,
+		ActionType:    payload.ActionType,
+		Hidden:        payload.Hidden,
+		Trace:         event.Narrative,
 	})
 }
 
@@ -177,12 +184,13 @@ func (r *Room) handleCombatCueGameEvent(event model.GameEvent) {
 		return
 	}
 	r.broadcastTimeline(timeline.Payload{
-		Type:       "combat_cue",
-		AttackerID: payload.AttackerID,
-		TargetID:   payload.TargetID,
-		Phase:      payload.Phase,
-		Cards:      cueCards(payload.Card),
-		Trace:      event.Narrative,
+		Type:          "combat_cue",
+		EffectiveCard: payload.EffectiveCard,
+		AttackerID:    payload.AttackerID,
+		TargetID:      payload.TargetID,
+		Phase:         payload.Phase,
+		Cards:         cueCards(payload.Card),
+		Trace:         event.Narrative,
 	})
 }
 
@@ -216,6 +224,7 @@ func (r *Room) handleSkillActivatedGameEvent(event model.GameEvent) {
 	}
 	r.broadcastTimeline(timeline.Payload{
 		Type:       "skill_activated",
+		Deltas:     timelineDeltasFromModel(payload.Grants),
 		PlayerID:   payload.PlayerID,
 		PlayerName: payload.PlayerName,
 		SkillID:    payload.SkillID,
@@ -262,16 +271,19 @@ func (r *Room) handleTimelineMarkerGameEvent(event model.GameEvent) {
 		return
 	}
 	r.broadcastTimeline(timeline.Payload{
-		Type:       "timeline_marker",
-		PlayerID:   payload.PlayerID,
-		PlayerName: payload.PlayerName,
-		ActionType: payload.ActionType,
-		SkillID:    payload.SkillID,
-		SkillName:  payload.SkillName,
-		EffectText: payload.EffectText,
-		Summary:    payload.Summary,
-		TargetIDs:  append([]string{}, payload.TargetIDs...),
-		Trace:      mergeNarrativeTrace(event.Narrative, payload),
+		Type:         "timeline_marker",
+		Reason:       payload.Reason,
+		GroupTargets: payload.GroupTargets,
+		Settlement:   payload.Settlement,
+		PlayerID:     payload.PlayerID,
+		PlayerName:   payload.PlayerName,
+		ActionType:   payload.ActionType,
+		SkillID:      payload.SkillID,
+		SkillName:    payload.SkillName,
+		EffectText:   payload.EffectText,
+		Summary:      payload.Summary,
+		TargetIDs:    append([]string{}, payload.TargetIDs...),
+		Trace:        mergeNarrativeTrace(event.Narrative, payload),
 	})
 }
 

@@ -18,17 +18,9 @@ func beforeActionPoisonHook(e *GameEngine, player *model.Player) bool {
 		if fc == nil || fc.Mode != model.FieldEffect || fc.Hook != model.FieldHookOnBeforeAction || fc.Effect != model.EffectPoison {
 			continue
 		}
-		allowCrimsonFaithHeal := fc.SourceID != "" && fc.SourceID == player.ID
-		e.AddPendingDamage(model.PendingDamage{
-			SourceID:              fc.SourceID,
-			TargetID:              player.ID,
-			Damage:                1,
-			DamageType:            "poison",
-			AllowCrimsonFaithHeal: allowCrimsonFaithHeal,
-		})
+		e.applyPoisonEffect(player, fc, nil)
 		player.RemoveFieldCard(fc)
 		e.State.DiscardPile = append(e.State.DiscardPile, fc.Card)
-		e.Log(fmt.Sprintf("[Effect] %s 受到中毒伤害", player.Name))
 		e.Log(fmt.Sprintf("[Field] %s 面前的【%s】触发效果并被弃置", player.Name, fc.Card.Name))
 		e.enterDamageResolution(model.TurnStageBeforeAction)
 		return true

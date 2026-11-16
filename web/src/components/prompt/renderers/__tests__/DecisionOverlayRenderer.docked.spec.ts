@@ -18,13 +18,14 @@ const baseProps = {
 }
 
 describe('DecisionOverlayRenderer (docked)', () => {
-  it('renders option cards with a hand-count preview and only submits on 确认', async () => {
+  it('keeps draw and discard totals pending and only submits on 确认', async () => {
     const { emitted } = render(DecisionOverlayRenderer, {
       props: baseProps,
       global: { provide: { [DECISION_DOCKED as symbol]: true } },
     })
-    expect(screen.getByText('手牌 4 → 5')).toBeTruthy()
-    expect(screen.getByText('手牌 4 → 3')).toBeTruthy()
+    expect(screen.getByText('实际摸牌待结算')).toBeTruthy()
+    expect(screen.getByText('按提示选弃，实际结果以结算为准')).toBeTruthy()
+    expect(screen.queryByText(/手牌 4 →/)).toBeNull()
     const confirm = screen.getByTestId('decision-confirm-btn') as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
 

@@ -16,7 +16,7 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 

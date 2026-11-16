@@ -2,6 +2,7 @@ import { test, expect } from '../../../fixtures/protocolHarness.fixture';
 import {
   soulLinkScenario,
   soulLinkTargetPrompt,
+  soulLinkStartupPrompt,
   SS_PLAYER_ID,
   ALLY_PLAYER_ID,
   ALLY_2_PLAYER_ID,
@@ -13,13 +14,9 @@ test.describe('soulSorcerer soulLink protocol harness', () => {
     await protocolHarness.bootGame(soulLinkScenario({ blue_soul: 1, yellow_soul: 1 }));
 
     // Click skill button (startup skill)
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${SS_SOUL_LINK_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: SS_SOUL_LINK_SKILL_ID,
-    });
+    await protocolHarness.pushServerMessage(soulLinkStartupPrompt());
+    await page.getByTestId('decision-confirm-btn').click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
 
     // Target selection (target_picker - click ally player area, auto-submit)
     await protocolHarness.pushServerMessage(soulLinkTargetPrompt());
@@ -33,13 +30,9 @@ test.describe('soulSorcerer soulLink protocol harness', () => {
 
   test('activate soulLink and select second ally', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(soulLinkScenario({ blue_soul: 2, yellow_soul: 2 }));
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-    await page.getByTestId(`skill-${SS_SOUL_LINK_SKILL_ID}`).click();
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: SS_SOUL_LINK_SKILL_ID,
-    });
+    await protocolHarness.pushServerMessage(soulLinkStartupPrompt());
+    await page.getByTestId('decision-confirm-btn').click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
 
     await protocolHarness.pushServerMessage(soulLinkTargetPrompt());
     // Click second ally

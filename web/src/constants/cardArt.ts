@@ -15,6 +15,10 @@ const CARD_IMAGE_PINYIN_MAP: Record<string, string> = {
   中毒: 'zhongDu'
 }
 
+export function hasPrintedCardArt(card: Card): boolean {
+  return Object.prototype.hasOwnProperty.call(CARD_IMAGE_PINYIN_MAP, card.name)
+}
+
 function fallbackPinyinByCard(card: Card): string {
   if (card.type === 'Attack') {
     if (card.name.includes('暗')) return 'anMie'

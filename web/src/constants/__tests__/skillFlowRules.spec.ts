@@ -49,10 +49,10 @@ describe('skillFlowRules', () => {
     expect(skillTargetBounds(skill({ min_targets: 1, max_targets: 3 }))).toEqual({ min: 1, max: 3 })
   })
 
-  it('toggles already-selected targets off and replaces the oldest when full', () => {
+  it('toggles selections and preserves a full multi-target choice', () => {
     expect(nextSkillTargets(['a', 'b'], 'a', 3)).toEqual(['b'])
     expect(nextSkillTargets(['a'], 'b', 3)).toEqual(['a', 'b'])
-    expect(nextSkillTargets(['a', 'b'], 'c', 2)).toEqual(['b', 'c'])
+    expect(nextSkillTargets(['a', 'b'], 'c', 2)).toEqual(['a', 'b'])
     expect(nextSkillTargets(['a'], 'b', 1)).toEqual(['b'])
     expect(nextSkillTargets(['a'], 'a', 1)).toEqual([])
   })

@@ -1,3 +1,5 @@
+import { tutorialRoomURL, tutorialDestination } from '../constants/tutorial'
+import { useBattleRecordStore } from '../stores/battleRecord.store'
 import { useInterruptStore } from '../stores/interrupt.store'
 import { useSessionStore } from '../stores/session.store'
 import { useSnapshotStore } from '../stores/snapshot.store'
@@ -98,14 +100,16 @@ export function useWebSocket() {
   function handleProtocolError(payload: ProtocolErrorPayload) {
     const message = payload.message || '服务器协议错误'
     interruptStore.showError(message)
-    recoverFromRejectedSubmission(interruptStore, message, payload.code || 'unknown')
+    if (!interruptStore.pendingRequest?.client_request_id) recoverFromRejectedSubmission(interruptStore, message, payload.code || 'unknown')
     battleReviewStore.addLog(`[WS][ProtocolError] ${payload.code || 'unknown'}: ${message}`)
   }
 
   routeMessage = (msg: RoutedWsMessage) => {
     routeWsMessage(msg, {
+      onBattleTurn: page => { if (page.match_id === sessionStore.matchId) useBattleRecordStore().receivePage(page, !!page.restore) },
       onRoomEvent: roomHandlers.handleRoomEvent,
       onSyncState: gameplayHandlers.handleSyncState,
+      onActionResult: gameplayHandlers.handleActionResult,
       onRequireAction: gameplayHandlers.handleRequireAction,
       onNotifyTimeline: gameplayHandlers.handleNotifyTimeline,
       onProtocolError: handleProtocolError,
@@ -133,6 +137,15 @@ export function useWebSocket() {
     }
   }
   return {
+    leaveTutorial(destination: 'quick' | 'lobby') {
+      tutorialDestination.value = destination
+      tutorialRoomURL('')
+      commandClient.dissolveRoom()
+      connectionClient.disconnect()
+    },
+    readBattleTurn(turn: number) {
+      if (connectionClient.isTransportOpen() && sessionStore.matchId) connectionClient.sendEnvelope({Cmd:'ReadBattleTurn',Data:{match_id:sessionStore.matchId,turn_id:turn}})
+    },
     connect: connectionClient.connect,
     disconnect: connectionClient.disconnect,
     ...commandClient,

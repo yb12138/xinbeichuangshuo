@@ -1,0 +1,163 @@
+{
+  "role_id": "blade_master",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "wind_fury",
+      "flow": [
+        "风之剑圣的主动攻击行动结束时检查；应战攻击不触发，本回合已经发动过风怒追击不再提供。",
+        "必须仍持有至少1张风系攻击牌，服务端才把风怒追击放入本人的可选响应技能列表。",
+        "确认发动后向本人待行动队列追加1次仅限风系的攻击行动；来源标记为风怒追击。",
+        "原行动的结算和其他同窗口响应先完成，再进入额外行动选择，只高亮符合风系限制的攻击牌。若不发动，应保留疾风技/剑影已产生的其他额外行动。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无需额外能量或弃牌，确认时计入每回合一次的次数。初始响应可不发动且不消耗次数；取消此响应不能把既有额外行动一起清空。额外攻击真正打出时才消耗所选攻击牌。",
+      "visibility": "技能触发、获得风系额外攻击和最终公开打出的牌公开；能提供此响应只表示存在合法风系攻击，不展示未出的手牌。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 18
+        },
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 48
+        },
+        {
+          "file": "internal/engine/runtime/skill/trigger.go",
+          "line": 24
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blade_master/blademaster_response_regression_test.go",
+        "internal/engine/player/blade_master/extra_action_cannot_act_test.go"
+      ]
+    },
+    {
+      "skill_id": "holy_sword",
+      "flow": [
+        "在风之剑圣主动攻击宣言时，用 AttackCount+1 判断是否为本行动阶段第3次主动攻击；应战攻击排除。",
+        "第3次攻击自动设置 ForceHit，由服务端拦截策略直接进入命中，不能让目标再用普通应战或圣光/圣盾抵挡。",
+        "同一第3次攻击的行动结束后，TimingPostActionEnd hook再推入 InterruptHolySwordDraw；法术行动结束即使AttackCount仍为3也不触发。",
+        "剑圣选择X=0至3；X=0不摸不弃并恢复额外行动阶段。X>0先进行非伤害摸X张，然后进入 system_discard_cards 强制弃X张。",
+        "处理完成后继续待伤害/额外行动；数字步骤与弃牌步骤不能重复计为第4次攻击，也不能把非伤害摸牌放进治疗抵伤窗口。"
+      ],
+      "choice_types": [
+        "holy_sword_draw",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "强制命中被动不另收费用。后续数字只接受Select，无取消命令，X=0是正式的不摸不弃分支；选X>0后已摸的牌不能撤销，必须按共享弃牌提示交足X张。",
+      "visibility": "第3次攻击计数、强制命中、所选X及摸弃数量公开；新摸牌内容仅本人可见，弃牌是否公开依共享弃牌流程和技能触发规则，不提前亮出整手。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 56
+        },
+        {
+          "file": "internal/engine/player/blade_master/interrupt.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/player/blade_master/interrupt.go",
+          "line": 56
+        },
+        {
+          "file": "internal/engine/player/blade_master/interrupt.go",
+          "line": 80
+        },
+        {
+          "file": "internal/engine/player/blade_master/module.go",
+          "line": 11
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blade_master/holy_sword_regression_test.go",
+        "internal/engine/player/blade_master/skill_fix_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "sword_shadow",
+      "flow": [
+        "剑圣的主动攻击行动结束后，若本回合还没发动剑影且可以支付1点水晶类能量，在本人的可选响应列表提供剑影；应战攻击不提供。",
+        "剑圣选择发动或不发动；同窗口有风怒追击等其他技能时，分别依响应队列处理，不能合并成一次必选二选一。",
+        "确认发动时实际支付1点水晶类能量，追加1次无元素限制的攻击行动，并计入本回合限定次数。",
+        "原窗口结算完成后再由剑圣选择额外攻击牌/合法目标，公开行动链将这次攻击的来源标为剑影。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "响应列表中的不发动不扣费也不计次。执行SpendCrystalLike时才扣1点，允许红宝石替代；已追加额外行动后不能免费取消本次技能来回收能量。",
+      "visibility": "个人能量支出、剑影触发和额外行动公开；具体手牌在额外攻击打出前保持隐藏。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 76
+        },
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 98
+        },
+        {
+          "file": "internal/engine/runtime/skill/executor.go",
+          "line": 26
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blade_master/blademaster_response_regression_test.go",
+        "internal/engine/player/blade_master/crystal_substitute_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "gale_skill",
+      "flow": [
+        "剑圣把绑定疾风技的独有攻击牌作为主动攻击打出；通用独有牌匹配门禁确认绑定。",
+        "在该次主动攻击的宣言窗口自动追加1次无元素限制的攻击行动，时点不是命中后或行动结束后。",
+        "当前攻击继续响应/伤害流程，无论是否命中，已生成的额外行动都应保留；应战打出同牌不触发疾风技。",
+        "之后真正进入额外行动时再选择新攻击牌及目标，不能让获得动作本身立即自动替玩家打牌。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无额外能量消耗，只支付原攻击牌。独有响应为强制执行，没有技能取消提示；客户端取消其他可选响应时不得清掉疾风技已追加的动作。",
+      "visibility": "独有攻击牌及追加动作公开，后续未打出的牌内容保密。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 111
+        },
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 121
+        },
+        {
+          "file": "internal/engine/runtime/skill/eligibility.go",
+          "line": 162
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blade_master/skill_fix_regression_test.go",
+        "internal/engine/player/blade_master/blademaster_response_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "gale_slash",
+      "flow": [
+        "剑圣作为主动攻击打出绑定列风技的牌，宣言时检查目标面前是否存在圣盾；应战牌不触发。",
+        "存在圣盾时，自动给本次攻击设置 Unrespondable 与 IgnoreHolyShield 标签。",
+        "目标响应界面应明确无法应战、无视圣盾，但仍按服务器合法牌列表保留圣光抵挡；列风技不是强制命中。",
+        "目标若未使用合法圣光则继续承受和治疗流程；圣盾被忽略不等于在宣言时自动销毁该场牌。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "随原独有攻击牌自动发动，无额外费用、无可取消的技能步骤。目标的响应选择权遵从拦截后的实际合法选项。",
+      "visibility": "公开攻击牌、目标既有圣盾及本次拦截标签公开；不向攻击方展示目标手中是否有圣光的牌面或UUID。",
+      "source_refs": [
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 129
+        },
+        {
+          "file": "internal/engine/player/blade_master/skill_handlers.go",
+          "line": 146
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blade_master/blademaster_response_regression_test.go"
+      ]
+    }
+  ]
+}

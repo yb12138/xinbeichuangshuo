@@ -231,7 +231,7 @@ describe('GameBoard target picker', () => {
     submitUseSkillMock.mockReset()
   })
 
-  it('selects target picker options by target_id instead of player names or labels', async () => {
+  it('selects target picker IDs without submitting before confirmation', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
 
@@ -254,7 +254,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -263,7 +262,8 @@ describe('GameBoard target picker', () => {
 
     await userEvent.click(screen.getByTestId('player-area-p3'))
 
-    expect(submitSelectMock).toHaveBeenCalledWith([1])
+    expect(useInterruptStore().selectedTargets).toEqual(['p3'])
+    expect(submitSelectMock).not.toHaveBeenCalled()
   })
 
   it('shows seal prompt and icon on the target player anchor', () => {
@@ -306,7 +306,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -355,7 +354,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -429,7 +427,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -478,7 +475,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -571,7 +567,6 @@ describe('GameBoard target picker', () => {
           ActionPanel: true,
           BattleZone: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -625,7 +620,6 @@ describe('GameBoard target picker', () => {
           ActionPanel: true,
           BattleZone: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -686,7 +680,6 @@ describe('GameBoard target picker', () => {
           ActionPanel: true,
           BattleZone: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -756,7 +749,6 @@ describe('GameBoard target picker', () => {
           ActionPanel: true,
           BattleZone: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -821,7 +813,6 @@ describe('GameBoard target picker', () => {
           ActionPanel: true,
           BattleZone: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -868,7 +859,6 @@ describe('GameBoard target picker', () => {
           ActionPanel: true,
           BattleZone: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -908,7 +898,6 @@ describe('GameBoard target picker', () => {
           ActionPanel: true,
           BattleZone: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -947,7 +936,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -982,7 +970,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -1017,7 +1004,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -1059,7 +1045,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },
@@ -1116,12 +1101,13 @@ describe('GameBoard target picker', () => {
     render(GameBoard, {
       global: {
         plugins: [pinia],
-        stubs: { PlayerArea: PlayerAreaStub, ActionPanel: true, BattleZone: true, CardComponent: true, SkillDetailModal: true, VfxLayer: true, ActionTimeline: true, StatusEffectIcon: true },
+        stubs: { PlayerArea: PlayerAreaStub, ActionPanel: true, BattleZone: true, CardComponent: true, SkillDetailModal: true, ActionTimeline: true, StatusEffectIcon: true },
       },
     })
 
     const strip = screen.getByTestId('my-status-strip')
     expect(strip.classList.contains('my-status-strip--in-form')).toBe(true)
+    expect(strip.querySelector('.my-status-portrait')).toHaveAttribute('src', '/characters/forms/holy_bow_holy_glory_form.webp')
     const chips = screen.getByTestId('my-status-chips')
     expect(chips.textContent).toContain('圣煌形态')
     expect(chips.querySelector('[data-mark-key="hb_faith"]')?.textContent).toContain('3')
@@ -1166,7 +1152,6 @@ describe('GameBoard target picker', () => {
           BattleZone: true,
           CardComponent: true,
           SkillDetailModal: true,
-          VfxLayer: true,
           ActionTimeline: true,
           StatusEffectIcon: true,
         },

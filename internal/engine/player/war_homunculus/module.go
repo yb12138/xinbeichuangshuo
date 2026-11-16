@@ -11,8 +11,10 @@ import (
 // RoleEntry 导出角色统一入口定义。
 func RoleEntry() player.RoleEntry {
 	return player.RoleEntry{
-		ID:       "war_homunculus",
-		Defaults: ApplyDefaults,
+		ID:                   "war_homunculus",
+		Defaults:             ApplyDefaults,
+		OpeningResourceSkill: "hom_battle_pattern",
+		OpeningResourceToken: "hom_war_rune",
 		HandLimit: player.HandLimitRuleFuncs{
 			Modifier: func(p *model.Player, current int) int {
 				if player.HasForm(p, model.FormWarHomunculusBurst) {

@@ -17,13 +17,13 @@ export function useInteractionController() {
   const snapshotStore = useSnapshotStore()
   const actions = useSubmitAction()
 
-  const prompt = computed(() => interruptStore.currentPrompt)
+  const prompt = computed(() => interruptStore.presentedPrompt)
   const myPlayerId = computed(() => sessionStore.myPlayerId)
   const playerViews = computed(() => snapshotStore.players)
   const selectedExtractIndices = ref<number[]>([])
   const selectedInlineCardIDs = ref<string[]>([])
 
-  watch(() => prompt.value, () => {
+  watch(() => prompt.value?.prompt_id || prompt.value, () => {
     interruptStore.setPromptCounterTarget('')
     selectedExtractIndices.value = []
     selectedInlineCardIDs.value = []

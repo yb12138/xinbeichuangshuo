@@ -88,7 +88,8 @@ func TestBlazeWitchPainLink_ConsumesCrystalOnceAndQueuesDiscardToThree(t *testin
 }
 
 func TestBlazeWitchManaInversion_UsesPromptFlow(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	obs := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(obs)
 	if err := game.AddPlayer("p1", "Blaze", "blaze_witch", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +97,10 @@ func TestBlazeWitchManaInversion_UsesPromptFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := game.AddPlayer("p3", "Second opponent", "hero", model.BlueCamp); err != nil {
+		t.Fatal(err)
+	}
+	game.State.Deck = rules.InitDeck()
 	p1 := game.State.Players["p1"]
 	p2 := game.State.Players["p2"]
 	p1.IsActive = true
@@ -148,7 +153,19 @@ func TestBlazeWitchManaInversion_UsesPromptFlow(t *testing.T) {
 		t.Fatalf("expected mana inversion X to equal selected card count 2, got %d", got)
 	}
 
-	if err := game.HandleInterruptAction(model.PlayerAction{Type: model.CmdSelect, PlayerID: "p1", Selections: []int{0}}); err != nil {
+	// The damage source is p2. Choose a different legal opponent for the actual spell.
+	target := game.State.Players["p3"]
+	targetIndex := -1
+	for index, option := range game.BuildChoicePrompt().Options {
+		if option.TargetID == target.ID {
+			targetIndex = index
+			break
+		}
+	}
+	if targetIndex < 0 {
+		t.Fatal("the other opponent should be a legal mana inversion target")
+	}
+	if err := game.HandleInterruptAction(model.PlayerAction{Type: model.CmdSelect, PlayerID: p1.ID, Selections: []int{targetIndex}}); err != nil {
 		t.Fatalf("choose mana inversion target failed: %v", err)
 	}
 	if got := len(p1.Hand); got != 1 {
@@ -156,6 +173,26 @@ func TestBlazeWitchManaInversion_UsesPromptFlow(t *testing.T) {
 	}
 	if len(game.State.PendingDamageQueue) == 0 {
 		t.Fatalf("expected mana inversion to queue target damage")
+	}
+	testutils.RequireSingleSkillActivation(t, obs, "bw_mana_inversion", p1.ID)
+	game.Drive()
+	impacts := 0
+	for _, event := range obs.Events {
+		if event.Cause == nil || event.Cause.SkillID != "bw_mana_inversion" || event.DamageDealt == nil {
+			continue
+		}
+		hit := event.DamageDealt
+		if event.Cause.OwnerID != p1.ID || hit.SourceID != p1.ID || hit.TargetID != target.ID ||
+			hit.Damage != 1 || hit.DamageType != string(model.MagicAttack) {
+			t.Fatalf("incorrect spell impact: cause=%+v, damage=%+v", event.Cause, hit)
+		}
+		impacts++
+	}
+	if impacts != 1 {
+		t.Fatalf("expected one mana inversion impact on the chosen opponent, got %d", impacts)
+	}
+	if len(target.Hand) != 1 || len(p2.Hand) != 0 || p1.Crystal != 0 {
+		t.Fatalf("expected the chosen opponent to take one magic damage after payment; target hand=%d, source hand=%d, crystal=%d", len(target.Hand), len(p2.Hand), p1.Crystal)
 	}
 }
 

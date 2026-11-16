@@ -38,6 +38,14 @@ describe('skillResult', () => {
     expect(result.effects.every((e) => e.targetId === undefined)).toBe(true)
   })
 
+  it('reviews the real hand limit and remaining bonus after partial consumption', () => {
+    const result = skillResult(node({ deltas: [
+      { type: 'max_hand', target_user_id: 'p2', before: 6, after: 4, value: -2 },
+      { type: 'token', field: 'indicator:ml_fullness_next_attack_bonus', target_user_id: 'p1', before: 3, after: 1, value: -2 },
+    ] }))
+    expect(result.effects).toMatchObject([{ text: '手牌上限 6 → 4', targetId: 'p2' }, { text: '下击加伤 +1' }])
+  })
+
   it('nets repeated changes and drops zero results', () => {
     const result = skillResult(
       node({

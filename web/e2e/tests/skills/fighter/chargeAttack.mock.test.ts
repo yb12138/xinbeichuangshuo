@@ -10,9 +10,9 @@ test.describe('fighter charge attack protocol harness', () => {
 
     // 后端实际下发的是 choose_skill 入口（buildResponseSkillPrompt），不是独立 confirm。
     await protocolHarness.pushServerMessage(chargeAttackConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -25,9 +25,9 @@ test.describe('fighter charge attack protocol harness', () => {
     await protocolHarness.bootGame(chargeAttackScenario({ qi: 2 }));
 
     await protocolHarness.pushServerMessage(chargeAttackConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('prompt-option-skip')
       .click();
     await protocolHarness.expectSubmitAction({

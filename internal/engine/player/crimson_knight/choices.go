@@ -281,12 +281,13 @@ func buildCrimsonKnightBloodyPrayerSplitPrompt(rt engineplayer.ChoiceRuntime, pl
 		{ID: selected[1], Label: fmt.Sprintf("%s（治疗:%d）", second.Name, second.Heal), TargetID: selected[1]},
 	}
 	return &model.Prompt{
-		Type:     model.PromptConfirm,
-		PlayerID: playerID,
-		Message:  fmt.Sprintf("【血腥祷言】请选择治疗分配：所有人加起来的治疗点数必须等于 %d", xValue),
-		Options:  options,
-		Min:      2,
-		Max:      2,
+		Type:            model.PromptConfirm,
+		PlayerID:        playerID,
+		Message:         fmt.Sprintf("【血腥祷言】请选择治疗分配：所有人加起来的治疗点数必须等于 %d", xValue),
+		ResponseContext: &model.ResponseContext{Kind: "allocation", AllocationTotal: bloodyPrayerInt(xValue), AllocationExact: true, AllocationMin: bloodyPrayerInt(1), AllocationMax: bloodyPrayerInt(xValue - 1)},
+		Options:         options,
+		Min:             2,
+		Max:             2,
 		Presentation: &model.PromptPresentation{
 			Kind:        model.PresentationNumeric,
 			Layout:      "blood_prayer_allocate",
@@ -344,13 +345,16 @@ func resolveCrimsonKnightBloodyPrayer(rt engineplayer.ChoiceRuntime, user *model
 		return fmt.Errorf("治疗不足，无法结算血腥祷言")
 	}
 
-	user.Heal -= x
+	var recipients []string
 	for _, pid := range rt.GetPlayerOrder() {
-		amt := allocations[pid]
-		if amt <= 0 {
-			continue
+		if allocations[pid] > 0 {
+			recipients = append(recipients, pid)
 		}
-		rt.Heal(pid, amt)
+	}
+	rt.ConfirmSkillTargets(user.ID, "crk_bloody_prayer", recipients, len(recipients) > 1)
+	user.Heal -= x
+	for _, pid := range recipients {
+		rt.Heal(pid, allocations[pid])
 	}
 	rt.AddPendingDamage(model.PendingDamage{
 		SourceID:              user.ID,
@@ -397,3 +401,5 @@ func dedupeNonEmptyIDs(ids []string) []string {
 	}
 	return result
 }
+
+func bloodyPrayerInt(v int) *int { return &v }

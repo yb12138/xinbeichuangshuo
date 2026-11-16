@@ -40,7 +40,7 @@ const emit = defineEmits<{
   min-height: 18px;
   padding: 0 4px;
   text-align: center;
-  color: rgba(199, 219, 237, 0.88);
+  color: var(--sc-muted);
   font-size: 11px;
   line-height: 1.35;
   letter-spacing: 0.01em;

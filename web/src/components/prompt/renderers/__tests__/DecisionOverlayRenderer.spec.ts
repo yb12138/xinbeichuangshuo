@@ -57,6 +57,8 @@ describe('DecisionOverlayRenderer', () => {
     })
 
     await user.click(screen.getByTestId('numeric-option-2'))
+    expect(emitted('select')).toBeUndefined()
+    await user.click(screen.getByTestId('decision-confirm-btn'))
 
     expect(emitted('select')).toEqual([['2']])
   })
@@ -112,6 +114,18 @@ describe('DecisionOverlayRenderer', () => {
 
     await user.click(screen.getByTestId('numeric-option-1'))
 
+    expect(emitted('select')).toBeUndefined()
+  })
+
+  it('invalidates a numeric draft if the selected option becomes unavailable', async () => {
+    const user = userEvent.setup()
+    const options = [{ id: '0', label: '使用0点', buttonLabel: '0' }, { id: '1', label: '使用1点', buttonLabel: '1' }]
+    const { emitted, rerender } = render(DecisionOverlayRenderer, { props: { ...baseProps(), mode: 'numeric', options } })
+    await user.click(screen.getByTestId('numeric-option-1'))
+    expect(screen.getByTestId('decision-confirm-btn')).toBeEnabled()
+    await rerender({ options: [options[0]!, { ...options[1]!, disabled: true }] })
+    expect(screen.getByTestId('decision-confirm-btn')).toBeDisabled()
+    await user.click(screen.getByTestId('decision-confirm-btn'))
     expect(emitted('select')).toBeUndefined()
   })
 

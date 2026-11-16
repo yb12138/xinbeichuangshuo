@@ -1,0 +1,394 @@
+{
+  "role_id": "beast_samurai",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "bs_beast_return",
+      "flow": [
+        "他人对自己造成法术伤害时可响应，选择合法X兽魂",
+        "移除X后本人选弃X牌",
+        "再将决策交给原来源角色选弃1牌",
+        "其弃法术牌则返还1兽魂，恢复原伤害"
+      ],
+      "choice_types": [
+        "bs_beast_return_self_discard",
+        "bs_beast_return_source_discard",
+        "bs_beast_return_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2317
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/module.go",
+          "line": 61
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/beast_samurai/beast_samurai_regression_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bs_beast_return_self_discard",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bs_beast_return_source_discard",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bs_beast_return_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bs_beast_soul_alert",
+      "flow": [
+        "其他角色横置的效果结算完成后可响应",
+        "移除1兽魂并进入居合形态",
+        "由实际横置角色本人选择并展示弃1张牌",
+        "其弃法术牌时再增加兽魂；回到原姿态变化父流程"
+      ],
+      "choice_types": [
+        "bs_alert_source_discard",
+        "bs_alert_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2308
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/module.go",
+          "line": 60
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/beast_samurai/beast_samurai_regression_test.go",
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go"
+      ],
+      "timing": [
+        "system.orientation_changed"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bs_alert_source_discard",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bs_alert_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bs_beast_soul_will",
+      "flow": [
+        "每次移除兽魂时自动按实际移除数增加残心",
+        "普通形态主动攻击命中时兽魂+1至上限",
+        "两个触发分开归属各自事件，不新增操作"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2298
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 60,
+          "symbol": "starcup-engine/internal/engine/player/beast_samurai.postAttackHitHook"
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/module.go",
+          "line": 24
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 86
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/beast_samurai/beast_samurai_skill_activated_test.go"
+      ],
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "bs_iaijutsu_style",
+      "flow": [
+        "确认宝石费用并无视通常兽魂上限增加1兽魂",
+        "选择摸1或本人选弃1",
+        "原已居合则残心+1；原普通则横置进入居合",
+        "摸牌的爆牌先处理完再继续"
+      ],
+      "choice_types": [
+        "bs_iaijutsu_style_discard",
+        "bs_iaijutsu_style_mode"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2337
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/module.go",
+          "line": 63
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/beast_samurai/beast_samurai_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bs_iaijutsu_style_discard",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bs_iaijutsu_style_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bs_one_strike_no_thought",
+      "flow": [
+        "主动攻击行动结束且残心足4时可发动",
+        "确认移除4残心并生成额外攻击",
+        "挂载下次主动攻击无视圣盾/圣光及技命格强制命中规则",
+        "下一击使用并消耗挂载，不把该次额外攻击画成新回合"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2289
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/module.go",
+          "line": 58
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/beast_samurai/beast_samurai_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "bs_reversal_iaijutsu",
+      "flow": [
+        "居合形态下攻击手牌<4的对手前选择可移除X兽魂",
+        "确认移除X并增加对应残心，挂载本次攻击命中替代",
+        "未命中正常结束；命中则伤害归零，目标本人弃X+2张（不足则弃现有）",
+        "弃置不足X+2时另结算敌方士气-1，不播放伤害摸牌"
+      ],
+      "choice_types": [
+        "bs_reversal_target_discard",
+        "bs_reversal_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2327
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/module.go",
+          "line": 62
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/beast_samurai/beast_samurai_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bs_reversal_target_discard",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bs_reversal_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bs_warrior_zanshin",
+      "flow": [
+        "己方主动攻击行动结束且非应战时检查回合限定",
+        "残心+1至上限",
+        "更新计数后继续行动结束响应"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2279
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/module.go",
+          "line": 57
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/beast_samurai/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {
+    "bs_alert_target": "历史任意目标选择步骤：当前兽魂警戒自动选择触发其横置的来源，直接要求该角色弃牌；现有回归明确不出现bs_alert_target"
+  }
+}

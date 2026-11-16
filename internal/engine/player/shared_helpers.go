@@ -364,7 +364,7 @@ func GetCardIndicesByElement(p *model.Player, element model.Element) []int {
 // SkillActivationNotifier 能发出 skill_activated 事件的运行时
 // （model.IGameEngine / ChoiceRuntime / HookRuntime 均满足）。
 type SkillActivationNotifier interface {
-	NotifySkillActivated(playerID, skillID, skillName, effectText string, targetIDs []string)
+	NotifySkillActivatedBy(ownerID, playerID, skillID, skillName, effectText string, targetIDs []string)
 }
 
 // NotifySkillActivated 为绕过技能执行器的被动/钩子/选择结算技能补发 skill_activated 事件，
@@ -385,7 +385,7 @@ func NotifySkillActivated(rt SkillActivationNotifier, owner *model.Player, activ
 	}
 	for _, def := range owner.Character.Skills {
 		if def.ID == skillID {
-			rt.NotifySkillActivated(activatorID, def.ID, def.Title, def.Description, runtimeutil.DedupeIDs(targetIDs))
+			rt.NotifySkillActivatedBy(owner.ID, activatorID, def.ID, def.Title, def.Description, runtimeutil.DedupeIDs(targetIDs))
 			return
 		}
 	}

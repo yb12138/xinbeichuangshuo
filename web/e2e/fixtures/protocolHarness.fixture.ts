@@ -181,11 +181,26 @@ async function getRecordedMessages(page: Page): Promise<RecordedClientMessage[]>
   });
 }
 
+/** Complete the explicit commit gesture after the test has made its choices.
+ * This never chooses a card, target, amount, branch or skip option. Assertions
+ * below still compare the exact outgoing command with the existing expectation.
+ */
+async function confirmSelectedDraft(page: Page) {
+  for (const id of ['skill-activation-confirm', 'skill-target-confirm-btn', 'skill-discard-confirm-btn', 'action-commit-confirm', 'counter-flow-confirm', 'decision-confirm-btn', 'prompt-confirm-btn']) {
+    const button = page.getByTestId(id);
+    if (await button.isVisible() && await button.isEnabled()) {
+      await button.click();
+      return;
+    }
+  }
+}
+
 export const test = base.extend<{
   protocolHarness: ProtocolHarness;
 }>({
   protocolHarness: async ({ page }, use) => {
     let installed = false;
+    let consumedSubmitCount = 0;
 
     const ensureInstalled = async () => {
       if (installed) return;
@@ -194,6 +209,10 @@ export const test = base.extend<{
     };
 
     const pushServerMessage = async (message: WsMessage) => {
+      // Older scenarios start a skill and then provide its server continuation.
+      // The approved interaction now commits that activation explicitly first.
+      const activation = page.getByTestId('skill-activation-confirm');
+      if (await activation.isVisible() && await activation.isEnabled()) await activation.click();
       await page.evaluate((serverMessage) => {
         (window as any).__E2E_WS__.pushServerMessage(serverMessage);
       }, message);
@@ -226,20 +245,34 @@ export const test = base.extend<{
     ): Promise<ClientActionRequest> => {
       let matched: ClientActionRequest | null = null;
       await expect.poll(async () => {
-        const records = await getRecordedMessages(page);
+        let records = await getRecordedMessages(page);
+        let submits = records.filter(record => record.message.Cmd === 'SubmitAction');
+        const alreadySent = submits.length > consumedSubmitCount ? submits.at(-1)?.message.Data as ClientActionRequest | undefined : undefined;
+        if (alreadySent && submitActionMatches(alreadySent, expected)) {
+          matched = alreadySent;
+          consumedSubmitCount = submits.length;
+          return true;
+        }
+        await confirmSelectedDraft(page);
+        records = await getRecordedMessages(page);
         const submitMessages = records
           .map((record) => record.message)
           .filter((message) => message.Cmd === 'SubmitAction');
+        if (submitMessages.length <= consumedSubmitCount) return false;
         const latest = submitMessages.at(-1);
         if (!latest) return false;
         const data = latest.Data as ClientActionRequest;
         if (!submitActionMatches(data, expected)) return false;
         matched = data;
+        consumedSubmitCount = submitMessages.length;
         return true;
       }, {
         timeout: options.timeout ?? 5_000,
         message: `waiting for latest SubmitAction to match ${JSON.stringify(expected)}`,
-      }).toBe(true);
+      }).toBe(true).catch(async error => {
+        const recent = (await getRecordedMessages(page)).filter(record => record.message.Cmd === 'SubmitAction').slice(-5).map(record => record.message.Data);
+        throw new Error(`${String(error)}\nActual recent SubmitAction: ${JSON.stringify(recent)}`);
+      });
 
       if (!matched) {
         throw new Error('Expected a matching SubmitAction, but none was captured');
@@ -248,6 +281,7 @@ export const test = base.extend<{
     };
 
     const bootGame = async (scenario: ProtocolHarnessScenario) => {
+      consumedSubmitCount = 0;
       await ensureInstalled();
       await page.goto('/');
       await page.getByPlaceholder('输入你的名字').fill(scenario.myPlayerName);

@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useSessionStore } from './stores/session.store'
+import { usePresentationSettingsStore } from './stores/presentationSettings.store'
 import RoomLobby from './components/RoomLobby.vue'
 import GameBoard from './components/GameBoard.vue'
 import { useMobileLandscapeGuard } from './composables/useMobileLandscapeGuard'
 import { useStageScale } from './composables/useStageScale'
 
 const sessionStore = useSessionStore()
+const presentation = usePresentationSettingsStore()
 
 const showGame = computed(() => sessionStore.gameStarted)
 const { needsLandscapeGuard, requestLandscapeLock } = useMobileLandscapeGuard()
-// 对局按逻辑舞台整体缩放；大厅自带响应式布局，只在大屏放大
-const { stageStyle } = useStageScale(computed(() => (showGame.value ? 'full' : 'upscale-only')))
+// 六个座位从准备到出战共用逻辑舞台。标题页单独适应窄屏。
+const { stageStyle } = useStageScale(computed(() => (sessionStore.isInRoom || showGame.value ? 'full' : 'upscale-only')))
 </script>
 
 <template>
-  <div class="app-root w-full h-full">
+  <div class="app-root w-full h-full" :data-reduced-motion="presentation.effectiveReducedMotion">
     <div class="app-stage" :style="stageStyle">
       <!-- 游戏界面 -->
       <GameBoard v-if="showGame" />
@@ -78,47 +80,37 @@ const { stageStyle } = useStageScale(computed(() => (showGame.value ? 'full' : '
   align-items: center;
   justify-content: center;
   padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
-  background:
-    radial-gradient(420px 260px at 50% 40%, rgba(78, 133, 183, 0.28), transparent 72%),
-    rgba(6, 12, 21, 0.92);
-  backdrop-filter: blur(8px);
+  background: var(--sc-scrim);
 }
 
 .mobile-orientation-card {
   width: min(92vw, 420px);
-  border-radius: 16px;
-  border: 1px solid rgba(148, 183, 208, 0.45);
-  background: linear-gradient(180deg, rgba(15, 28, 43, 0.96), rgba(9, 19, 31, 0.96));
-  box-shadow:
-    inset 0 1px 0 rgba(233, 244, 255, 0.15),
-    0 18px 32px rgba(2, 8, 18, 0.56);
-  padding: 18px 16px;
+  padding: 22px;
+  border: 1px solid var(--sc-brass);
+  border-radius: var(--sc-radius);
+  background: var(--sc-surface);
+  box-shadow: var(--sc-frame-shadow);
   text-align: center;
 }
-
 .mobile-orientation-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: #ebf7ff;
-  letter-spacing: 0.04em;
+  font: 700 22px/1.35 var(--sc-font-title);
+  color: var(--sc-paper);
 }
-
 .mobile-orientation-text {
   margin-top: 8px;
   font-size: 14px;
   line-height: 1.55;
-  color: rgba(216, 230, 243, 0.9);
+  color: var(--sc-muted);
 }
-
 .mobile-orientation-btn {
-  margin-top: 14px;
-  width: 100%;
-  height: 42px;
-  border-radius: 10px;
-  border: 1px solid rgba(125, 169, 201, 0.62);
-  background: linear-gradient(130deg, rgba(66, 116, 162, 0.94), rgba(47, 89, 131, 0.96));
-  color: #e8f5ff;
-  font-size: 14px;
-  font-weight: 600;
+  margin-top: 16px;
+  min-height: 42px;
+  padding-inline: 20px;
+  border: 1px solid var(--sc-brass);
+  border-radius: var(--sc-radius);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
+  font: 700 15px/1.25 var(--sc-font-title);
+  cursor: pointer;
 }
 </style>

@@ -1,3 +1,6 @@
+import { useBattleRecordStore } from './battleRecord.store'
+import { ref } from 'vue'
+import { useStageQueueStore } from './stageQueue.store'
 import { defineStore } from 'pinia'
 import { useBattleFxStore } from './battlefx.store'
 import { useBattleReviewStore, type MoraleCamp } from './battleReview.store'
@@ -7,8 +10,11 @@ import { useSnapshotStore } from './snapshot.store'
 import { useTimelineStore } from './timeline.store'
 import { useUiStore } from './ui.store'
 import type { GameEndSnapshot } from './storeTypes'
+import type { GameResult } from '../types/generated'
 
 export const useMatchLifecycleStore = defineStore('matchLifecycle', () => {
+  const presentationEpoch = ref(0)
+  const authoritativeResult = ref<GameResult | null>(null)
   const sessionStore = useSessionStore()
   const snapshotStore = useSnapshotStore()
   const interruptStore = useInterruptStore()
@@ -18,7 +24,8 @@ export const useMatchLifecycleStore = defineStore('matchLifecycle', () => {
   const battleReviewStore = useBattleReviewStore()
 
   function buildGameEndSnapshot(message: string): GameEndSnapshot {
-    const endReasonKind: GameEndSnapshot['endReasonKind'] =
+    const result = authoritativeResult.value
+    const endReasonKind: GameEndSnapshot['endReasonKind'] = result?.reason === 'cups' || result?.reason === 'morale' ? result.reason :
       snapshotStore.redCups >= 5 || snapshotStore.blueCups >= 5
         ? 'cups'
         : snapshotStore.redMorale <= 0 || snapshotStore.blueMorale <= 0
@@ -37,12 +44,17 @@ export const useMatchLifecycleStore = defineStore('matchLifecycle', () => {
       .find(item => (endMoraleCamp ? item.camp === endMoraleCamp : true) && item.delta < 0)
 
     return {
+      winner: result?.winner === 'Red' || result?.winner === 'Blue' ? result.winner : undefined,
+      decisiveEventId: result?.event_id,
+      decisiveActionId: result?.action_id,
+      decisiveCombatId: result?.combat_id,
+      decisiveCauseId: result?.cause_id,
       message: message || '游戏结束',
       endReasonKind,
-      finalRedMorale: snapshotStore.redMorale,
-      finalBlueMorale: snapshotStore.blueMorale,
-      finalRedCups: snapshotStore.redCups,
-      finalBlueCups: snapshotStore.blueCups,
+      finalRedMorale: result?.morale_red ?? snapshotStore.redMorale,
+      finalBlueMorale: result?.morale_blue ?? snapshotStore.blueMorale,
+      finalRedCups: result?.cups_red ?? snapshotStore.redCups,
+      finalBlueCups: result?.cups_blue ?? snapshotStore.blueCups,
       endMoraleCamp: lastMoraleDrop?.camp,
       endMoraleLoss: lastMoraleDrop ? Math.abs(lastMoraleDrop.delta) : undefined,
       endCauseSource: lastMoraleDrop?.source,
@@ -65,6 +77,7 @@ export const useMatchLifecycleStore = defineStore('matchLifecycle', () => {
   }
 
   function setGameEnded(message: string) {
+    useStageQueueStore().setResponsePlay()
     const nextMessage = message || '游戏结束'
     const snapshot = buildGameEndSnapshot(nextMessage)
     battleFxStore.clearForGameEnd()
@@ -77,7 +90,15 @@ export const useMatchLifecycleStore = defineStore('matchLifecycle', () => {
     timelineStore.clear()
   }
 
+  function resetPresentation() {
+    useBattleRecordStore().reset()
+    presentationEpoch.value++
+    useStageQueueStore().reset()
+    authoritativeResult.value = null
+  }
+
   function resetAll() {
+    resetPresentation()
     sessionStore.reset()
     snapshotStore.reset()
     interruptStore.reset()
@@ -88,6 +109,9 @@ export const useMatchLifecycleStore = defineStore('matchLifecycle', () => {
   }
 
   return {
+    presentationEpoch,
+    authoritativeResult,
+    resetPresentation,
     buildGameEndSnapshot,
     setGameStarted,
     refreshGameEndSnapshot,

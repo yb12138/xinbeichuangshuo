@@ -6,7 +6,6 @@ import {
   HOLY_LANCER_HOLY_LIGHT_HEAL_ID,
   gloryScenario,
   punishmentScenario,
-  punishmentTargetPrompt,
   holyLightHealScenario,
 } from '../../../scenarios/holyLancer';
 
@@ -25,9 +24,11 @@ test.describe('holy lancer glory protocol harness', () => {
     await protocolHarness.bootGame(gloryScenario());
 
     await activatePanelSkill(page, HOLY_LANCER_GLORY_ID);
+    await page.getByTestId('hand-card-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: HOLY_LANCER_GLORY_ID,
+      option_indexes: [0],
     });
   });
 });
@@ -37,19 +38,15 @@ test.describe('holy lancer punishment protocol harness', () => {
     await protocolHarness.bootGame(punishmentScenario());
 
     await activatePanelSkill(page, HOLY_LANCER_PUNISHMENT_ID);
+    // Pay the actual magic-card cost, then choose the local target before commit.
+    await page.getByTestId('hand-card-2').click();
+    await page.getByTestId('skill-discard-confirm-btn').click();
+    await selectTarget(page, 'enemy_1');
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: HOLY_LANCER_PUNISHMENT_ID,
-    });
-
-    // Server pushes target selection prompt
-    await protocolHarness.pushServerMessage(punishmentTargetPrompt());
-
-    // Select enemy target
-    await selectTarget(page, 'enemy_1');
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Select',
-      option_indexes: [0],
+      option_indexes: [2],
+      targets: [{ target_user_id: 'enemy_1' }],
     });
   });
 });

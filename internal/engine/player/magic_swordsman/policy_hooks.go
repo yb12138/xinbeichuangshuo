@@ -29,30 +29,25 @@ func darkElementResponseHook(rt engineplayer.HookRuntime, ctx engineplayer.Timin
 	return engineplayer.TimingHookResult{Handled: true}
 }
 
-// shadowRejectMagicBulletHook 暗影抗拒魔弹反击策略。
-// 非自己行动阶段使用魔弹应战时触发暗影抗拒。
+// The same rule is queried while building private prompts and while validating a command.
+func isShadowRejectCounter(rt engineplayer.HookRuntime, player *model.Player, card *model.Card) bool {
+	return card != nil && card.Type == model.CardTypeMagic && card.Name == "魔弹" &&
+		CanUseShadowRejectResponse(player, rt.CurrentTurnPlayerID())
+}
+
 func shadowRejectMagicBulletHook(rt engineplayer.HookRuntime, ctx engineplayer.TimingHookContext) engineplayer.TimingHookResult {
-	req := ctx.CombatRequest
-	player := ctx.Player
-	card := ctx.CounterCard
-
-	if req == nil || player == nil {
+	if ctx.CombatRequest == nil || !isShadowRejectCounter(rt, ctx.Player, ctx.CounterCard) {
 		return engineplayer.TimingHookResult{}
 	}
+	return engineplayer.TimingHookResult{Handled: true, Card: *ctx.CounterCard}
+}
 
-	// 检查是否可以使用暗影抗拒
-	currentTurnPlayerID := rt.CurrentTurnPlayerID()
-
-	if !CanUseShadowRejectResponse(player, currentTurnPlayerID) {
+// Only the committed counter has revealed the missile and the chosen recipient.
+func shadowRejectCounterResolved(rt engineplayer.HookRuntime, ctx engineplayer.TimingHookContext) engineplayer.TimingHookResult {
+	if !isShadowRejectCounter(rt, ctx.Player, ctx.CounterCardPtr) {
 		return engineplayer.TimingHookResult{}
 	}
-
-	// 检查是否是魔弹
-	if card == nil || card.Type != model.CardTypeMagic || card.Name != "魔弹" {
-		return engineplayer.TimingHookResult{}
-	}
-
-	// 触发暗影抗拒
-	rt.Log("[Combat] " + player.Name + " 触发[暗影抗拒]：非自己行动阶段使用【魔弹】应战")
-	return engineplayer.TimingHookResult{Handled: true, Card: *card}
+	engineplayer.NotifySkillActivated(rt, ctx.Player, ctx.Player.ID, "ms_shadow_reject", ctx.TargetID)
+	rt.Log("[Combat] " + ctx.Player.Name + " 触发[暗影抗拒]：非自己行动阶段使用【魔弹】应战")
+	return engineplayer.TimingHookResult{}
 }

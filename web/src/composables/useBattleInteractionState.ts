@@ -32,7 +32,7 @@ export function useBattleInteractionState() {
   const { myPlayerId, myCamp, myCharRole } = storeToRefs(sessionStore)
   const { currentPlayer, turnStage, players, characters, availableSkills } = storeToRefs(snapshotStore)
   const {
-    currentPrompt,
+    presentedPrompt: currentPrompt,
     actionMode,
     selectedHandIndexForAction,
     selectedSkill,
@@ -216,7 +216,7 @@ export function useBattleInteractionState() {
   const effectiveAvailableSkills = computed((): AvailableSkill[] => {
     if (isMyTurn.value && turnStage.value === 'ActionExecution') {
       const serverSkillByID = new Map(availableSkills.value.map(skill => [skill.id, skill]))
-      const merged = catalogActionSkills().map(skill => serverSkillByID.get(skill.id) || skill)
+      const merged = catalogActionSkills().map(skill => serverSkillByID.get(skill.id) || (sessionStore.matchId ? { ...skill, disabled: true, disabled_reason: '当前阶段或角色条件不允许发动' } : skill))
       const seen = new Set(merged.map(skill => skill.id))
       for (const skill of availableSkills.value) {
         if (!seen.has(skill.id)) {
@@ -235,6 +235,7 @@ export function useBattleInteractionState() {
   const canConfirmSkill = computed(() => {
     const skill = selectedSkill.value
     if (!skill) return false
+    if (sessionStore.matchId && !availableSkills.value.some(item => item.id === skill.id && !item.disabled)) return false
     if (skill.target_type === 0) return true
     const candidateIds = new Set(targetablePlayersForSkill.value.map((player) => player.id))
     return isSkillTargetSelectionValid(skillTargetIds.value, skillTargetBounds(skill), candidateIds)

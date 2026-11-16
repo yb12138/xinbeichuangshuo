@@ -1,5 +1,7 @@
 import type {
+  BattleTurnPage, BattleTurnRequest,
   ActionFlowDTO as GeneratedActionFlowDTO,
+  ActionResultPayload as GeneratedActionResult,
   ActionFlowEdgeDTO as GeneratedActionFlowEdgeDTO,
   ActionFlowNodeDTO as GeneratedActionFlowNodeDTO,
   ClientActionRequest as GeneratedClientActionRequest,
@@ -22,6 +24,7 @@ export type WsMessage<T = unknown> = Omit<WSMessage, 'Data'> & {
   Data: T
 }
 
+export type ActionResult = GeneratedActionResult
 export type WSCommand = GeneratedWSCommand
 export type ActionFlowDTO = GeneratedActionFlowDTO
 export type ActionFlowEdgeDTO = GeneratedActionFlowEdgeDTO
@@ -42,14 +45,17 @@ export type RequireActionPayload = Omit<GeneratedRequireActionPayload, 'prompt'>
 export type RoomEventPayload = RoomEvent
 
 export type WsInboundMessage =
+  | { Cmd: 'BattleTurn'; Data: BattleTurnPage }
   | { Cmd: 'RoomEvent'; Data: RoomEventPayload }
   | { Cmd: 'SyncState'; Data: SyncStatePayload }
   | { Cmd: 'RequireAction'; Data: RequireActionPayload }
   | { Cmd: 'NotifyTimeline'; Data: TimelineNotifyPayload }
   | { Cmd: 'ChatMessage'; Data: Record<string, unknown> }
   | { Cmd: 'ProtocolError'; Data: ProtocolErrorPayload }
+  | { Cmd: 'ActionResult'; Data: ActionResult }
 
 export type WsOutboundMessage =
+  | { Cmd: 'ReadBattleTurn'; Data: BattleTurnRequest }
   | { Cmd: 'SubmitAction'; Data: ClientActionRequest }
   | { Cmd: 'RoomAction'; Data: RoomActionRequest }
   | { Cmd: 'ChatMessage'; Data: Record<string, string> }
@@ -63,12 +69,14 @@ export type UnknownWsMessage = {
 export type RoutedWsMessage = WsInboundMessage | UnknownWsMessage
 
 const inboundCommands = new Set<WsInboundMessage['Cmd']>([
+  'BattleTurn',
   'RoomEvent',
   'SyncState',
   'RequireAction',
   'NotifyTimeline',
   'ChatMessage',
   'ProtocolError',
+  'ActionResult',
 ])
 
 export function normalizeWsMessage(raw: unknown): RoutedWsMessage | null {

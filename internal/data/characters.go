@@ -394,7 +394,7 @@ func GetCharacters() []model.Character {
 					ID: "precise_shot", Timings: []model.FlowTiming{model.TimingAttackDeclare}, Title: "精准射击",
 					Type:        model.SkillTypeResponse,
 					Tags:        []model.SkillTag{model.TagUnique},
-					Description: "此攻击强制命中，但本次攻击伤害-1。",
+					Description: "神箭手用印有「精准射击」的攻击牌主动攻击时，可选择发动。此次攻击强制命中，伤害-1。",
 
 					RequiredRole:     model.RoleAttacker,     // Only runs when attacking
 					RequireExclusive: true,                   // 必须打出独有牌
@@ -763,7 +763,7 @@ func GetCharacters() []model.Character {
 			MaxHand: 6,
 			Skills: []model.SkillDefinition{
 				{
-					ID: "arbiter_law", Timings: []model.FlowTiming{model.TimingActionDuring}, Title: "仲裁法则",
+					ID: "arbiter_law", Timings: []model.FlowTiming{model.TimingGameInitial}, Title: "仲裁法则",
 					Type:         model.SkillTypePassive,
 					Description:  "游戏开始时获得2个蓝水晶。",
 					ResponseType: model.ResponseSilent,
@@ -1367,7 +1367,7 @@ func GetCharacters() []model.Character {
 			MaxHand: 6,
 			Skills: []model.SkillDefinition{
 				{
-					ID: "hom_battle_pattern", Timings: []model.FlowTiming{model.TimingActionDuring}, Title: "战纹掌控",
+					ID: "hom_battle_pattern", Timings: []model.FlowTiming{model.TimingGameInitial}, Title: "战纹掌控",
 					Type:         model.SkillTypePassive,
 					Description:  "开局获得3战纹（当前实现为战纹/魔纹指示物）。",
 					LogicHandler: "hom_battle_pattern",
@@ -1978,7 +1978,7 @@ func GetCharacters() []model.Character {
 			MaxHand: 6,
 			Skills: []model.SkillDefinition{
 				{
-					ID: "hero_heart", Timings: []model.FlowTiming{model.TimingActionDuring}, Title: "勇者之心",
+					ID: "hero_heart", Timings: []model.FlowTiming{model.TimingGameInitial}, Title: "勇者之心",
 					Type:         model.SkillTypePassive,
 					Description:  "游戏初始时，你+2［水晶］。",
 					LogicHandler: "hero_heart",
@@ -2137,7 +2137,7 @@ func GetCharacters() []model.Character {
 			MaxHand: 6,
 			Skills: []model.SkillDefinition{
 				{
-					ID: "hb_heavenly_bow", Timings: []model.FlowTiming{model.TimingActionDuring}, Title: "天之弓",
+					ID: "hb_heavenly_bow", Timings: []model.FlowTiming{model.TimingGameInitial, model.TimingDamageSourceDeal, model.TimingAttackHit}, Title: "天之弓",
 					Type:         model.SkillTypePassive,
 					Description:  "初始+1圣煌辉光炮、+2水晶、治疗上限+1；主动攻击若非圣命格伤害-1；主动攻击命中且为圣命格时+1信仰。",
 					LogicHandler: "hb_heavenly_bow",

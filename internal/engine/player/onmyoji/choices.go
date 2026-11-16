@@ -26,6 +26,30 @@ func (choiceHandler) HandleCancel(rt engineplayer.ChoiceRuntime, _ string, ctxDa
 		rt.PopInterrupt()
 		rt.EnsureCombatInteractionWindow()
 		return true, nil
+	case "onmyoji_binding_counter_target", "onmyoji_yinyang_counter_target":
+		flow, err := model.RequirePromptFlow(ctxData, onmyojiCounterFlowID, "阴阳师应战")
+		if err != nil {
+			return true, err
+		}
+		result, err := flow.HandleCancel()
+		if err != nil {
+			return true, err
+		}
+		if result.Action != model.PromptFlowCancelBack || result.StepID != onmyojiCounterStepCard {
+			return true, fmt.Errorf("阴阳师应战无法返回选牌")
+		}
+		// The flow shares selection/history semantics, but each combat branch
+		// has its own card handler and resource/conversion rules.
+		ctxData["choice_type"] = "onmyoji_yinyang_card"
+		if choiceType == "onmyoji_binding_counter_target" {
+			ctxData["choice_type"] = "onmyoji_binding_card"
+		}
+		model.SetPromptFlowContext(ctxData, flow)
+		if intr := rt.GetPendingInterrupt(); intr != nil {
+			intr.Context = ctxData
+		}
+		rt.NotifyInterruptPrompt()
+		return true, nil
 	default:
 		return false, nil
 	}
@@ -457,21 +481,14 @@ func (choiceHandler) HandleChoice(rt engineplayer.ChoiceRuntime, _ string, selec
 			return true, fmt.Errorf("无法消耗选定的卡牌")
 		}
 
+		printed := card
 		// Apply 阴阳转换 + 式神转换 bonuses (统一入口)
 		ApplyFactionCounterBonuses(rt, actor, &card, onmyojiCounterAttackerID(rt, ctxData))
 
 		// Add card to discard pile
 		rt.AppendToDiscard([]model.Card{card})
-		rt.NotifyCardRevealed(actorID, []model.Card{card}, "counter")
-
-		// Get original combat info for cue
-		var topCombat *model.CombatRequest
-		if stack := rt.GetCombatStack(); len(stack) > 0 {
-			topCombat = &stack[len(stack)-1]
-		}
-		if topCombat != nil {
-			rt.NotifyCombatCue(topCombat.AttackerID, topCombat.TargetID, "counter")
-		}
+		rt.NotifyEffectiveCombatCard(actorID, counterTargetID, printed, card, "counter")
+		rt.NotifyCombatCue(actorID, counterTargetID, "counter")
 
 		// Resolve counter attack: pop original combat and create reflected one
 		rt.PopInterrupt()
@@ -538,6 +555,7 @@ func (choiceHandler) HandleChoice(rt engineplayer.ChoiceRuntime, _ string, selec
 		// 扣除战绩区代价：1宝石 + 1星石
 		PayBindingCost(rt, actor.Camp)
 
+		printed := card
 		// Apply 阴阳转换 + 式神转换 bonuses (统一入口)
 		// 注意：selectedUseFaction 表示是否使用同命格应战（阴阳转换）
 		if selectedUseFaction {
@@ -546,16 +564,8 @@ func (choiceHandler) HandleChoice(rt engineplayer.ChoiceRuntime, _ string, selec
 
 		// Add card to discard pile
 		rt.AppendToDiscard([]model.Card{card})
-		rt.NotifyCardRevealed(actorID, []model.Card{card}, "counter")
-
-		// Get original combat info for cue
-		var topCombat *model.CombatRequest
-		if stack := rt.GetCombatStack(); len(stack) > 0 {
-			topCombat = &stack[len(stack)-1]
-		}
-		if topCombat != nil {
-			rt.NotifyCombatCue(topCombat.AttackerID, topCombat.TargetID, "counter")
-		}
+		rt.NotifyEffectiveCombatCard(actorID, counterTargetID, printed, card, "counter")
+		rt.NotifyCombatCue(actorID, counterTargetID, "counter")
 
 		// Resolve counter attack: pop original combat and create reflected one
 		rt.PopInterrupt()

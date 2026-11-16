@@ -14,9 +14,9 @@ test.describe('holy bow meteor bullet (流星圣弹) protocol harness', () => {
 
     // 1) 响应技能 PromptChooseSkill 入口
     await protocolHarness.pushServerMessage(starBulletResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -45,9 +45,9 @@ test.describe('holy bow meteor bullet (流星圣弹) protocol harness', () => {
     await protocolHarness.bootGame(starBulletScenario());
 
     await protocolHarness.pushServerMessage(starBulletResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('prompt-option-skip')
       .click();
     await protocolHarness.expectSubmitAction({

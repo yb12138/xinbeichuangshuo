@@ -28,7 +28,7 @@ type attackMissResumeState struct {
 	CounterCard     *model.Card
 }
 
-func (e *GameEngine) publishAttackMissMarker(attackerID, targetID string) {
+func (e *GameEngine) publishAttackMissMarker(attackerID, targetID, reason string) {
 	if e == nil || attackerID == "" || targetID == "" {
 		return
 	}
@@ -37,6 +37,7 @@ func (e *GameEngine) publishAttackMissMarker(attackerID, targetID string) {
 		PlayerName:    e.playerName(attackerID),
 		TargetIDs:     []string{targetID},
 		Summary:       "未命中",
+		Reason:        reason,
 		NarrativeKind: "field_effect_applied",
 		VisualKind:    "effect_token",
 		EffectType:    "attack_miss",
@@ -99,7 +100,7 @@ func (e *GameEngine) resumePendingAttackMiss(ctx *model.Context) bool {
 		if defender != nil {
 			e.Log(fmt.Sprintf("[Combat] %s 防御成功，攻击未命中", defender.Name))
 		}
-		e.publishAttackMissMarker(top.AttackerID, top.TargetID)
+		e.publishAttackMissMarker(top.AttackerID, top.TargetID, "light")
 		e.resolveMagicBowPierceMiss(top.AttackerID, top.TargetID, top.Card, top.IsCounter)
 		e.clearCombatStack()
 		if !e.routePendingDamageWithReturn(model.TurnStageActionEnd) {
@@ -107,7 +108,7 @@ func (e *GameEngine) resumePendingAttackMiss(ctx *model.Context) bool {
 		}
 		return true
 	case attackMissResumeShield:
-		e.publishAttackMissMarker(top.AttackerID, top.TargetID)
+		e.publishAttackMissMarker(top.AttackerID, top.TargetID, "shield")
 		e.resolveMagicBowPierceMiss(top.AttackerID, top.TargetID, top.Card, top.IsCounter)
 		e.clearCombatStack()
 		if !e.routePendingDamageWithReturn(model.TurnStageExtraAction) {
@@ -124,7 +125,7 @@ func (e *GameEngine) resumePendingAttackMiss(ctx *model.Context) bool {
 			e.Log(fmt.Sprintf("[Combat] %s 使用 %s 应战成功！攻击反弹给 %s",
 				counterPlayer.Name, resume.CounterCard.Name, counterTarget.Name))
 		}
-		e.publishAttackMissMarker(top.AttackerID, top.TargetID)
+		e.publishAttackMissMarker(top.AttackerID, top.TargetID, "counter")
 		e.resolveMagicBowPierceMiss(top.AttackerID, top.TargetID, top.Card, top.IsCounter)
 		e.State.CombatStack = e.State.CombatStack[:len(e.State.CombatStack)-1]
 		e.initCombat(resume.CounterPlayerID, resume.CounterTargetID, resume.CounterCard, false, true, false, nil, "", true)
@@ -177,7 +178,7 @@ func (e *GameEngine) resolveCounterAttackAfterAttackMissTiming(counterPlayerID, 
 	if counterPlayer != nil && counterTarget != nil {
 		e.Log(fmt.Sprintf("[Combat] %s 使用 %s 应战成功！攻击反弹给 %s", counterPlayer.Name, counterCard.Name, counterTarget.Name))
 	}
-	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID)
+	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID, "counter")
 	e.resolveMagicBowPierceMiss(combatReq.AttackerID, combatReq.TargetID, combatReq.Card, combatReq.IsCounter)
 	e.State.CombatStack = e.State.CombatStack[:len(e.State.CombatStack)-1]
 	e.initCombat(counterPlayerID, counterTargetID, &counterCard, false, true, false, nil, "", true)
@@ -320,7 +321,7 @@ func (e *GameEngine) consumeShieldForCombatTake(target *model.Player, combatReq 
 		return true
 	}
 
-	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID)
+	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID, "shield")
 	e.resolveMagicBowPierceMiss(combatReq.AttackerID, combatReq.TargetID, combatReq.Card, combatReq.IsCounter)
 	e.clearCombatStack()
 	if !e.routePendingDamageWithReturn(model.TurnStageExtraAction) {
@@ -407,7 +408,7 @@ func (e *GameEngine) handleCombatDefendResponse(act model.PlayerAction, player *
 	}
 
 	e.dispatchCardTiming(player, model.TimingCardPlayedRevealed, "", card)
-	e.NotifyCardRevealed(act.PlayerID, []model.Card{card}, "defend")
+	e.NotifyCombatCardRevealed(act.PlayerID, combatReq.AttackerID, card, "defend")
 	e.NotifyCombatCue(act.PlayerID, combatReq.AttackerID, "defend")
 	if _, err := e.consumePlayableCardByID(player, act.CardID); err != nil {
 		return err
@@ -442,7 +443,7 @@ func (e *GameEngine) handleCombatDefendResponse(act model.PlayerAction, player *
 	}
 
 	e.Log(fmt.Sprintf("[Combat] %s 使用 %s 防御成功！", player.Name, card.Name))
-	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID)
+	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID, "light")
 	e.resolveMagicBowPierceMiss(combatReq.AttackerID, combatReq.TargetID, combatReq.Card, combatReq.IsCounter)
 	e.clearCombatStack()
 	if !e.routePendingDamageWithReturn(model.TurnStageActionEnd) {
@@ -509,13 +510,17 @@ func (e *GameEngine) handleCombatCounterResponse(act model.PlayerAction, player 
 	}
 
 	e.dispatchCardTiming(player, model.TimingCardPlayedRevealed, "", card)
-	e.NotifyCardRevealed(act.PlayerID, []model.Card{card}, "counter")
+	effective := card
+	if counterInfo.ElementOverride != "" {
+		effective.Element = model.Element(counterInfo.ElementOverride)
+	}
+	e.NotifyEffectiveCombatCard(act.PlayerID, targetID, rawCard, effective, "counter")
 	e.NotifyCombatCue(act.PlayerID, targetID, "counter")
 	if _, err := e.consumePlayableCardByID(player, act.CardID); err != nil {
 		return err
 	}
 	e.State.DiscardPile = append(e.State.DiscardPile, card)
-	e.applyAttackResponseCounterResolvePolicy(player, &combatReq, &card, useFactionCounter)
+	e.applyAttackResponseCounterResolvePolicy(player, &combatReq, &card, useFactionCounter, targetID)
 
 	missCtx := &model.EventContext{
 		Type:     model.EventAttack,
@@ -548,7 +553,7 @@ func (e *GameEngine) handleCombatCounterResponse(act model.PlayerAction, player 
 	}
 
 	e.Log(fmt.Sprintf("[Combat] %s 使用 %s 应战成功！攻击反弹给 %s", player.Name, card.Name, target.Name))
-	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID)
+	e.publishAttackMissMarker(combatReq.AttackerID, combatReq.TargetID, "counter")
 	e.resolveMagicBowPierceMiss(combatReq.AttackerID, combatReq.TargetID, combatReq.Card, combatReq.IsCounter)
 	e.State.CombatStack = e.State.CombatStack[:len(e.State.CombatStack)-1]
 	e.initCombat(act.PlayerID, targetID, &card, false, true, false, nil, "", true)

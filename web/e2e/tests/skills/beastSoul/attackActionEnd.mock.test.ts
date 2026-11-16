@@ -14,8 +14,8 @@ test.describe('beast samurai one strike (attack action end)', () => {
     await protocolHarness.bootGame(oneStrikeScenario({ zanshin: 4 }));
 
     await protocolHarness.pushServerMessage(oneStrikeResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -26,8 +26,8 @@ test.describe('beast samurai one strike (attack action end)', () => {
     await protocolHarness.bootGame(oneStrikeScenario({ zanshin: 4 }));
 
     await protocolHarness.pushServerMessage(oneStrikeResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('prompt-option-skip').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],

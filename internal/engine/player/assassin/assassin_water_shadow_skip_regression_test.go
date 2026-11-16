@@ -93,7 +93,8 @@ func TestAssassinWaterShadowSkip_ResumesPendingDamageResolution(t *testing.T) {
 // 回归：暗杀者发动【水影】后，仅弃置水系牌，不改变摸牌数；
 // 弃牌后摸牌数应保持不变。
 func TestAssassinWaterShadowConfirm_PreservesRemainingDamageDraw(t *testing.T) {
-	game := engine.NewGameEngine(&testutils.CaptureObserver{})
+	obs := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(obs)
 	if err := game.AddPlayer("p1", "Attacker", "berserker", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +113,7 @@ func TestAssassinWaterShadowConfirm_PreservesRemainingDamageDraw(t *testing.T) {
 	p2.TurnState = model.NewPlayerTurnState()
 	p2.Heal = 0
 
-	// p2 使用水影只弃1张水系牌时，仍应保留“原伤害摸牌 - 1”的剩余摸牌。
+	// 弃掉的水牌从手中移出。之后按原伤害摸牌数结算。
 	p1.Hand = []model.Card{
 		{ID: "atk-fire-1", Name: "火焰斩", Type: model.CardTypeAttack, Element: model.ElementFire, Damage: 2},
 	}
@@ -177,5 +178,20 @@ func TestAssassinWaterShadowConfirm_PreservesRemainingDamageDraw(t *testing.T) {
 	expectedHand := initialHand - 1 + pendingDrawCount
 	if got := len(p2.Hand); got != expectedHand {
 		t.Fatalf("expected hand size %d (initial=%d discard=1 draw=%d), got %d", expectedHand, initialHand, pendingDrawCount, got)
+	}
+	publicDiscards := 0
+	for _, event := range obs.Events {
+		if event.Cause == nil || event.Cause.SkillID != "water_shadow" || event.CardRevealed == nil {
+			continue
+		}
+		discard := event.CardRevealed
+		if event.Cause.ID == "" || event.Cause.OwnerID != p2.ID || discard.PlayerID != p2.ID || discard.ActionType != "discard" ||
+			discard.Hidden || len(discard.Cards) != 1 || discard.Cards[0].ID != "water-card-1" {
+			t.Fatalf("incorrect public water shadow payment: cause=%+v discard=%+v", event.Cause, discard)
+		}
+		publicDiscards++
+	}
+	if publicDiscards != 1 {
+		t.Fatalf("expected exactly one committed water shadow discard, got %d", publicDiscards)
 	}
 }

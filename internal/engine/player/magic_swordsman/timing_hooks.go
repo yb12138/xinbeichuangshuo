@@ -122,8 +122,8 @@ func cannotActRedrawHook(rt player.HookRuntime, ctx player.TimingHookContext) pl
 		p.Hand = p.Hand[:0]
 		drawn := rt.DrawCardsRaw(p.ID, redrawCount)
 		p.Hand = append(p.Hand, drawn...)
-		rt.NotifyDrawCards(p.ID, redrawCount, "magic_swordsman_redraw")
-		rt.Log(fmt.Sprintf("[Action] %s 触发魔剑士重摸：全法术手牌已弃置并重摸%d张", p.Name, redrawCount))
+		rt.NotifyDrawCards(p.ID, len(drawn), "magic_swordsman_redraw")
+		rt.Log(fmt.Sprintf("[Action] %s 触发魔剑士重摸：全法术手牌已弃置并重摸%d张", p.Name, len(drawn)))
 	}
 	return player.TimingHookResult{}
 }

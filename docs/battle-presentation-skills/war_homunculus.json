@@ -1,0 +1,332 @@
+{
+  "role_id": "war_homunculus",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "hom_battle_pattern",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无玩家支付，无确认；初始数量来自 ApplyDefaults 而非每次进回合重复添加。"
+      },
+      "flow": [
+        "角色初始化设置3战纹、0魔纹；面板将两个真实 token 数量作为可翻转的同一组符文。",
+        "后续怒火压制、战纹碎击与魔纹融合只在各自提交节点移动两类数量，不让界面直接编辑。",
+        "没有本技能提示或恢复点，初始化后进入正常开局流程。"
+      ],
+      "branches": [],
+      "choice_types": [],
+      "payment_and_cancel": "无玩家支付，无确认；初始数量来自 ApplyDefaults 而非每次进回合重复添加。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "符文数量与形态公开，没有牌面或他人私有输入。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1370
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/module.go",
+          "line": 57
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 35
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "hom_dual_echo",
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1
+        },
+        "runtime": "目标最终提交才手动扣水晶类1；打开选人即记次数，取消该目标时处理器减回次数，未扣资源。"
+      },
+      "flow": [
+        "人偶在真实 damage.taken 窗口检查：自己是正数伤害来源、本回合未用且能付1水晶类资源；当前 handler 不只限攻击/法术牌伤害。",
+        "确认发动后，记录 amount=min(原伤害,3) 与原受害者，选择任意另一名角色（可选自己，排除原受害者）。",
+        "只有目标最终合法提交时才扣1水晶类资源，向该目标排入 amount 的 magic_no_morale 伤害。",
+        "该段仍按伤害流程摸牌/爆牌，但本段不导致士气下降；完成后恢复原伤害处理。"
+      ],
+      "branches": [
+        "复制量封顶3；其他角色包含施法者自己。",
+        "magic_no_morale 是真实伤害类型，不能只画“免士气”文字却仍扣士气。"
+      ],
+      "choice_types": [
+        "hom_dual_echo_target"
+      ],
+      "payment_and_cancel": "目标最终提交才手动扣水晶类1；打开选人即记次数，取消该目标时处理器减回次数，未扣资源。",
+      "cancel_policy": {
+        "deny": "最终付款并入队后不能取消伤害。",
+        "abort": "目标选择取消弹出并退回已预记次数；费用尚未支付。",
+        "decline": "通用响应确认可跳过。",
+        "back": "无返回原伤害目标的步骤。"
+      },
+      "visibility": "原伤害、复制量、目标和实际费用公开；目标伤害新手牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1421
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 243
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 260
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 509
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 209
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crk_hom_skill_regression_test.go",
+        "internal/engine/player/war_homunculus/war_homunculus_dual_echo_regression_test.go",
+        "internal/engine/test/skill_dispatcher_priority_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "hom_glyph_fusion",
+      "timing": [
+        "attack.miss"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "代价到 resolveRuneChoice 才一起支付：选中的X张牌与1+Y魔纹。前面的牌/X/Y均暂存，不得提前播放弃牌。"
+      },
+      "flow": [
+        "本人主动攻击未命中②且魔纹>0、至少2种手牌元素时可选发动；应战攻击不适用。",
+        "当前 Execute 直接从 cards 步开始，本人选 X≥2 张两两不同元素手牌；不要求与原攻击元素不同，选牌暂存不立即弃。",
+        "仅爆发形态且还有额外魔纹时追加 Y=0..魔纹数−1；正常形态Y=0。",
+        "最终提交翻1+Y魔纹为战纹，公开弃掉X张，对原目标队首追加 X−1+Y 法术伤害；ResumePendingAttackMiss 后处理该段伤害，恢复未命中链。"
+      ],
+      "branches": [
+        "x/pick 是兼容路径，正常入口直接 cards。",
+        "爆发Y只增这段追加法术，不把未命中改成命中。"
+      ],
+      "choice_types": [
+        "hom_glyph_fusion_cards",
+        "hom_glyph_fusion_pick",
+        "hom_glyph_fusion_x",
+        "hom_glyph_fusion_y"
+      ],
+      "payment_and_cancel": "代价到 resolveRuneChoice 才一起支付：选中的X张牌与1+Y魔纹。前面的牌/X/Y均暂存，不得提前播放弃牌。",
+      "cancel_policy": {
+        "deny": "最终翻纹弃牌与入队后不可撤销。",
+        "abort": "历史为空的初始cards取消由角色处理器直接跳过本响应并恢复未命中；兼容X步为abort。",
+        "decline": "发动确认可跳过。",
+        "back": "cards/Y 的 PromptFlow 为back；有历史时回真实上一步，不回原攻击。"
+      },
+      "visibility": "选牌元素候选私有，最终公开所弃全部牌和符文转换；原目标与法术伤害公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1399
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 169
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 308
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 672
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 547
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 209
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crk_hom_skill_regression_test.go",
+        "internal/engine/player/onmyoji/onmyoji_skill_flow_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "hom_rage_suppress",
+      "timing": [
+        "attack.miss"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "确认执行时翻1战纹；跳过不改变符文，执行后没有返还步骤。"
+      },
+      "flow": [
+        "人偶本人主动攻击未命中②且仍有战纹时给可选响应，应战排除。",
+        "确认后立即把1战纹翻为1魔纹，不选手牌、不再支付能量。",
+        "恢复原攻击未命中流程；它不追加伤害或重新命中。"
+      ],
+      "branches": [],
+      "choice_types": [],
+      "payment_and_cancel": "确认执行时翻1战纹；跳过不改变符文，执行后没有返还步骤。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "战纹与魔纹数量变化公开；无私有牌选择。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1377
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 37
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 56
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crk_hom_skill_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "hom_rune_reforge",
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "1宝石先付且已进入形态/摸牌，分配阶段没有无变化退款条件；分配是重新分同一总数而非新增3纹。"
+      },
+      "flow": [
+        "人偶启动确认先付1宝石，进入爆发形态；该形态增加1手牌上限。",
+        "强制普通摸1，摸牌前响应及超限先由通用流程处理。",
+        "随后本人用二项数字分配战纹/魔纹，各项0..当前总纹数且和恰好等于总数；总数异常为空时处理器回退为3。",
+        "提交后改写两类纹数，恢复 ActionStart；本人回合结束退出爆发，立即检查下降后的手牌上限并可能要求爆牌弃牌。"
+      ],
+      "branches": [
+        "中断context 名 distribution，实际 Prompt 的 ChoiceType 为 hom_rune_reforge_allocate；两个路由均保留。",
+        "不是固定写3/0；可分0/总数、总数/0。"
+      ],
+      "choice_types": [
+        "hom_rune_reforge_allocate",
+        "hom_rune_reforge_distribution",
+        "hom_rune_reforge_pick",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "1宝石先付且已进入形态/摸牌，分配阶段没有无变化退款条件；分配是重新分同一总数而非新增3纹。",
+      "cancel_policy": {
+        "deny": "合法分配必须两个数和等于实际总数；不可跳过强制摸牌与分配。",
+        "abort": "无 RuneReforge 专属终止分配处理；具体取消以服务端提示策略为准。",
+        "decline": "仅最初启动确认可不发动。",
+        "back": "分配不返回已付费前或重新摸牌。"
+      },
+      "visibility": "摸到的牌仅本人见；形态、符文配比和实际超限数量公开，其他人只看等待。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1410
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 219
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 452
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/timing_hooks.go",
+          "line": 13
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crk_hom_skill_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "hom_rune_smash",
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "最终 resolveRuneChoice 同步支付X张牌及1+Y战纹；X=1正常只翻纹且攻击加成为0。"
+      },
+      "flow": [
+        "人偶本人主动攻击命中③、战纹>0且手牌非空时可选发动，应战排除。",
+        "当前直接进入 cards，本人选 X≥1 张同元素手牌；只要求所选牌互相同元素，不要求等于原攻击元素。",
+        "爆发形态可再选 Y=0..战纹数−1，正常形态Y=0。",
+        "最终翻1+Y战纹为魔纹并公开弃X张；原待结算攻击伤害+X−1；Y>0另在队首加一段对原目标Y法术伤害。",
+        "ResumePendingAttackHit，按真实队列先处理额外法术再原攻击，恢复原命中链。"
+      ],
+      "branches": [
+        "X−1加原攻击，Y是独立法术段，不合成一个攻击总数字。",
+        "x 路由存在，但正常入口跳过显式X询问。"
+      ],
+      "choice_types": [
+        "hom_rune_smash_cards",
+        "hom_rune_smash_x",
+        "hom_rune_smash_y"
+      ],
+      "payment_and_cancel": "最终 resolveRuneChoice 同步支付X张牌及1+Y战纹；X=1正常只翻纹且攻击加成为0。",
+      "cancel_policy": {
+        "deny": "最终弃牌/翻纹后不可撤销。",
+        "abort": "初始无历史cards取消由角色处理器跳过响应；兼容X步为abort。",
+        "decline": "命中响应确认可跳过。",
+        "back": "cards/Y为back，有历史则返回真实上一步。"
+      },
+      "visibility": "暂存候选私有；最终公开弃牌、符文翻转、原攻击增量与独立Y法术段，伤害摸到的牌仍私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1388
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/skill_handlers.go",
+          "line": 89
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 672
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 547
+        },
+        {
+          "file": "internal/engine/player/war_homunculus/choices.go",
+          "line": 701
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crk_hom_skill_regression_test.go"
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "hom_glyph_fusion_x": "历史/兼容Flow步骤：当前GlyphFusionHandler明确MustBeginAt(cards)，不设max_x，正向跳过X直接选牌；不能以强造X冒充自然UI分支",
+    "hom_rune_smash_x": "历史/兼容Flow步骤：当前RuneSmashHandler明确MustBeginAt(cards)，不设max_x，正向跳过X直接选牌；不能以强造X冒充自然UI分支"
+  }
+}

@@ -32,11 +32,11 @@ const audioStore = useAudioStore()
   justify-content: center;
   width: 30px;
   height: 30px;
-  border-radius: 999px;
-  border: 1px solid rgba(200, 210, 230, 0.4);
-  background: rgba(16, 20, 32, 0.78);
-  color: #e6ecf8;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-line);
+  background: var(--sc-control);
+  color: var(--sc-paper);
+  box-shadow: none;
   cursor: pointer;
 }
 
@@ -45,12 +45,12 @@ const audioStore = useAudioStore()
 }
 
 .sound-toggle:focus-visible {
-  outline: 2px solid #9cc4ff;
+  outline: 2px solid var(--sc-focus);
   outline-offset: 2px;
 }
 
 .sound-toggle--muted {
-  color: #8d95a8;
+  color: var(--sc-muted);
 }
 
 .sound-toggle svg {

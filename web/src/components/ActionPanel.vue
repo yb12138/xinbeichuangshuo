@@ -25,8 +25,9 @@ import { skillTokenShortfallReason } from '../constants/skillTokenRules'
 import type { AvailableSkill, PromptOption, PlayerView } from '../types/game'
 import { parseActionHubNotice } from '../constants/actionHubNotice'
 import { cardArtSrc } from '../constants/cardArt'
-import { characterArtSrc } from '../constants/characterArt'
+import { playerArtSrc } from '../constants/characterArt'
 import PromptDialog from './PromptDialog.vue'
+import ActionCommitControls from './ActionCommitControls.vue'
 import { useUiStore } from '../stores/ui.store'
 
 const interruptStore = useInterruptStore()
@@ -46,7 +47,7 @@ const {
     selectedActionCard,
 } = useBattleInteractionState()
 
-const prompt = computed(() => interruptStore.currentPrompt)
+const prompt = computed(() => interruptStore.presentedPrompt)
 const isPromptForMe = computed(() => prompt.value?.player_id === sessionStore.myPlayerId)
 
 const debugOpen = ref(false)
@@ -95,22 +96,22 @@ const SPECIAL_ACTION_CATALOG: SpecialActionMeta[] = [
     {
         id: 'buy',
         label: '购买',
-        summary: '消耗 1 点士气并摸 3 张牌',
-        detail: '用于快速补牌，通常在手牌资源偏少时使用。',
+        summary: '摸 3 张牌；团队获得宝石和水晶',
+        detail: '需有 3 个手牌空位。团队资源剩 1 格时选择种类，已满时只摸牌；角色规则可改变奖励。',
         icon: '🛍',
     },
     {
         id: 'synthesize',
         label: '合成',
-        summary: '阵营消耗 3 点资源，补充 3 张牌',
-        detail: '适合资源充足、且你需要立刻扩充可打出的牌。',
+        summary: '摸 3 张，消耗 3 星石，星杯 +1、对方士气 −1',
+        detail: '需有 3 个手牌空位和至少 3 星石。星杯达到 5 或对方士气归零时检查胜利。',
         icon: '⚗',
     },
     {
         id: 'extract',
         label: '提炼',
         summary: '将阵营资源提炼为个人能量',
-        detail: '用于启动高消耗技能；个人能量上限为 3。',
+        detail: '选择 1–2 个团队星石转为个人能量，受当前角色容量及技能覆盖约束。',
         icon: '⛏',
     },
 ]
@@ -137,6 +138,7 @@ const isIdleMainTurnPanel = computed(() =>
     !prompt.value &&
     // 等待回包、或我的提示正被战斗链播放压着时，不把攻击/法术/特殊按钮重新摆出来
     !interruptStore.isSubmitting &&
+    !interruptStore.pendingRequest &&
     !interruptStore.promptGated &&
     interruptStore.actionMode === 'none' &&
     interruptStore.skillMode === 'none'
@@ -155,6 +157,7 @@ function normalizeActionHubOptionId(option: PromptOption): ActionHubOptionId | n
 const isActionSelectionPrompt = computed(() => {
     const p = prompt.value
     if (!p || !isPromptForMe.value) return false
+    if (sessionStore.matchId && !isActionSelectionSnapshot.value) return false
     if (p.presentation?.kind !== 'action_hub') return false
     return (p.options || []).some((opt) => normalizeActionHubOptionId(opt) !== null)
 })
@@ -176,11 +179,12 @@ const hasSkillSlot = computed(() => {
 /** 提交中 / 提示被压住：行动枢纽位置改为显示一条轻量状态。 */
 const isPendingTurnPanel = computed(() =>
     interruptStore.promptGated ||
-    (interruptStore.isSubmitting && (!prompt.value || isActionSelectionPrompt.value))
+    ((interruptStore.isSubmitting || !!interruptStore.pendingRequest) && (!prompt.value || isActionSelectionPrompt.value))
 )
 
 const isActionHubContext = computed(() =>
     !interruptStore.isSubmitting &&
+    !interruptStore.pendingRequest &&
     (isIdleMainTurnPanel.value || isActionSelectionPrompt.value) &&
     interruptStore.actionMode === 'none' &&
     interruptStore.skillMode === 'none'
@@ -357,7 +361,7 @@ function actionPromptRawOptionId(optionId: string): string {
 
 function resolveSpecialActionDisabledReason(optionId: SpecialActionId): string {
     if (isStartupSpecialLocked.value) {
-        return '你本回合已执行启动技能，不能执行特殊行动。'
+        return '本回合启动窗口已处理，当前规则不允许特殊行动。'
     }
     if (isExtraActionPrompt.value) {
         return '当前为额外行动阶段，只能执行攻击或法术。'
@@ -369,8 +373,8 @@ function resolveSpecialActionDisabledReason(optionId: SpecialActionId): string {
         if (teamStoneCount.value <= 0) {
             return '阵营没有可提炼资源。'
         }
-        if (personalEnergy.value >= 3) {
-            return '你的个人能量已满（上限 3），无法继续提炼。'
+        if (personalEnergy.value >= (myPlayer.value?.energy_cap ?? 3)) {
+            return `你的个人能量已满（上限 ${myPlayer.value?.energy_cap ?? 3}），无法继续提炼。`
         }
     }
     if (optionId === 'buy' || optionId === 'synthesize') {
@@ -574,10 +578,6 @@ const SKILL_SUBMIT_BEFORE_TARGET_IDS = new Set([
 ])
 const SKILL_BACKEND_PROMPT_FLOW_IDS = new Set([
     'elementalist_freeze',
-    'elementalist_thunder_strike',
-    'elementalist_wind_blade',
-    'elementalist_meteor',
-    'elementalist_fireball',
     'css_blood_rose',
     'sage_arcane_codex',
     'sage_holy_codex',
@@ -608,7 +608,7 @@ const skillTargetHintText = computed(() => {
 const skillTargetPrevStep = computed<'choosing_discard' | 'choosing_exclusive' | ''>(() => {
     const skill = interruptStore.selectedSkill
     if (!skill) return ''
-    if (requiresExclusiveCardSelectionBeforeTarget(skill)) return 'choosing_exclusive'
+    if (needsExclusiveHandSelection(skill)) return 'choosing_exclusive'
     if (requiredDiscardCount(skill) > 0) return 'choosing_discard'
     return ''
 })
@@ -668,9 +668,22 @@ const selectedExclusiveSkillCard = computed(() => {
 
 const canConfirmExclusiveSkillSelection = computed(() => {
     const skill = interruptStore.selectedSkill
-    if (!requiresExclusiveCardSelectionBeforeTarget(skill)) return false
+    if (!needsExclusiveHandSelection(skill)) return false
     return isSelectedExclusiveCardValid(skill)
 })
+
+function canUseExclusiveZone(skill: AvailableSkill): boolean {
+    if (!skill.require_exclusive || (skill.cost_discards ?? 0) > 0) return false
+    const role = resolveMyRoleIdForExclusive()
+    return !!myPlayer.value?.exclusive_cards?.some(card => cardMatchesExclusive(card, role, skill.title))
+}
+
+function needsExclusiveHandSelection(skill?: AvailableSkill | null): boolean {
+    if (!skill || !requiresExclusiveCardSelectionBeforeTarget(skill)) return false
+    if (!canUseExclusiveZone(skill)) return true
+    const role = resolveMyRoleIdForExclusive()
+    return myHand.value.some(card => cardMatchesExclusive(card, role, skill.title))
+}
 
 function hasMatchingExclusiveCard(skill: AvailableSkill): boolean {
     if (!skill?.require_exclusive) return true
@@ -686,14 +699,27 @@ function selectSkill(skill: AvailableSkill) {
         return
     }
     interruptStore.setSelectedSkill(skill)
+    const backendFlow = isBackendPromptFlowSkill(skill) && !needsExclusiveHandSelection(skill)
+    const immediate = !skill.require_exclusive && (skill.cost_discards ?? 0) <= 0 && (skill.target_type ?? 0) <= 1
+    if (backendFlow || immediate) {
+        interruptStore.setSkillMode('confirming_skill')
+        return
+    }
+    beginSelectedSkill()
+}
+
+function beginSelectedSkill() {
+    const skill = interruptStore.selectedSkill
+    if (!skill || interruptStore.isSubmitting || interruptStore.promptGated) return
+    if (!canSelectSkill(skill)) { interruptStore.showError(skillDisabledReason(skill)); return }
     // A few skills intentionally start a backend prompt flow before costs,
     // branches, or targets are known. Regular server-published target skills
     // still use the shared client-side target picker below.
-    if (isBackendPromptFlowSkill(skill) && !requiresExclusiveCardSelectionBeforeTarget(skill)) {
+    if (isBackendPromptFlowSkill(skill) && !needsExclusiveHandSelection(skill)) {
         actions.submitUseSkill(skill.id, [], undefined)
         return
     }
-    if (requiresExclusiveCardSelectionBeforeTarget(skill)) {
+    if (needsExclusiveHandSelection(skill)) {
         interruptStore.setSkillMode('choosing_exclusive')
         return
     }
@@ -811,7 +837,7 @@ function serverSkillFor(skill: AvailableSkill): AvailableSkill | undefined {
 }
 
 function canSelectSkill(skill: AvailableSkill): boolean {
-    if (!skill) return false
+    if (!skill || skill.disabled) return false
     // 服务端下发了该技能：可用性完全以服务端判定为准（含置灰），不再用前端规则复刻。
     const server = serverSkillFor(skill)
     if (server) return !server.disabled
@@ -840,6 +866,7 @@ function canSelectSkill(skill: AvailableSkill): boolean {
 
 function skillDisabledReason(skill: AvailableSkill): string {
     if (!skill) return '当前不可发动该技能'
+    if (skill.disabled && skill.disabled_reason) return skill.disabled_reason
     const server = serverSkillFor(skill)
     if (server?.disabled && server.disabled_reason) return server.disabled_reason
     if (!canPaySkillEnergy(skill)) {
@@ -875,7 +902,7 @@ function skillDisabledReason(skill: AvailableSkill): string {
 }
 
 function proceedAfterDiscard(skill: AvailableSkill) {
-    if (requiresExclusiveCardSelectionBeforeTarget(skill)) {
+    if (needsExclusiveHandSelection(skill)) {
         return
     }
     // 魔弓【雷光散射】先移除雷系充能，再根据额外移除数决定是否选择目标。
@@ -916,14 +943,21 @@ function confirmSkill() {
     actions.submitUseSkill(skill.id, [...interruptStore.skillTargetIds], selections)
 }
 
+function chooseExclusiveZone() {
+    const skill = interruptStore.selectedSkill
+    if (!skill || !canUseExclusiveZone(skill)) return
+    interruptStore.setSkillDiscardHandIndexes([])
+    interruptStore.setSkillMode('choosing_target')
+}
+
 function confirmExclusiveSkillSelection() {
     const skill = interruptStore.selectedSkill
-    if (!skill || !requiresExclusiveCardSelectionBeforeTarget(skill)) return
+    if (!skill || !needsExclusiveHandSelection(skill)) return
     if (!canConfirmExclusiveSkillSelection.value) {
       interruptStore.showError(`请先选择对应的「${skill.title}」独有技手牌`)
       return
     }
-    // 需要先选独有技牌、再交给后端分步流程的技能（目前只有元素师的 5 个独有技）。
+    // 冰冻在服务端依次选择伤害和治疗目标；其他独有技在提交前选择目标。
     if (isBackendPromptFlowSkill(skill)) {
         const selections = interruptStore.skillDiscardHandIndexes.length > 0 ? [...interruptStore.skillDiscardHandIndexes] : undefined
         actions.submitUseSkill(skill.id, [], selections)
@@ -1232,7 +1266,7 @@ function elementName(el: string): string {
                     </div>
                     <div v-if="interruptStore.selectedHandIndexForAction !== null" class="dock-texts">
                         <div v-if="hasActionTargets" class="dock-hint">
-                            已选牌，请直接点击战场角色立绘完成{{ interruptStore.actionMode === 'attack' ? '攻击' : '施法' }}。
+                            已选牌，请选择战场目标并确认{{ interruptStore.actionMode === 'attack' ? '攻击' : '施法' }}。
                         </div>
                         <div v-else class="dock-hint">当前法术无需手动选目标，将按规则自动结算。</div>
                         <div v-if="hasStealthBlockedAttackTarget" class="dock-hint dock-hint--warn">
@@ -1243,7 +1277,7 @@ function elementName(el: string): string {
                         先在下方手牌选一张{{ interruptStore.actionMode === 'attack' ? '攻击' : '法术' }}牌
                     </div>
                 </div>
-                <footer class="dock-ft">
+                <footer v-if="interruptStore.selectedHandIndexForAction === null" class="dock-ft">
                     <button type="button" class="dock-btn dock-btn--ghost" :title="interruptStore.actionMode === 'magic' ? '返回' : '取消'" @click="interruptStore.actionMode === 'magic' ? backFromMagicCard() : interruptStore.clearActionMode()">
                         <img class="dock-btn-ico" src="/assets/icons/cancel.webp" alt="" aria-hidden="true" />{{ interruptStore.actionMode === 'magic' ? '返回' : '取消' }}
                     </button>
@@ -1257,6 +1291,7 @@ function elementName(el: string): string {
                         改用技能 ›
                     </button>
                 </footer>
+                <ActionCommitControls v-if="interruptStore.selectedHandIndexForAction !== null" compact />
             </template>
         </div>
 
@@ -1299,6 +1334,19 @@ function elementName(el: string): string {
             </footer>
         </div>
 
+        <section v-else-if="interruptStore.skillMode === 'confirming_skill' && interruptStore.selectedSkill" class="dock-panel" data-testid="skill-activation-preview">
+            <header class="dock-hd"><span class="dock-title">{{ interruptStore.selectedSkill.title }}</span><span class="dock-hd-meta">确认发动</span></header>
+            <div class="dock-bd">
+                <div class="dock-hint dock-hint--desc">{{ interruptStore.selectedSkill.description }}</div>
+                <div class="dock-accent">基础代价：{{ skillCostText(interruptStore.selectedSkill) }}</div>
+                <div class="dock-hint dock-hint--sm">确认后进入技能流程，支付与取消按当前规则处理。</div>
+            </div>
+            <footer class="dock-ft">
+                <button type="button" class="dock-btn dock-btn--ghost" @click="interruptStore.setSkillMode('choosing_skill')">返回</button>
+                <button type="button" class="dock-btn dock-btn--primary" data-testid="skill-activation-confirm" :disabled="interruptStore.isSubmitting || interruptStore.promptGated" @click="beginSelectedSkill">确认发动</button>
+            </footer>
+        </section>
+
         <!-- 技能发动流程：选择独有技手牌 -->
         <!-- 技能发动的选牌 / 弃牌 / 选目标：搬到棋盘上方的决策槽（手牌上方），右下角只留指引 -->
         <template v-else-if="isSkillStepMode">
@@ -1322,7 +1370,7 @@ function elementName(el: string): string {
                 <div class="dock-bd">
                     <p v-if="interruptStore.selectedSkill.description" class="dock-hint dock-hint--desc">{{ interruptStore.selectedSkill.description }}</p>
                     <div class="dock-hint">
-                        请在手牌区选择对应的独有技手牌，然后点击确认。
+                        请点击下方高亮的「{{ interruptStore.selectedSkill.title }}」独有技手牌，再点击「下一步」。
                     </div>
                     <div class="dock-progress" aria-hidden="true">
                         <i class="dock-dot" :class="{ 'dock-dot--on': interruptStore.skillDiscardHandIndexes.length > 0 }" />
@@ -1333,14 +1381,16 @@ function elementName(el: string): string {
                 </div>
                 <footer class="dock-ft">
                     <button type="button" class="dock-btn dock-btn--ghost" title="取消" @click="interruptStore.clearSkillMode()"><img class="dock-btn-ico" src="/assets/icons/cancel.webp" alt="" aria-hidden="true" />取消</button>
+                    <button v-if="canUseExclusiveZone(interruptStore.selectedSkill)" type="button" class="dock-btn dock-btn--ghost"
+                        data-testid="skill-exclusive-zone-btn" @click="chooseExclusiveZone">使用专属区卡牌</button>
                     <button
                         type="button"
                         class="dock-btn dock-btn--primary"
                         :disabled="!canConfirmExclusiveSkillSelection"
                         data-testid="skill-exclusive-confirm-btn"
-                        title="确认"
+                        title="下一步"
                         @click="confirmExclusiveSkillSelection"
-                    ><img class="dock-btn-ico" src="/assets/icons/confirm.webp" alt="" aria-hidden="true" />确认</button>
+                    ><img class="dock-btn-ico" src="/assets/icons/confirm.webp" alt="" aria-hidden="true" />下一步</button>
                 </footer>
             </div>
 
@@ -1406,7 +1456,7 @@ function elementName(el: string): string {
                         <span class="dock-title">{{ interruptStore.selectedSkill.title }}</span>
                     </span>
                     <nav v-if="interruptStore.selectedSkill.cost_discards > 0 || interruptStore.selectedSkill.require_exclusive" class="dock-steps" aria-hidden="true">
-                        <span class="done">① {{ interruptStore.selectedSkill.cost_discards > 0 ? '弃牌' : '选牌' }}</span>
+                        <span class="done">① {{ needsExclusiveHandSelection(interruptStore.selectedSkill) ? '选牌' : '弃牌' }}</span>
                         <i class="dock-steps-sep">›</i>
                         <span class="on">② 选目标</span>
                     </nav>
@@ -1430,7 +1480,7 @@ function elementName(el: string): string {
                         {{ interruptStore.skillTargetIds.map((id) => snapshotStore.players[id]?.name || id).join('、') }}
                     </div>
                     <div v-if="skillTargetReplaceName" class="dock-hint dock-hint--sm" data-testid="skill-target-replace-hint">
-                        已选满，再点新目标将替换最早选择的「{{ skillTargetReplaceName }}」
+                        已选满，请先取消一个目标再选择其他角色
                     </div>
                 </div>
                 <footer class="dock-ft">
@@ -1469,7 +1519,7 @@ function elementName(el: string): string {
         <div v-else-if="isPendingTurnPanel" class="dock-panel dock-panel--waiting" data-testid="dock-pending-panel">
             <div class="dock-bd dock-bd--deferred">
                 <img class="dock-ico dock-ico--img" src="/assets/icons/waiting.webp" alt="" aria-hidden="true" draggable="false" />
-                <div class="dock-hint" role="status">{{ interruptStore.promptGated ? '战斗结算中，即将轮到你操作' : '已提交，等待服务器结算…' }}</div>
+                <div class="dock-hint" role="status">{{ interruptStore.readingBeforeResponse ? '读牌后轮到你响应' : interruptStore.promptGated ? '战斗结算中，即将轮到你操作' : '已提交，等待服务器结算…' }}</div>
             </div>
         </div>
 
@@ -1486,9 +1536,9 @@ function elementName(el: string): string {
             </header>
             <div class="dock-bd dock-bd--waiting">
                 <img
-                    v-if="interruptStore.waitingFor && characterArtSrc(snapshotStore.players[interruptStore.waitingFor]?.role)"
+                    v-if="interruptStore.waitingFor && playerArtSrc(snapshotStore.players[interruptStore.waitingFor])"
                     class="dock-wait-portrait"
-                    :src="characterArtSrc(snapshotStore.players[interruptStore.waitingFor]?.role)"
+                    :src="playerArtSrc(snapshotStore.players[interruptStore.waitingFor])"
                     alt=""
                 />
                 <span v-else class="dock-wait-portrait dock-wait-portrait--empty" aria-hidden="true">◷</span>
@@ -1554,7 +1604,7 @@ function elementName(el: string): string {
                 <span class="dock-hd-left">
                     <i class="dock-dot-gold" aria-hidden="true" />
                     <span v-if="isExtraActionPrompt" class="dock-title">额外{{ hasActionPromptOption('magic') && !hasActionPromptOption('attack') ? '法术' : (hasActionPromptOption('attack') && hasActionPromptOption('magic') ? '行动' : '攻击') }}</span>
-                    <span v-else class="dock-title">你的回合 · 行动阶段</span>
+                    <span v-else class="dock-title"><span class="hub-turn-prefix">你的回合 · </span>行动阶段</span>
                     <span v-if="isExtraActionPrompt && actionHubNotice.extraLimit" class="dock-hd-meta">{{ actionHubNotice.extraLimit }}</span>
                 </span>
             </header>
@@ -1663,9 +1713,9 @@ function elementName(el: string): string {
             </header>
             <div class="dock-bd dock-bd--waiting">
                 <img
-                    v-if="characterArtSrc(snapshotStore.players[snapshotStore.currentPlayer]?.role)"
+                    v-if="playerArtSrc(snapshotStore.players[snapshotStore.currentPlayer])"
                     class="dock-wait-portrait"
-                    :src="characterArtSrc(snapshotStore.players[snapshotStore.currentPlayer]?.role)"
+                    :src="playerArtSrc(snapshotStore.players[snapshotStore.currentPlayer])"
                     alt=""
                 />
                 <span v-else class="dock-wait-portrait dock-wait-portrait--empty" aria-hidden="true">◷</span>
@@ -1716,7 +1766,8 @@ function elementName(el: string): string {
                                 不可用：{{ item.disabledReason }}
                             </div>
                             <button
-                                class="btn-economy special-modal-btn"
+                                class="dc-pill dc-pill--gold special-modal-btn"
+                                :data-testid="'special-' + item.id"
                                 :disabled="!item.available"
                                 :class="{ 'special-modal-btn--disabled': !item.available }"
                                 @click="chooseSpecialAction(item.id)"
@@ -1725,7 +1776,7 @@ function elementName(el: string): string {
                             </button>
                         </div>
                     </div>
-                    <button class="btn-secondary special-modal-cancel" @click="closeSpecialActionModal">
+                    <button class="dc-pill special-modal-cancel" @click="closeSpecialActionModal">
                         取消
                     </button>
                 </div>
@@ -1880,9 +1931,7 @@ function elementName(el: string): string {
     display: flex;
     flex-direction: column;
     border-radius: var(--bt-radius);
-    background:
-        radial-gradient(120% 80% at 50% 0%, var(--bt-panel-raised), transparent 70%),
-        linear-gradient(180deg, var(--bt-bg-1), var(--bt-bg-0));
+    background: var(--sc-surface);
     box-shadow:
         inset 0 0 0 1px var(--dock-frame),
         inset 0 0 0 2px var(--bt-bg-0),
@@ -2626,7 +2675,7 @@ function elementName(el: string): string {
     justify-content: center;
     gap: 2px;
     border: none;
-    border-radius: 999px;
+    border-radius: var(--sc-radius);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -2658,9 +2707,9 @@ function elementName(el: string): string {
 }
 
 .dock-btn--primary {
-    color: var(--bt-bg-0);
-    background: linear-gradient(180deg, var(--bt-chrome-hi), var(--bt-active) 45%, var(--bt-active));
-    box-shadow: 0 0 0 1px var(--bt-bg-0), 0 0 10px var(--bt-active-glow);
+    color: var(--sc-on-primary);
+    background: var(--sc-primary);
+    box-shadow: inset 0 0 0 1px var(--sc-brass);
 }
 
 .dock-btn--primary:not(:disabled):hover,
@@ -2678,8 +2727,8 @@ function elementName(el: string): string {
 }
 
 .dock-btn--dark {
-    color: var(--bt-chrome-hi);
-    background: linear-gradient(180deg, var(--bt-panel-raised), var(--bt-bg-0));
+    color: var(--sc-paper);
+    background: var(--sc-control);
     box-shadow: inset 0 0 0 1px var(--bt-hairline);
 }
 
@@ -2771,16 +2820,20 @@ function elementName(el: string): string {
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: var(--bt-panel);
+    background: var(--sc-scrim);
     backdrop-filter: blur(4px);
 }
 
 .special-modal-card {
     width: min(430px, calc(calc(100 * var(--vw, 1vw)) - 28px));
-    border-radius: var(--bt-radius);
-    background: linear-gradient(180deg, var(--bt-bg-1), var(--bt-bg-0));
-    box-shadow: var(--bt-frame-shadow), inset 0 1px 0 var(--bt-hairline-soft);
+    border-radius: var(--sc-radius);
+    background: var(--sc-surface);
+    box-shadow: var(--sc-frame-shadow);
     padding: 14px 12px 12px;
+    border: 1px solid var(--sc-line);
+    color: var(--sc-paper);
+    max-height: calc(100% - 12px);
+    overflow-y: auto;
 }
 
 .special-modal-title {
@@ -2788,6 +2841,7 @@ function elementName(el: string): string {
     font-weight: 700;
     color: var(--bt-chrome-hi);
     text-align: center;
+    font-family: var(--sc-font-title);
 }
 
 .special-modal-subtitle {
@@ -2905,7 +2959,7 @@ function elementName(el: string): string {
 .debug-modal-mask {
     position: fixed;
     inset: 0;
-    background: var(--bt-panel);
+    background: var(--sc-scrim);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2915,12 +2969,14 @@ function elementName(el: string): string {
 .debug-modal-card {
     width: min(980px, calc(94 * var(--vw, 1vw)));
     max-height: calc(88 * var(--vh, 1vh));
-    background: linear-gradient(180deg, var(--bt-bg-1), var(--bt-bg-0));
-    border-radius: var(--bt-radius);
-    box-shadow: var(--bt-frame-shadow);
+    background: var(--sc-surface);
+    border-radius: var(--sc-radius);
+    box-shadow: var(--sc-frame-shadow);
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    border: 1px solid var(--sc-line);
+    color: var(--sc-paper);
 }
 
 .debug-modal-header {

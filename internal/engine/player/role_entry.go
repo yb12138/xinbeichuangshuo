@@ -108,6 +108,8 @@ func (r TargetFilterRuleFuncs) CannotBeActiveAttackTarget(player *model.Player) 
 
 // CombatOps 战斗操作。
 type CombatOps interface {
+	NotifyCombatCardRevealed(playerID, targetID string, card model.Card, actionType model.DamageType)
+	NotifyEffectiveCombatCard(playerID, targetID string, printed, effective model.Card, actionType model.DamageType)
 	EnsureCombatInteractionWindow()
 	ResolveCounterAttack(counterPlayerID, counterTargetID string, counterCard model.Card)
 	NotifyCombatCue(attackerID, targetID, cueType string)
@@ -232,6 +234,7 @@ type ChoiceSpec struct {
 
 // ChoiceRuntime 抽象角色选择流运行时能力（嵌入子接口的组合接口）。
 type ChoiceRuntime interface {
+	WithCardTrigger(card *model.Card, fn func())
 	model.IGameEngine
 	StateReader    // 状态读取（通用字段访问）
 	EffectCardOps  // 效果牌增删改查
@@ -353,8 +356,13 @@ type FlowContinuationHandler func(rt ChoiceRuntime, cont model.FlowContinuation)
 
 // RoleEntry 表示单个角色在 player 子目录的统一入口定义。
 type RoleEntry struct {
-	ID                         string
-	Defaults                   func(player *model.Player)
+	// HealingRestriction is a pure query shared by rule execution and previews.
+	HealingRestriction func(map[string]*model.Player, *model.PendingDamage) string
+	ID                 string
+	Defaults           func(player *model.Player)
+	// OpeningResourceSkill grants public starting resources through Defaults.
+	OpeningResourceSkill       string
+	OpeningResourceToken       string // public starting counter granted by this skill, if any
 	StarterCards               func(player *model.Player) []model.Card
 	HandLimit                  HandLimitRule
 	TargetFilter               TargetFilterRule

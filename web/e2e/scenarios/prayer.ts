@@ -434,8 +434,18 @@ export function swiftBlessingTriggerPrompt(): WsMessage {
 // Pray (祈祷) - 启动技能(大招)
 // ============================================================
 
+
+export function prayStartupPrompt(): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: PRAYER_PLAYER_ID, message: '请选择启动技能，或跳过',
+    options: [{ id: PRAYER_PRAY_ID, label: '祈祷', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    min: 1, max: 1, presentation: { kind: 'skill_choice', layout: 'overlay', numeric_base: 0 },
+  } satisfies Prompt);
+}
+
 export function prayScenario(): ProtocolHarnessScenario {
   return prayerScenario({
+    turnStage: 'ActionStart',
     gem: 1,
     availableSkills: [
       prayerAvailableSkill({

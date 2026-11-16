@@ -19,6 +19,7 @@ import {
   swiftBlessingScenario,
   swiftBlessingTargetPrompt,
   prayScenario,
+  prayStartupPrompt,
 } from '../../../scenarios/prayer';
 
 async function activatePanelSkill(page: Page, skillId: string) {
@@ -71,9 +72,11 @@ test.describe('prayer dark curse protocol harness', () => {
     await protocolHarness.bootGame(darkCurseScenario());
 
     await activatePanelSkill(page, PRAYER_DARK_CURSE_ID);
+    await page.getByTestId(`player-area-${ENEMY_PLAYER_ID}`).click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: PRAYER_DARK_CURSE_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }],
     });
   });
 
@@ -81,6 +84,8 @@ test.describe('prayer dark curse protocol harness', () => {
     await protocolHarness.bootGame(darkCurseScenario());
 
     await activatePanelSkill(page, PRAYER_DARK_CURSE_ID);
+    await page.getByTestId(`player-area-${ENEMY_PLAYER_ID}`).click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Skill', skill_id: PRAYER_DARK_CURSE_ID, targets: [{ target_user_id: ENEMY_PLAYER_ID }] });
 
     // Server pushes discard selection (card_picker from hand)
     await protocolHarness.pushServerMessage(darkCurseDiscardPrompt());
@@ -153,10 +158,8 @@ test.describe('prayer pray protocol harness', () => {
   test('pray: activate skill with gem', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(prayScenario());
 
-    await activatePanelSkill(page, PRAYER_PRAY_ID);
-    await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: PRAYER_PRAY_ID,
-    });
+    await protocolHarness.pushServerMessage(prayStartupPrompt());
+    await page.getByTestId('decision-confirm-btn').click();
+    await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
   });
 });

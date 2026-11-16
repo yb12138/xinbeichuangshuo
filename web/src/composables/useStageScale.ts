@@ -91,6 +91,7 @@ export function useStageScale(mode: Ref<StageScaleMode>) {
       width: `${width}px`,
       height: `${height}px`,
       transform: s === 1 ? 'none' : `scale(${s})`,
+      '--stage-scale': s,
       '--vw': `${width / 100}px`,
       '--vh': `${height / 100}px`,
       '--app-vw': `${width}px`,

@@ -1,0 +1,415 @@
+{
+  "role_id": "soul_sorcerer",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "ss_soul_amp",
+      "flow": [
+        "确认宝石费用",
+        "黄魂与蓝魂各增加2并分别按上限截断",
+        "两个计数在持有者处更新"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2429
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 84
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/soul_sorcerer_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ss_soul_blast",
+      "flow": [
+        "选合法目标，确认移除3黄魂",
+        "若目标手牌<3且真实上限>5则伤害3+2，否则3",
+        "只预览已公开门槛，随后走完整法伤响应"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2394
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 75
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/soul_sorcerer_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ss_soul_convert",
+      "flow": [
+        "每次主动攻击宣告时可选颜色转换",
+        "只列当前已有灵魂可转换的方向，允许取消不转换",
+        "移除一种1点并增加另一种1点，然后继续本次攻击"
+      ],
+      "choice_types": [
+        "ss_convert_color"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2374
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 14,
+          "symbol": "starcup-engine/internal/engine/player/soul_sorcerer.soulConvertInterruptHook"
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 24
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 250
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/skill_activated_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ss_convert_color",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ss_soul_devour",
+      "flow": [
+        "己方因承伤实际损失士气后自动触发",
+        "按最终损失数增加黄魂至6",
+        "零损失不发收益，防护后的结果为准"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2357
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 71
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/skill_activated_test.go"
+      ],
+      "timing": [
+        "settle.morale_loss_check"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ss_soul_grant",
+      "flow": [
+        "选目标并确认移除3蓝魂",
+        "给目标个人宝石+2，遵守其实际能量上限",
+        "显示个人获得与溢出，不改变团队战绩区"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2406
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 76
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/soul_sorcerer_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ss_soul_link",
+      "flow": [
+        "队友数量符合条件时确认移除1黄魂1蓝魂",
+        "选择队友并放置灵魂链接，持续标示双方",
+        "任一方承受伤害前选择X蓝魂与转移量，可选0不转移",
+        "扣蓝魂后原伤害减少并给另一方加入法术伤害，子伤害后恢复原队列"
+      ],
+      "choice_types": [
+        "ss_link_target",
+        "ss_link_transfer_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2418
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 55,
+          "symbol": "starcup-engine/internal/engine/player/soul_sorcerer.damageBeforeTakenHook"
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 25
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/soul_sorcerer_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ss_link_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "ss_link_transfer_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ss_soul_mirror",
+      "flow": [
+        "选择2张弃牌与目标，确认移除2黄魂",
+        "本人弃2；目标非伤害摸最多2且不超过其真实手牌上限",
+        "目标上限保护不是治疗抵消"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2384
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 74
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/soul_sorcerer_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 2,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ss_soul_recall",
+      "flow": [
+        "选择X张合法法术牌并确认公开弃置",
+        "按实际弃置数增加蓝魂至6",
+        "超出容量的部分不虚构可保留资源"
+      ],
+      "choice_types": [
+        "ss_recall_pick"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2366
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/module.go",
+          "line": 72
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/soul_sorcerer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/soul_sorcerer/audit_cancel_regression_test.go",
+        "internal/engine/player/soul_sorcerer/soul_sorcerer_regression_test.go",
+        "internal/server/available_skill_adapter_placecard_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ss_recall_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {}
+}

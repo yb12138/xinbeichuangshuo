@@ -275,7 +275,8 @@ func TestMagicLancerDarkBind_BlocksMagicUseAndDefend(t *testing.T) {
 }
 
 func TestMagicLancerFullness_FlowBonusAndExtraAttack(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	obs := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(obs)
 	if err := game.AddPlayer("p1", "Lancer", "magic_lancer", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -350,6 +351,7 @@ func TestMagicLancerFullness_FlowBonusAndExtraAttack(t *testing.T) {
 	if got := engine.AttackDamageRuleBonusForModifier(p1, "ml_fullness_next_attack_bonus"); got != 0 {
 		t.Fatalf("expected fullness bonus consumed, got %d", got)
 	}
+	requireResolvedAttackBonus(t, obs, "ml_fullness", "p2")
 }
 
 func TestMagicLancerConfig_MetadataAlignsWithDocument(t *testing.T) {
@@ -678,9 +680,9 @@ func TestMagicLancerPhantomStardust_ContinuesAfterOverflowDiscard(t *testing.T) 
 	}
 }
 
-func newDarkReleaseAttackGame(t *testing.T) (*engine.GameEngine, *model.Player, *model.Player) {
+func newDarkReleaseAttackGame(t *testing.T, obs model.GameObserver) (*engine.GameEngine, *model.Player, *model.Player) {
 	t.Helper()
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	game := engine.NewGameEngine(obs)
 	if err := game.AddPlayer("p1", "Lancer", "magic_lancer", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -708,7 +710,8 @@ func newDarkReleaseAttackGame(t *testing.T) (*engine.GameEngine, *model.Player, 
 
 // 魔枪-3：第一次主动攻击命中，伤害 +1。
 func TestMagicLancerDarkRelease_BonusConsumedAtFirstAttackDeclareHit(t *testing.T) {
-	game, p1, p2 := newDarkReleaseAttackGame(t)
+	obs := &testutils.CaptureObserver{}
+	game, p1, p2 := newDarkReleaseAttackGame(t, obs)
 	p2.Hand = nil
 	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p1", Type: model.CmdAttack, TargetID: "p2", CardID: testutils.PlayableCardID(t, game, "p1", 0)})
 	if got := engine.AttackDamageRuleBonusForModifier(p1, "ml_dark_release_next_attack_bonus"); got != 0 {
@@ -718,11 +721,12 @@ func TestMagicLancerDarkRelease_BonusConsumedAtFirstAttackDeclareHit(t *testing.
 	if got := len(p2.Hand); got != 3 {
 		t.Fatalf("expected first attack damage 2+1=3, p2 hand=%d", got)
 	}
+	requireResolvedAttackBonus(t, obs, "ml_dark_release", "p2")
 }
 
 // 魔枪-3：第一次主动攻击未命中（被圣光防御），+1 也随之作废，不留给之后的攻击。
 func TestMagicLancerDarkRelease_BonusConsumedAtFirstAttackDeclareEvenIfMiss(t *testing.T) {
-	game, p1, p2 := newDarkReleaseAttackGame(t)
+	game, p1, p2 := newDarkReleaseAttackGame(t, testutils.NoopObserver{})
 	p2.Hand = []model.Card{{ID: "hl", Name: "圣光", Type: model.CardTypeMagic, Element: model.ElementLight}}
 	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p1", Type: model.CmdAttack, TargetID: "p2", CardID: testutils.PlayableCardID(t, game, "p1", 0)})
 	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p2", Type: model.CmdRespond, ExtraArgs: []string{"defend"}, CardID: testutils.PlayableCardID(t, game, "p2", 0)})
@@ -823,5 +827,23 @@ func TestMagicLancerFullness_NoLeftoverTargetRule(t *testing.T) {
 		if entry.ID == "ml_fullness" && (entry.Policy.TargetRules.Count.Max != 0 || len(entry.Policy.TargetRules.Slots) != 0) {
 			t.Fatalf("expected no target rule on ml_fullness, got %+v", entry.Policy.TargetRules)
 		}
+	}
+}
+
+func requireResolvedAttackBonus(t *testing.T, obs *testutils.CaptureObserver, skillID, targetID string) {
+	t.Helper()
+	count := 0
+	for _, ev := range obs.Events {
+		m := ev.TimelineMarker
+		if m == nil || m.NarrativeKind != "damage_modified" || m.SkillID != skillID {
+			continue
+		}
+		count++
+		if ev.Cause == nil || ev.Cause.SkillID != skillID || ev.Cause.OwnerID != "p1" || len(m.TargetIDs) != 1 || m.TargetIDs[0] != targetID || m.Summary != "伤害 +1" {
+			t.Fatalf("incorrect public damage modifier: %+v, cause %+v", m, ev.Cause)
+		}
+	}
+	if count != 1 {
+		t.Fatalf("%s must publish one modifier when consumed, got %d", skillID, count)
 	}
 }

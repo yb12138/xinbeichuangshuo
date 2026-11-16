@@ -22,9 +22,15 @@ test.describe('magic girl magic explosion protocol harness', () => {
     await protocolHarness.bootGame(magicExplosionScenario());
 
     await activatePanelSkill(page, MAGIC_GIRL_MAGIC_EXPLOSION_ID);
+    await page.getByTestId('hand-card-1').click();
+    await page.getByTestId('skill-discard-confirm-btn').click();
+    await page.getByTestId(`player-area-${ENEMY_PLAYER_ID}`).click();
+    await page.getByTestId(`player-area-${ENEMY2_PLAYER_ID}`).click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: MAGIC_GIRL_MAGIC_EXPLOSION_ID,
+      option_indexes: [1],
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }, { target_user_id: ENEMY2_PLAYER_ID }],
     });
   });
 
@@ -50,9 +56,12 @@ test.describe('magic girl destruction storm protocol harness', () => {
     await protocolHarness.bootGame(destructionStormScenario());
 
     await activatePanelSkill(page, MAGIC_GIRL_DESTRUCTION_STORM_ID);
+    await page.getByTestId(`player-area-${ENEMY_PLAYER_ID}`).click();
+    await page.getByTestId(`player-area-${ENEMY2_PLAYER_ID}`).click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: MAGIC_GIRL_DESTRUCTION_STORM_ID,
+      targets: [{ target_user_id: ENEMY_PLAYER_ID }, { target_user_id: ENEMY2_PLAYER_ID }],
     });
   });
 

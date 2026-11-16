@@ -51,6 +51,10 @@ func ApplyFactionCounterBonuses(rt engineplayer.ChoiceRuntime, actor *model.Play
 	if actor == nil || card == nil {
 		return
 	}
+	rt.WithCardTrigger(card, func() { applyFactionCounterBonuses(rt, actor, card, attackerID) })
+}
+
+func applyFactionCounterBonuses(rt engineplayer.ChoiceRuntime, actor *model.Player, card *model.Card, attackerID string) {
 	defer rt.PoseChangeGuard()
 
 	// 阴阳转换：鬼火+1

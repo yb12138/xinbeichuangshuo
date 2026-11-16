@@ -35,6 +35,8 @@ export class ActionHelper {
 
     // Panel should close after selection
     await this.page.waitForSelector('[data-testid="skill-select-panel"]', { state: 'hidden' });
+    const activation = this.page.getByTestId('skill-activation-confirm');
+    if (await activation.isVisible()) await activation.click();
   }
 
   /**

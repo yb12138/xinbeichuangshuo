@@ -1,0 +1,387 @@
+{
+  "role_id": "blaze_witch",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "bw_blazing_codex",
+      "flow": [
+        "选择并展示弃1火系牌，再选实际合法目标",
+        "确认后先对目标造成2法术伤害并完整处理",
+        "再处理自身2法术伤害，按引擎队列插入和恢复"
+      ],
+      "choice_types": [
+        "bw_blazing_codex_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1591
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/module.go",
+          "line": 63
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/choices.go",
+          "line": 286
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blaze_witch/blaze_witch_skill_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bw_blazing_codex_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bw_heavenfire_cleave",
+      "flow": [
+        "选2张合法有效火系牌与目标，预览是否需1重生",
+        "确认弃牌并在非烈焰形态移除重生",
+        "按双方士气关系确定伤害，分别对目标与自己结算",
+        "两段伤害及可能响应不能合并成单个数值"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1602
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/module.go",
+          "line": 75
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blaze_witch/blaze_witch_skill_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 2,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "bw_mana_inversion",
+      "flow": [
+        "受到法术伤害时可确认水晶费用",
+        "选择X>1张法术牌并公开弃置",
+        "选合法敌方目标，造成X-1法术伤害",
+        "新伤害完成后回到被打断的原伤害"
+      ],
+      "choice_types": [
+        "bw_mana_inversion_cards",
+        "bw_mana_inversion_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1648
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/module.go",
+          "line": 89
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/choices.go",
+          "line": 17
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blaze_witch/blaze_witch_skill_regression_test.go",
+        "internal/engine/test/skill_dispatcher_priority_regression_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bw_mana_inversion_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bw_mana_inversion_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bw_pain_link",
+      "flow": [
+        "确认水晶费用与目标",
+        "对目标及自己各结算1法术伤害",
+        "按实际后续顺序本人强制弃到3张",
+        "已发生伤害不能因后续选牌返回而撤销"
+      ],
+      "choice_types": [
+        "bw_pain_link_pick"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1637
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/module.go",
+          "line": 88
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blaze_witch/blaze_witch_skill_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bw_pain_link_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bw_rebirth_clock",
+      "flow": [
+        "自己因承受法术伤害而实际损失阵营士气后",
+        "重生+1至上限4",
+        "若士气被保护为0损失则不虚构获得"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1582
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 72,
+          "symbol": "starcup-engine/internal/engine/player/blaze_witch.moraleLossHook"
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/module.go",
+          "line": 32
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 89
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blaze_witch/skill_activated_test.go"
+      ],
+      "timing": [
+        "settle.morale_loss_check"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "bw_substitute_doll",
+      "flow": [
+        "受到攻击伤害时询问可选响应",
+        "选择并展示弃1法术牌，再选合法队友",
+        "队友非伤害摸1并处理超限",
+        "回到原攻击伤害结算，不把该摸牌画成伤害"
+      ],
+      "choice_types": [
+        "bw_substitute_doll_card",
+        "bw_substitute_doll_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1622
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/module.go",
+          "line": 87
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/choices.go",
+          "line": 21
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blaze_witch/blaze_witch_skill_regression_test.go",
+        "internal/engine/player/blaze_witch/substitute_doll_natural_flow_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bw_substitute_doll_card",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bw_substitute_doll_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bw_witch_wrath",
+      "flow": [
+        "手牌<4时可确认进入烈焰形态并横置",
+        "选择0–2张强制摸牌量并完成可能爆牌",
+        "更新真实手牌上限与有效攻击元素；天火断空免重生费",
+        "到下一行动阶段前转正退出并重算上限"
+      ],
+      "choice_types": [
+        "bw_witch_wrath_draw"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1613
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/module.go",
+          "line": 86
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/blaze_witch/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blaze_witch/blaze_witch_skill_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bw_witch_wrath_draw",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {}
+}

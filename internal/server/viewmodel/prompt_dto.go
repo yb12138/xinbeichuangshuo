@@ -10,6 +10,13 @@ import (
 // PromptDTO 前端 Prompt 数据传输对象（wire DTO）
 // 与 model.Prompt 解耦，仅保留前端渲染需要的字段
 type PromptDTO struct {
+	PromptID         string                    `json:"prompt_id,omitempty"`
+	MatchID          string                    `json:"match_id,omitempty"`
+	AfterEventID     int64                     `json:"after_event_id,omitempty"`
+	ActionID         string                    `json:"action_id,omitempty"`
+	CombatID         string                    `json:"combat_id,omitempty"`
+	CauseID          string                    `json:"cause_id,omitempty"`
+	ResponseContext  *model.ResponseContext    `json:"response_context,omitempty"`
 	Type             string                    `json:"type"`
 	PlayerID         string                    `json:"player_id"`
 	Message          string                    `json:"message"`
@@ -63,6 +70,7 @@ func ToPromptDTO(p *model.Prompt) *PromptDTO {
 	validateTargetPickerOptions(p, presentation)
 	validateCardPickerOptions(p, presentation)
 	dto := &PromptDTO{
+		PromptID: p.PromptID, MatchID: p.MatchID, AfterEventID: p.AfterEventID, ActionID: p.ActionID, CombatID: p.CombatID, CauseID: p.CauseID, ResponseContext: p.ResponseContext,
 		Type:             string(p.Type),
 		PlayerID:         p.PlayerID,
 		Message:          p.Message,

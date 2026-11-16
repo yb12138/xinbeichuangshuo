@@ -73,8 +73,11 @@ func responseSkillSkipHook(rt engineplayer.HookRuntime, ctx engineplayer.TimingH
 	if player.TurnState.UsedSkillCounts["holy_lancer_block_sacred_strike"] != 0 {
 		return engineplayer.TimingHookResult{}
 	}
-	rt.Heal(player.ID, 1)
-	rt.Log(fmt.Sprintf("%s 未发动 [地枪]，触发 [圣击]：+1治疗", player.Name))
+	rt.WithSkillCause("holy_lancer_holy_strike", player.ID, func() {
+		rt.Heal(player.ID, 1)
+		engineplayer.NotifySkillActivated(rt, player, player.ID, "holy_lancer_holy_strike", player.ID)
+		rt.Log(fmt.Sprintf("%s 未发动 [地枪]，触发 [圣击]：+1治疗", player.Name))
+	})
 	return engineplayer.TimingHookResult{}
 }
 

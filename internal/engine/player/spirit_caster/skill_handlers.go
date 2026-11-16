@@ -151,6 +151,9 @@ func (h *SpiritCasterHundredNightHandler) CanUse(ctx *model.Context) bool {
 	return spiritCasterPowerCount(ctx.User) > 0
 }
 
+// The attack that triggered 百鬼夜行 supplies no recipient for the subsequent choice.
+func (*SpiritCasterHundredNightHandler) PublicActivationTargets(*model.Context) []string { return nil }
+
 func (h *SpiritCasterHundredNightHandler) Execute(ctx *model.Context) error {
 	if ctx == nil || ctx.User == nil || ctx.Game == nil {
 		return fmt.Errorf("百鬼夜行上下文无效")

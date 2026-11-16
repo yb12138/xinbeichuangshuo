@@ -11,7 +11,8 @@ export interface ScenarioCheat {
 }
 
 export interface ScenarioConfig {
-  human_player: ScenarioPlayerConfig
+  human_player?: ScenarioPlayerConfig
+  human_players?: ScenarioPlayerConfig[]
   bot_players: ScenarioPlayerConfig[]
   setup: {
     first_turn_player: string
@@ -23,6 +24,7 @@ export interface ScenarioConfig {
 export interface ScenarioResult {
   room_code: string
   human_player_id: string
+  human_player_ids: string[]
   bot_player_ids: string[]
 }
 

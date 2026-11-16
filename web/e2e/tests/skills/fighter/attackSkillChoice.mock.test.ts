@@ -10,9 +10,9 @@ test.describe('fighter attack skill choice protocol harness', () => {
 
     // C6: 后端不再用响应技能预归一化做互斥，而是 choose_skill 单次三选一面板。
     await protocolHarness.pushServerMessage(attackSkillChoicePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -25,9 +25,9 @@ test.describe('fighter attack skill choice protocol harness', () => {
     await protocolHarness.bootGame(attackSkillChoiceScenario({ qi: 3 }));
 
     await protocolHarness.pushServerMessage(attackSkillChoicePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-1')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -40,10 +40,10 @@ test.describe('fighter attack skill choice protocol harness', () => {
     await protocolHarness.bootGame(attackSkillChoiceScenario({ qi: 2 }));
 
     await protocolHarness.pushServerMessage(attackSkillChoicePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     // skill_choice 的跳过按钮使用固定 skip id。
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('prompt-option-skip')
       .click();
     await protocolHarness.expectSubmitAction({

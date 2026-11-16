@@ -1,13 +1,22 @@
+import type { BattleScene } from './battleScenes'
+import { useBattleRecordStore } from './battleRecord.store'
+import type { CombatVerdict } from '../constants/combatVerdict'
+import { tabletopPublicCards, type TabletopPublicCard } from '../constants/tabletopPublicCards'
 import { handTransfers, skillResult, skillResultSummary, type HandTransfer } from './skillResult'
 import { defineStore } from 'pinia'
 import { computed, ref, toRaw } from 'vue'
 import type { Card } from '../types/game'
 import type { ActionFlowDTO, ActionFlowEdgeDTO, ActionFlowNodeDTO, TimelineDelta } from '../network/protocol'
 import { SKILL_ANIMATION_MAP, type SkillEffectTemplate, type SkillOpening } from '../constants/skillAnimationMap'
-import { COVER_MARKS, STATUS_MARKS, TOKEN_MARKS } from '../constants/battleMarks'
+import { tabletopTargetMode, type TabletopTargetMode } from '../constants/tabletopTargets'
+import { TABLETOP_MS, tabletopTiming, type TabletopTiming } from '../constants/battlePacing'
+import { publicStateChange } from '../constants/publicStateChange'
+import { TOKEN_DISPLAY, HIDDEN_TOKEN_KEYS } from '../constants/seatMarks'
+import { COVER_COUNT_TOKEN_KEYS, COVER_MARKS, STATUS_MARKS, TOKEN_MARKS } from '../constants/battleMarks'
 import { formLabel } from '../constants/forms'
 import { playSfx } from '../audio/sfx'
 import { cueForStep } from '../audio/stepCues'
+import { usePresentationSettingsStore } from './presentationSettings.store'
 
 /**
  * Unified battle-stage playback queue.
@@ -22,9 +31,68 @@ export type LinkColor = 'attack' | 'magic' | 'skill' | 'heal' | 'grey'
 export type LinkEndStyle = 'blocked' | 'hit' | 'miss' | 'heal'
 export type ValueChipColor = 'damage' | 'heal' | 'gain' | 'neutral'
 
+export interface TabletopCue {
+  id: number
+  kind: 'attack' | 'counter' | 'missile' | 'magic' | 'light' | 'shield' | 'hit' | 'miss' | 'heal' | 'skill' | 'status' | 'resource'
+  fromPlayerId: string
+  toPlayerId: string
+  label: string
+  openingDeal?: { playerId: string; count: number }[]
+  cardBacks?: { count: number; zone: string }
+  forms?: Record<string, string>
+  placedStatus?: string
+  continuationLink?: string
+  responseLink?: string
+  defenseOf?: { linkId: string; sourceId: string; kind: string; label: string; element?: string; card?: TabletopPublicCard }
+  replyVerdict?: CombatVerdict
+  complexCost?: boolean
+  blockedByLight?: boolean
+  blockedByShield?: boolean
+  avoided?: boolean
+  verdict?: CombatVerdict
+  verdictLink?: string
+  origin?: 'seat' | 'hand'
+  cardImageUrl?: string
+  element?: string
+  skillId?: string
+  /** A later declaration supplied its recipients after the skill opening. */
+  causeId?: string
+  publicCards?: TabletopPublicCard[]
+  skillStage?: 'opening' | 'targets' | 'cards' | 'game-initial'
+  effects?: SkillEffectTemplate[]
+  targetIds?: string[]
+  /** Scope of the entire cast, even when this cue releases only one new target. */
+  targetMode?: TabletopTargetMode
+  timing: TabletopTiming
+  startedAt: number
+  expiresAt: number
+}
+
+export type TabletopAction = Omit<TabletopCue, 'id' | 'timing' | 'startedAt' | 'expiresAt'>
+
+/** Public server result. Missing numbers stay unknown; zero is an explicit resolved value. */
+export interface PresentationSettlement {
+  kind: string
+  status?: string
+  source_id?: string
+  target_id?: string
+  damage_before_heal?: number
+  heal_used?: number
+  final_damage?: number
+  actual_draw?: number
+  damage_type?: string
+  reason?: string
+}
+
+function settlementOf(value: object): PresentationSettlement | undefined {
+  return (value as { settlement?: PresentationSettlement }).settlement
+}
+
 /** Optional per-step pacing override: how long the queue waits before the next step (ms, at 1x). */
 interface StepTiming {
   holdMs?: number
+  /** Adjacent steps sharing a beat start together and wait only for the longest track. */
+  beatId?: string
 }
 
 export type AtomicStep = StepTiming &
@@ -40,25 +108,33 @@ export type AtomicStep = StepTiming &
         /** Element of the played card; drives the arc colour on the stage. */
         element?: string
       }
+    | { type: 'tabletop-play'; action: TabletopAction }
+    | { type: 'field-scene'; scene: BattleScene }
     | { type: 'link-animate'; linkId: string; active: boolean }
-    | { type: 'link-end'; linkId: string; text: string; style: LinkEndStyle }
+    | { type: 'link-end'; linkId: string; text: string; style: LinkEndStyle; settlement?: PresentationSettlement; verdictPlay?: TabletopAction }
     | {
         type: 'skill-bubble'
+        forms?: TabletopAction['forms']
         playerId: string
         skillName: string
+        complexCost?: boolean
+        gameInitial?: boolean
         effectText: string
         duration: number
-        /** 'active' = sigil + plaque + beams; 'trigger' = small capsule only. Defaults to 'active'. */
+        /** 'active' raises the portrait centrally; 'trigger' opens beside the caster. */
         opening?: SkillOpening
         skillId?: string
         element?: string
         effects?: SkillEffectTemplate[]
         targetIds?: string[]
+        groupTargets?: boolean
+        publicCards?: TabletopPublicCard[]
         outcome?: string
         causeId?: string
-        /** 招牌大招（模板 6 全局型）：开场改为横贯中央的全幅横幅。 */
+        /** 招牌大招：在同一张技能牌加边饰，并使用招牌时长。 */
         signature?: boolean
       }
+    | { type: 'morale-change'; camp: string; before: number; after: number; cause?: string }
     | { type: 'value-chip'; playerId: string; text: string; color: ValueChipColor }
     | {
         type: 'status-change'
@@ -74,6 +150,7 @@ export type AtomicStep = StepTiming &
     | { type: 'turn-banner'; text: string; duration: number }
     | { type: 'mark-previous' }
     | { type: 'clear-stage'; summary?: string }
+    | { type: 'event-barrier'; eventId: number }
     | {
         type: 'narration-row'
         html: string
@@ -86,11 +163,12 @@ export type AtomicStep = StepTiming &
         take?: NarrationTake
       }
     /** 承受结算的伤害后到：就地更新对应的承受行。 */
-    | { type: 'take-result'; linkId: string; damage: number; heal: boolean }
+    | { type: 'chain-cards'; linkId: string; publicCards: TabletopPublicCard[] }
+    | { type: 'take-result'; linkId: string; damage: number; heal: boolean; settlement?: PresentationSettlement }
     /** 同一技能因果的结果后到（如茧在结算后才放置）：就地更新已有技能行。 */
-    | { type: 'skill-result'; causeId: string; outcome: string; cost: string; revealed?: NarrationSkill['revealed']; transfers?: HandTransfer[] }
+    | { type: 'skill-result'; causeId: string; outcome: string; cost: string; publicCards?: TabletopPublicCard[]; targetIds?: string[]; revealed?: NarrationSkill['revealed']; transfers?: HandTransfer[]; settlement?: PresentationSettlement }
     /** 自身形态型（模板 5）：座位包裹光焰 + 形态名横幅。form 为空 = 脱离形态。 */
-    | { type: 'form-change'; playerId: string; form: string; label: string; element?: string }
+    | { type: 'form-change'; playerId: string; form: string; previousForm?: string; label: string; element?: string }
     /** 资源型（模板 4）：count 张牌背从中央牌堆飞入座位（盖牌放置：茧、充能……）。 */
     | { type: 'deck-to-seat'; playerId: string; count: number; coverKey: string }
     /**
@@ -102,11 +180,14 @@ export type AtomicStep = StepTiming &
      * 手牌流动：count 张牌背沿弧线飞行。fromPlayerId / toPlayerId 为空表示牌库 / 弃牌堆端
      * （天使祝福：交牌人 → 天使；被迫弃牌：座位 → 弃牌堆；替他人摸牌：牌库 → 座位）。
      */
-    | { type: 'hand-flight'; fromPlayerId: string; toPlayerId: string; count: number }
+    | { type: 'hand-flight'; fromField?: boolean; fromPlayerId: string; toPlayerId: string; count: number }
   )
 
 /** Structured form of a skill row, rendered as a skill node of the combat chain. */
 export interface NarrationSkill {
+  gameInitial?: boolean
+  publicCards?: TabletopPublicCard[]
+  settlement?: PresentationSettlement
   skillId: string
   skillName: string
   actorId: string
@@ -135,6 +216,7 @@ export interface NarrationSkill {
 /** 特殊行动（购买 / 合成 / 提炼）：战斗链里画成一个以行动者为主的节点。 */
 /** 场上效果结算（回合开始的虚弱 / 中毒、封印触发等）：在战斗链里画成一张卡。 */
 export interface NarrationEffect {
+  publicCards?: TabletopPublicCard[]
   /** 放置者（虚弱的施放者）；无归属时为空。 */
   actorId: string
   targetIds: string[]
@@ -143,7 +225,8 @@ export interface NarrationEffect {
   /** 效果对应的牌（取牌面图），可能为空。 */
   card?: Pick<Card, 'name' | 'element' | 'type' | 'faction'>
   /** 'effect' 场上效果；'extra_action' 额外行动。 */
-  kind: 'effect' | 'extra_action'
+  detail?: string
+  kind: 'effect' | 'extra_action' | 'placement' | 'mark_change'
 }
 
 export interface NarrationSpecial {
@@ -156,6 +239,9 @@ export interface NarrationSpecial {
 
 /** Structured form of an edge row, rendered as one node of the combat chain. */
 export interface NarrationChain {
+  end?: LinkState['end']
+  publicCards?: TabletopPublicCard[]
+  settlement?: PresentationSettlement
   linkId: string
   fromPlayerId: string
   toPlayerId: string
@@ -167,6 +253,7 @@ export interface NarrationChain {
 export type AtomicStepType = AtomicStep['type']
 
 export interface LinkState {
+  settlement?: PresentationSettlement
   id: string
   fromPlayerId: string
   toPlayerId: string
@@ -182,6 +269,7 @@ export interface LinkState {
 }
 
 export interface SkillBubbleState {
+  motionScale?: number
   id: number
   playerId: string
   skillName: string
@@ -198,16 +286,8 @@ export interface SkillBubbleState {
   signature: boolean
 }
 
-/** Small "技能名 · 触发" capsule beside a seat (passive / response skills). */
-export interface SkillCapsuleState {
-  id: number
-  playerId: string
-  skillName: string
-  element?: string
-  expiresAt: number
-}
-
 export interface ValueChipState {
+  motionScale?: number
   id: number
   playerId: string
   text: string
@@ -218,6 +298,7 @@ export interface ValueChipState {
 export type MarkKind = 'status' | 'cover' | 'token'
 
 export interface StatusChangeState {
+  motionScale?: number
   id: number
   playerId: string
   statusKey: string
@@ -230,15 +311,18 @@ export interface StatusChangeState {
 }
 
 export interface FormChangeState {
+  motionScale?: number
   id: number
   playerId: string
   form: string
+  previousForm?: string
   label: string
   element?: string
   expiresAt: number
 }
 
 export interface DeckFlightState {
+  motionScale?: number
   id: number
   playerId: string
   count: number
@@ -247,6 +331,8 @@ export interface DeckFlightState {
 }
 
 export interface HandFlightState {
+  fromField?: boolean
+  motionScale?: number
   id: number
   fromPlayerId: string
   toPlayerId: string
@@ -255,6 +341,7 @@ export interface HandFlightState {
 }
 
 export interface StoneFlightState {
+  motionScale?: number
   id: number
   playerId: string
   camp: string
@@ -279,6 +366,7 @@ export interface NarrationRow {
 
 /** "X 承受"：承受结算，战斗链把最终伤害标在这次攻击那一行的行尾。 */
 export interface NarrationTake {
+  settlement?: PresentationSettlement
   playerId: string
   sourceId: string
   /** 承受边的 link id，伤害后到时据此就地更新。 */
@@ -296,54 +384,94 @@ const PREVIOUS_LABEL = '上一手'
 const MAX_HISTORY_CHIPS = 20
 /** 战斗链回放：保留最近几条已结束的战斗链。 */
 const MAX_CHAIN_ARCHIVE = 5
-/** 积压超过这么多步才自动加速。一手攻击本身就有 5~10 步，阈值太低会让每一手都在倍速播放。 */
-const AUTO_ACCELERATE_THRESHOLD = 16
-/** 默认播放速度：略慢于原始时长，给玩家看清战斗链的时间。 */
-const DEFAULT_SPEED = 0.8
+/** Queue duration, rather than implementation-step count, determines catch-up speed. */
+const AUTO_ACCELERATE_MS = 3000
 /** 切回标签页时，入队超过这么久的积压视为已过时，直接结算不再播放。 */
 const STALE_BACKLOG_MS = 3000
-const VALUE_CHIP_LIFETIME_MS = 2000
-const STATUS_CHANGE_LIFETIME_MS = 1600
-const DEFAULT_SKILL_BUBBLE_MS = 1900
-/** 招牌大招的全幅横幅停留更久，留出观看时间。 */
-const SIGNATURE_SKILL_MS = 2600
-const SKILL_CAPSULE_LIFETIME_MS = 1600
-/** Trigger capsules don't hold the queue as long as a full active-skill opening. */
-const TRIGGER_HOLD_MS = 350
-const DEFAULT_TURN_BANNER_MS = 1200
-const FORM_CHANGE_LIFETIME_MS = 1800
-const DECK_FLIGHT_LIFETIME_MS = 1300
+const DEFAULT_TURN_BANNER_MS = 650
+const FORM_CHANGE_LIFETIME_MS = 900
+const DECK_FLIGHT_LIFETIME_MS = 700
 /** 一次最多飞几张牌背（茧 ×4 全飞，更多则截断，避免刷屏）。 */
 const MAX_DECK_FLIGHT_CARDS = 5
-const HAND_FLIGHT_LIFETIME_MS = 1400
+const HAND_FLIGHT_LIFETIME_MS = 750
 
 /** Default time the queue waits after applying a step, at 1x speed. */
 const DEFAULT_HOLD_MS: Record<AtomicStepType, number> = {
-  link: 350,
-  'link-animate': 450,
-  'link-end': 400,
-  'skill-bubble': 700,
-  'value-chip': 450,
-  'status-change': 300,
+  link: 140,
+  'tabletop-play': TABLETOP_MS.card,
+  'field-scene': 0,
+  'link-animate': 180,
+  'link-end': 440,
+  'skill-bubble': TABLETOP_MS.active,
+  'morale-change': 0,
+  'value-chip': TABLETOP_MS.result,
+  'status-change': TABLETOP_MS.result,
   'turn-banner': DEFAULT_TURN_BANNER_MS,
   'skill-result': 0,
+  'chain-cards': 0,
   'take-result': 0,
   'form-change': 650,
-  'deck-to-seat': 500,
-  'hand-flight': 550,
-  'stone-flight': 400,
-  'mark-previous': 200,
+  'deck-to-seat': 440,
+  'hand-flight': 440,
+  'stone-flight': 440,
+  'mark-previous': 0,
   'clear-stage': 0,
-  'narration-row': 250,
+  'narration-row': 0,
+  'event-barrier': 0,
 }
 
+function playMotionMs(step: Extract<AtomicStep, { type: 'tabletop-play' }>): number {
+  const { kind } = step.action
+  return step.holdMs ?? (kind === 'attack' || kind === 'counter' ? TABLETOP_MS.attack : TABLETOP_MS.card)
+}
+
+function skillMotionMs(step: Extract<AtomicStep, { type: 'skill-bubble' }>): number {
+  return step.duration > 0 ? step.duration : TABLETOP_MS.active
+}
+
+const VERDICT_MS = 1200
+
 function stepHoldMs(step: AtomicStep): number {
+  if (step.holdMs === 0) return 0
+  if (step.type === 'tabletop-play') return tabletopTiming(step.action, playMotionMs(step)).durationMs
   if (typeof step.holdMs === 'number') return Math.max(0, step.holdMs)
   if (step.type === 'turn-banner') return Math.max(0, step.duration)
-  // Turning a link animation off is instant; only the "flowing" beat takes time.
   if (step.type === 'link-animate' && !step.active) return 0
-  if (step.type === 'skill-bubble' && step.opening === 'trigger') return TRIGGER_HOLD_MS
+  if (step.type === 'skill-bubble') return tabletopTiming({ ...step, kind: 'skill', targetMode: tabletopTargetMode(step.playerId, step.targetIds || [], step.skillId, step.groupTargets) }, skillMotionMs(step)).durationMs
+  if (step.type === 'link-end' && step.verdictPlay) return VERDICT_MS
+  if (step.type === 'link-end' && step.style === 'miss' || step.type === 'narration-row' && step.special) return TABLETOP_MS.result
   return DEFAULT_HOLD_MS[step.type]
+}
+
+/** Result tracks share the same impact; they must not each charge another wait. */
+function isFeedback(step: AtomicStep): boolean {
+  return ['link-end', 'value-chip', 'status-change', 'take-result', 'skill-result', 'hand-flight', 'deck-to-seat', 'stone-flight', 'form-change'].includes(step.type)
+    || step.type === 'link-animate' && !step.active
+}
+
+function beatLength(steps: AtomicStep[], start: number): number {
+  const first = steps[start]
+  if (!first) return 0
+  let count = 1
+  while (start + count < steps.length) {
+    const next = steps[start + count]!
+    if (first.beatId ? next.beatId === first.beatId : !next.beatId && isFeedback(first) && isFeedback(next)) count += 1
+    else break
+  }
+  return count
+}
+
+/** Only ancillary motion may catch up. Cast names, recipients and results retain reading time. */
+function canCatchUp(step: AtomicStep): boolean {
+  switch (step.type) {
+    case 'link': case 'link-animate': case 'hand-flight': case 'deck-to-seat':
+    case 'stone-flight': case 'mark-previous': case 'clear-stage': case 'event-barrier':
+      return true
+    case 'narration-row':
+      return !step.special
+    default:
+      return false
+  }
 }
 
 function stripHtml(html: string): string {
@@ -360,10 +488,25 @@ export function escapeHtml(value: string): string {
 }
 
 export const useStageQueueStore = defineStore('stageQueue', () => {
+  const settings = usePresentationSettingsStore()
   const queue = ref<AtomicStep[]>([])
+  const tabletopCues = ref<TabletopCue[]>([])
+  const fieldScene = ref<BattleScene>()
+  let fieldExpiresAt = Infinity
+  let fieldDraws = 0
+  const retiredFields = new Set<string>()
+  function retireField() {
+    if (fieldScene.value) retiredFields.add(fieldScene.value.id)
+    fieldScene.value = undefined
+    fieldDraws = 0
+    fieldExpiresAt = Infinity
+  }
+  const attackModifiers = ref<Record<string, string[]>>({})
+  function setAttackModifiers(link: string, labels: string[]) {
+    attackModifiers.value[link] = labels
+  }
   const activeLinks = ref<Map<string, LinkState>>(new Map())
   const activeSkillBubble = ref<SkillBubbleState | null>(null)
-  const skillCapsules = ref<SkillCapsuleState[]>([])
   const valueChips = ref<ValueChipState[]>([])
   const statusChanges = ref<StatusChangeState[]>([])
   const formChanges = ref<FormChangeState[]>([])
@@ -375,26 +518,130 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
   const historyChips = ref<string[]>([])
   /** 已退出"上一手"的战斗链（旧 → 新），供回放向前翻看。 */
   const chainArchive = ref<NarrationRow[][]>([])
+  const moraleChanges = ref<(Extract<AtomicStep, {type: 'morale-change'}> & { id: number; expiresAt: number; motionScale: number })[]>([])
   const turnBanner = ref<{ text: string } | null>(null)
   const isPlaying = ref(false)
-  const speedMultiplier = ref(DEFAULT_SPEED)
+  const speedMultiplier = computed(() => settings.speed)
+  const activeMotionScale = ref(1)
+  const completedEventIds = ref(new Set<number>())
+  // Reduced motion commits state immediately, but its stationary cards still
+  // take turns on the table. A marker waits only for faces created before it.
+  const visibleBeforeEvent = new Map<number, number>()
+  const lastCompletedEventId = ref(0)
+  const clockAt = ref(0)
+  const visibleTabletopCues = computed<TabletopCue[]>((previous) => {
+    const visible = tabletopCues.value.filter(cue => cue.startedAt <= clockAt.value)
+    if (previous && visible.length === previous.length && visible.every((cue, i) => cue === previous[i])) return previous
+    return visible
+  })
 
+  function updateCombatResult(linkId: string, verdict: CombatVerdict): boolean {
+    const queued = queue.value.find(step => step.type === 'link-end' && step.linkId === linkId && step.verdictPlay)
+    if (queued?.type === 'link-end' && queued.verdictPlay) {
+      queued.verdictPlay.verdict = verdict
+      return true
+    }
+    const active = tabletopCues.value.find(cue => cue.verdictLink === linkId)
+    if (!active) return false
+    active.verdict = verdict
+    return true
+  }
+  let responsePlay: TabletopAction | undefined
+  const responseRead = ref<'unbound' | 'reading' | 'ready'>('unbound')
   let nextReadyAt = 0
+  // Extend only the read pose of the exact public play the server has opened for
+  // response. Shifting both ends preserves flight speed once the answer arrives.
+  function holdResponseAt(at: number) {
+    if (!responsePlay) return
+    const cue = tabletopCues.value.find(item => item.responseLink === responsePlay!.responseLink)
+    if (!cue || !cue.timing.readMs) return
+    const scale = (cue.expiresAt - cue.startedAt) / cue.timing.durationMs
+    if (at < cue.startedAt + cue.timing.readyMs * scale) return
+    responseRead.value = 'ready'
+    const lastReadFrame = cue.expiresAt - .01 * scale
+    if (at < lastReadFrame) return
+    const extra = at - lastReadFrame
+    for (const item of tabletopCues.value) {
+      if (item.id < cue.id) continue
+      item.startedAt += extra
+      item.expiresAt += extra
+    }
+    nextReadyAt = Math.max(nextReadyAt, cue.expiresAt)
+  }
+  // A cold paint can stall rAF through an entire swing. Preserve its next pose
+  // on a visible table, with at most one nominal play of recovery per exchange.
+  let recoveringCue = 0
+  let recoveredMs = 0
+  function recoverDroppedFrame(at: number) {
+    const elapsed = at - clockAt.value
+    if (elapsed < 100 || settings.effectiveReducedMotion || document.visibilityState !== 'visible') return
+    const cue = tabletopCues.value.find(item => item.startedAt <= clockAt.value &&
+      (item.kind === 'attack' || item.kind === 'counter' || item.kind === 'missile' || item.defenseOf) &&
+      item.expiresAt > clockAt.value)
+    if (!cue) return
+    const lifetime = cue.expiresAt - cue.startedAt
+    if (clockAt.value >= cue.expiresAt - lifetime * .05) return
+    if (recoveringCue !== cue.id) { recoveringCue = cue.id; recoveredMs = 0 }
+    const shift = Math.min(elapsed - lifetime * .05, lifetime - recoveredMs)
+    if (shift <= 0) return
+    recoveredMs += shift
+    for (const item of tabletopCues.value) {
+      if (item.id < cue.id) continue
+      item.startedAt += shift
+      item.expiresAt += shift
+    }
+    nextReadyAt += shift
+  }
+  function setResponsePlay(action?: TabletopAction) {
+    const at = Math.max(clockAt.value, now())
+    holdResponseAt(at)
+    if (!action) responseRead.value = 'unbound'
+    else if (action.responseLink !== responsePlay?.responseLink) responseRead.value = 'reading'
+    responsePlay = action
+    if (!action || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return
+    if (tabletopCues.value.some(c => c.responseLink === action.responseLink) ||
+      queue.value.some(step => step.type === 'tabletop-play' && step.action.responseLink === action.responseLink)) return
+    // Reconnection/background recovery has the public graph but no animation.
+    // Restore just the stationary reading pose while this decision is live.
+    const timing = tabletopTiming(action, action.kind === 'missile' ? TABLETOP_MS.card : TABLETOP_MS.attack, settings.effectiveReducedMotion)
+    const scale = 1 / settings.speed
+    const startedAt = at - (timing.durationMs - .01) * scale
+    const expiresAt = startedAt + timing.durationMs * scale
+    tabletopCues.value.push({ ...action, id: ++seq, timing, startedAt, expiresAt })
+    responseRead.value = 'ready'
+    nextReadyAt = Math.max(nextReadyAt, expiresAt)
+  }
   let turnBannerExpiresAt = 0
   let previousSummary = ''
   let seq = 0
+  const soundedBeats = new Set<string>()
 
   const pendingCount = computed(() => queue.value.length)
+  const queueTiming = computed(() => {
+    const beats: { duration: number; decorative: boolean }[] = []
+    for (let i = 0; i < queue.value.length;) {
+      const count = beatLength(queue.value, i)
+      const beat = queue.value.slice(i, i + count)
+      beats.push({ duration: Math.max(...beat.map(stepHoldMs)), decorative: beat.every(canCatchUp) })
+      i += count
+    }
+    let nominal = 0
+    let remaining = 0
+    let speed: number = settings.speed
+    // Work from the back so each beat sees the backlog it will have when it starts.
+    for (let i = beats.length - 1; i >= 0; i--) {
+      const beat = beats[i]!
+      nominal += beat.duration
+      speed = beat.decorative && nominal > AUTO_ACCELERATE_MS ? 2 : settings.speed
+      remaining += beat.duration / speed
+    }
+    return { speed, remaining }
+  })
+  const effectiveSpeed = computed(() => queueTiming.value.speed)
+  const remainingDurationMs = computed(() => Math.max(0, nextReadyAt - clockAt.value) + queueTiming.value.remaining)
 
   function now(): number {
     return typeof performance !== 'undefined' ? performance.now() : Date.now()
-  }
-
-  /** Scale factor applied to every duration: speed setting plus auto-acceleration on backlog. */
-  function timeScale(): number {
-    const speed = speedMultiplier.value > 0 ? speedMultiplier.value : DEFAULT_SPEED
-    const backlog = queue.value.length > AUTO_ACCELERATE_THRESHOLD ? 0.5 : 1
-    return backlog / speed
   }
 
   function pushHistoryChip(text: string) {
@@ -422,6 +669,93 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
     for (const step of steps) arrivedAt.set(toRaw(step), t)
     queue.value.push(...steps)
     isPlaying.value = true
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') flushStatic(t)
+    else if (settings.effectiveReducedMotion) settleImmediate(t, true)
+  }
+
+  function updateSkillForms(causeId: string, changes: Record<string, string>) {
+    const apply = (cast: { causeId?: string; forms?: TabletopAction['forms'] }) => {
+      if (cast.causeId === causeId && Object.entries(changes).some(([id, form]) => cast.forms?.[id] !== form)) {
+        cast.forms = { ...cast.forms, ...changes }
+      }
+    }
+    for (const step of queue.value) {
+      if (step.type === 'skill-bubble') apply(step)
+      else if (step.type === 'tabletop-play' && step.action.kind === 'skill') apply(step.action)
+    }
+    for (const cue of tabletopCues.value) if (cue.kind === 'skill') apply(cue)
+  }
+
+  // A reveal can arrive during selection, before playback, or while the cast is
+  // already visible. Enrich that same performance without replaying an attack.
+  function updatePublicCards(causeId: string, cards: TabletopPublicCard[]): 'merged' | 'current' | 'history' {
+    let merged = false
+    for (const step of queue.value) {
+      const cast = step.type === 'skill-bubble' ? step : step.type === 'tabletop-play' ? step.action : undefined
+      if (cast && cast.causeId === causeId) { cast.publicCards = cards; merged = true }
+    }
+    const at = Math.max(now(), clockAt.value)
+    let active = false
+    for (const cue of tabletopCues.value) {
+      if (cue.causeId !== causeId || cue.expiresAt <= at) continue
+      if (cue.startedAt <= at) {
+        // Changing the end of an in-flight attack rewinds normalized motion.
+        // Keep its existing pages and update only their known effective fields.
+        active = true
+        const latest = new Map(cards.map(card => [card.key, card]))
+        cue.publicCards = cue.publicCards?.map(card => latest.get(card.key) || card)
+      } else {
+        // Reduced motion queues future stationary cards on a separate schedule.
+        const timing = tabletopTiming({ ...cue, publicCards: cards }, cue.timing.motionMs)
+        const scale = (cue.expiresAt - cue.startedAt) / cue.timing.durationMs
+        const extra = (timing.durationMs - cue.timing.durationMs) * scale
+        cue.timing = timing
+        const oldEnd = cue.expiresAt
+        cue.publicCards = cards
+        cue.expiresAt += extra
+        for (const later of tabletopCues.value) {
+          if (later !== cue && later.startedAt >= oldEnd) { later.startedAt += extra; later.expiresAt += extra }
+        }
+        merged = true
+      }
+    }
+    if (merged) return 'merged'
+    return active || stageRows.value.some(row => row.skill?.causeId === causeId) ? 'current' : 'history'
+  }
+
+  function rowsFor(match: (row: NarrationRow) => boolean): NarrationRow[] | undefined {
+    return [stageRows.value, previousAction.value?.rows, ...chainArchive.value]
+      .find(rows => rows?.some(match))
+  }
+
+  function attachEventBarrier(eventId: number) {
+    if (Number.isSafeInteger(eventId) && eventId > 0 && !completedEventIds.value.has(eventId)) {
+      enqueue({ type: 'event-barrier', eventId })
+    }
+  }
+
+  function hasPendingEvent(eventId: number): boolean {
+    return visibleBeforeEvent.has(eventId) || queue.value.some(step => step.type === 'event-barrier' && step.eventId === eventId)
+  }
+
+  let staticSettlement = false
+  function completeEvent(eventId: number) {
+    useBattleRecordStore().finish(eventId, staticSettlement)
+    completedEventIds.value.add(eventId)
+    lastCompletedEventId.value = eventId
+  }
+
+  function finishReadBarriers() {
+    const oldestFace = tabletopCues.value[0]?.id ?? Infinity
+    for (const [eventId, lastFace] of visibleBeforeEvent) {
+      if (lastFace >= oldestFace) break
+      visibleBeforeEvent.delete(eventId)
+      completeEvent(eventId)
+    }
+  }
+
+  function hasCompletedEvent(eventId: number): boolean {
+    return completedEventIds.value.has(eventId)
   }
 
   /** Demote the existing previous action to a history chip, then move the current stage into "上一手". */
@@ -460,17 +794,57 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
     stageRows.value = []
     activeLinks.value.clear()
     activeSkillBubble.value = null
-    skillCapsules.value = []
+    tabletopCues.value = []
     valueChips.value = []
     statusChanges.value = []
     formChanges.value = []
     deckFlights.value = []
     handFlights.value = []
     stoneFlights.value = []
+    moraleChanges.value = []
   }
 
-  function applyStep(step: AtomicStep, at: number, scale: number) {
+  function applyStep(step: AtomicStep, at: number, scale: number, reducedLive = false) {
+    function showOnTable(action: TabletopAction, motionMs: number) {
+      if ((!scale && !reducedLive) || !action.fromPlayerId || !action.toPlayerId) return
+      if (fieldScene.value) retireField()
+      const timing = tabletopTiming(action, motionMs, reducedLive)
+      const lifetime = timing.durationMs * (reducedLive ? 1 / settings.speed : scale)
+      // Reduced motion applies all game state now. Give each stationary face its
+      // own reading interval on the same clock, including back-to-back packets.
+      const startedAt = reducedLive ? Math.max(at, tabletopCues.value[tabletopCues.value.length - 1]?.expiresAt ?? at) : at
+      tabletopCues.value.push({ ...action, id: ++seq, timing, startedAt, expiresAt: startedAt + lifetime })
+    }
+
     switch (step.type) {
+      case 'event-barrier': {
+        const lastFace = tabletopCues.value[tabletopCues.value.length - 1]
+        if ((reducedLive || scale > 0) && lastFace && lastFace.expiresAt > at) visibleBeforeEvent.set(step.eventId, lastFace.id)
+        else completeEvent(step.eventId)
+        break
+      }
+      case 'field-scene': {
+        if (!scale && !reducedLive) break
+        const scene = step.scene
+        if (retiredFields.has(scene.id)) break
+        if (fieldScene.value?.id !== scene.id) {
+          retireField()
+          if (reducedLive) {
+            tabletopCues.value = []
+            finishReadBarriers()
+          }
+        }
+        fieldScene.value = scene
+        const count = scene.backs.find(b => b.zone === '手牌')?.count || 0
+        if (count > fieldDraws && !reducedLive)
+          applyStep({ type: 'hand-flight', fromField: true, fromPlayerId: '', toPlayerId: scene.fieldTarget!, count: count - fieldDraws }, at, scale)
+        fieldDraws = count
+        fieldExpiresAt = scene.settled ? at + TABLETOP_MS.result * (scale || 1 / settings.speed) : Infinity
+        break
+      }
+      case 'tabletop-play':
+        showOnTable(step.action, playMotionMs(step))
+        break
       case 'link':
         activeLinks.value.set(step.linkId, {
           id: step.linkId,
@@ -492,29 +866,43 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
         break
       }
       case 'link-end': {
+        const end = { text: step.text, style: step.style }
+        const chain = rowsFor(row => row.chain?.linkId === step.linkId)?.find(row => row.chain?.linkId === step.linkId)?.chain
+        if (chain) {
+          chain.end = end
+          if (step.settlement) chain.settlement = step.settlement
+        }
         const link = activeLinks.value.get(step.linkId)
         if (link) {
-          link.end = { text: step.text, style: step.style }
+          if (step.verdictPlay) showOnTable(step.verdictPlay, VERDICT_MS)
+          else if (step.holdMs !== 0 && step.style === 'miss' && link.end?.style !== 'miss') {
+            showOnTable({ kind: 'miss', fromPlayerId: link.toPlayerId, toPlayerId: link.toPlayerId, label: step.text }, TABLETOP_MS.result)
+          }
+          link.end = end
+          if (step.settlement) link.settlement = step.settlement
           link.animating = false
         }
         break
       }
       case 'skill-bubble': {
-        if (step.opening === 'trigger') {
-          skillCapsules.value = [
-            ...skillCapsules.value,
-            { id: ++seq, playerId: step.playerId, skillName: step.skillName, element: step.element, expiresAt: at + SKILL_CAPSULE_LIFETIME_MS * scale },
-          ]
-          break
-        }
-        const duration = step.duration > 0 ? step.duration : DEFAULT_SKILL_BUBBLE_MS
+        const motionMs = skillMotionMs(step)
+        const castTargets = SKILL_ANIMATION_MAP[step.skillId || '']?.castAnchor === 'caster' ? [] : step.targetIds
+        showOnTable({
+          kind: 'skill', fromPlayerId: step.playerId, toPlayerId: castTargets?.[0] || step.playerId,
+          targetIds: castTargets, targetMode: tabletopTargetMode(step.playerId, castTargets || [], step.skillId, step.groupTargets),
+          label: step.skillName, element: step.element, forms: step.forms,
+          ...(step.gameInitial ? { skillStage: 'game-initial' as const } : {}),
+          skillId: step.skillId, complexCost: step.complexCost || (step.targetIds?.length ?? 0) > 1, effects: step.effects, causeId: step.causeId, publicCards: step.publicCards,
+        }, motionMs)
+        if (step.opening === 'trigger') break
         activeSkillBubble.value = {
           id: ++seq,
+          motionScale: scale,
           playerId: step.playerId,
           skillName: step.skillName,
           effectText: step.effectText,
           startedAt: at,
-          expiresAt: at + duration * scale,
+          expiresAt: at + stepHoldMs(step) * scale,
           skillId: step.skillId || '',
           element: step.element,
           effects: step.effects || [],
@@ -525,24 +913,44 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
         }
         break
       }
+      case 'morale-change': {
+        if (scale || reducedLive) {
+          const motionScale = scale || 1 / settings.speed
+          moraleChanges.value.push({ ...step, id: ++seq, motionScale, expiresAt: at + 2400 * motionScale })
+        }
+        break
+      }
       case 'value-chip':
+        if (step.color === 'damage' || step.color === 'heal') {
+          showOnTable({
+            kind: step.color === 'damage' ? 'hit' : 'heal', fromPlayerId: step.playerId,
+            toPlayerId: step.playerId, label: step.text,
+          }, TABLETOP_MS.result)
+        }
         valueChips.value = [
           ...valueChips.value,
-          { id: ++seq, playerId: step.playerId, text: step.text, color: step.color, expiresAt: at + VALUE_CHIP_LIFETIME_MS * scale },
+          { id: ++seq, motionScale: scale, playerId: step.playerId, text: step.text, color: step.color, expiresAt: at + TABLETOP_MS.result * scale },
         ]
         break
       case 'status-change':
+        if ((!step.markKind || step.markKind === 'status') && step.added) {
+          showOnTable({
+            kind: 'status', fromPlayerId: step.playerId, toPlayerId: step.playerId,
+            label: STATUS_MARKS[step.statusKey]?.label || step.statusKey,
+          }, TABLETOP_MS.result)
+        }
         statusChanges.value = [
           ...statusChanges.value,
           {
             id: ++seq,
+            motionScale: scale,
             playerId: step.playerId,
             statusKey: step.statusKey,
             added: step.added,
             markKind: step.markKind ?? 'status',
             amount: step.amount,
             fromPlayerId: step.fromPlayerId,
-            expiresAt: at + STATUS_CHANGE_LIFETIME_MS * scale,
+            expiresAt: at + TABLETOP_MS.result * scale,
           },
         ]
         break
@@ -556,25 +964,32 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
       case 'clear-stage':
         clearStage(step.summary)
         break
+      case 'chain-cards': {
+        const chain = rowsFor(row => row.chain?.linkId === step.linkId)?.find(row => row.chain?.linkId === step.linkId)?.chain
+        if (chain) { chain.publicCards = step.publicCards; chain.card = step.publicCards[0]?.card }
+        break
+      }
       case 'skill-result': {
         if (activeSkillBubble.value?.causeId === step.causeId) {
           activeSkillBubble.value = { ...activeSkillBubble.value, outcome: step.outcome }
         }
-        const index = stageRows.value.findIndex((row) => row.skill?.causeId === step.causeId)
-        if (index < 0) break
-        const row = stageRows.value[index]!
-        const next = stageRows.value.slice()
-        next[index] = {
+        const rows = rowsFor(row => row.skill?.causeId === step.causeId)
+        if (!rows) break
+        const index = rows.findIndex(row => row.skill?.causeId === step.causeId)
+        const row = rows[index]!
+        rows[index] = {
           ...row,
           skill: {
             ...row.skill!,
             outcome: step.outcome,
             cost: step.cost,
+            ...(step.targetIds ? { targetIds: step.targetIds } : {}),
+            ...(step.settlement ? { settlement: step.settlement } : {}),
+            ...(step.publicCards?.length ? { publicCards: step.publicCards } : {}),
             ...(step.revealed?.length ? { revealed: step.revealed } : {}),
             ...(step.transfers?.length ? { transfers: step.transfers } : {}),
           },
         }
-        stageRows.value = next
         break
       }
       case 'form-change':
@@ -582,8 +997,10 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
           ...formChanges.value.filter((change) => change.playerId !== step.playerId),
           {
             id: ++seq,
+            motionScale: scale,
             playerId: step.playerId,
             form: step.form,
+            previousForm: step.previousForm,
             label: step.label,
             element: step.element,
             expiresAt: at + FORM_CHANGE_LIFETIME_MS * scale,
@@ -595,6 +1012,7 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
           ...deckFlights.value,
           {
             id: ++seq,
+            motionScale: scale,
             playerId: step.playerId,
             count: Math.max(1, Math.min(step.count, MAX_DECK_FLIGHT_CARDS)),
             coverKey: step.coverKey,
@@ -607,8 +1025,10 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
           ...handFlights.value,
           {
             id: ++seq,
+            motionScale: scale,
             fromPlayerId: step.fromPlayerId,
             toPlayerId: step.toPlayerId,
+            fromField: step.fromField,
             count: Math.max(1, Math.min(step.count, MAX_DECK_FLIGHT_CARDS)),
             expiresAt: at + HAND_FLIGHT_LIFETIME_MS * scale,
           },
@@ -619,6 +1039,7 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
           ...stoneFlights.value,
           {
             id: ++seq,
+            motionScale: scale,
             playerId: step.playerId,
             camp: step.camp,
             stone: step.stone,
@@ -629,6 +1050,10 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
         ]
         break
       case 'narration-row':
+        if (step.special) {
+          const { actorId, action } = step.special
+          showOnTable({ kind: 'resource', fromPlayerId: actorId, toPlayerId: actorId, label: action }, TABLETOP_MS.result)
+        }
         stageRows.value = [
           ...stageRows.value,
           {
@@ -645,23 +1070,27 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
         ]
         break
       case 'take-result': {
-        const index = stageRows.value.findIndex((row) => row.take?.linkId === step.linkId)
-        if (index < 0) break
-        const row = stageRows.value[index]!
-        const next = stageRows.value.slice()
-        next[index] = { ...row, take: { ...row.take!, damage: step.damage, heal: step.heal } }
-        stageRows.value = next
+        const rows = rowsFor(row => row.take?.linkId === step.linkId)
+        const take = rows?.find(row => row.take?.linkId === step.linkId)?.take
+        if (take) {
+          take.damage = step.damage
+          take.heal = step.heal
+          if (step.settlement) take.settlement = step.settlement
+        }
         break
       }
     }
   }
 
   function expireTransient(at: number) {
+    if (fieldScene.value && at >= fieldExpiresAt) retireField()
+    if (moraleChanges.value.some(change => at >= change.expiresAt)) moraleChanges.value = moraleChanges.value.filter(change => at < change.expiresAt)
+    if (tabletopCues.value.some(cue => at >= cue.expiresAt)) {
+      tabletopCues.value = tabletopCues.value.filter(cue => at < cue.expiresAt)
+    }
+    finishReadBarriers()
     if (activeSkillBubble.value && at >= activeSkillBubble.value.expiresAt) {
       activeSkillBubble.value = null
-    }
-    if (skillCapsules.value.some((capsule) => at >= capsule.expiresAt)) {
-      skillCapsules.value = skillCapsules.value.filter((capsule) => at < capsule.expiresAt)
     }
     if (turnBanner.value && at >= turnBannerExpiresAt) {
       turnBanner.value = null
@@ -686,29 +1115,96 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
     }
   }
 
-  /**
-   * Advance playback. Call once per animation frame with the rAF timestamp.
-   * Applies at most one step per call, then waits for that step's (scaled) hold time.
-   */
+  /** One clock starts all tracks in a semantic beat, then waits once for their longest hold. */
   function tick(timestamp?: number) {
     const at = timestamp ?? now()
-    expireTransient(at)
-    if (at < nextReadyAt) return
-
-    const step = queue.value[0]
-    if (!step) {
-      isPlaying.value = false
+    clockAt.value = at
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      flushStatic(at)
       return
     }
-    // Scale is computed before dequeue so a backlog of >3 pending steps accelerates this one too.
-    const scale = timeScale()
-    queue.value.shift()
-    applyStep(step, at, scale)
-    // 只有真正播放的步骤出声；fastForward 直接 applyStep，不会补放积压的音效
-    const cue = cueForStep(step)
-    if (cue) playSfx(cue)
-    nextReadyAt = at + stepHoldMs(step) * scale
-    isPlaying.value = true
+    holdResponseAt(at)
+    if (settings.effectiveReducedMotion) {
+      if (queue.value.length || isPlaying.value) settleImmediate(at, true)
+      expireTransient(at)
+      return
+    }
+    expireTransient(at)
+    if (at < nextReadyAt) return
+    // Zero-duration bookkeeping is applied in this same frame, including event barriers.
+    while (queue.value.length > 0) {
+      const scale = 1 / effectiveSpeed.value
+      activeMotionScale.value = scale
+      const count = beatLength(queue.value, 0)
+      const beat = queue.value.splice(0, count)
+      for (const step of beat) applyStep(step, at, scale)
+      const cueStep = beat.find((step) => cueForStep(step))
+      if (cueStep) {
+        const cue = cueForStep(cueStep)
+        const key = cueStep.beatId ? `beat:${cueStep.beatId}` : cueStep.type === 'link' ? `link:${cueStep.linkId}` : ''
+        if (cue && !soundedBeats.has(key)) {
+          soundedBeats.add(key)
+          playSfx(cue)
+        }
+      }
+      const hold = Math.max(...beat.map(stepHoldMs)) * scale
+      nextReadyAt = at + hold
+      if (hold > 0) {
+        isPlaying.value = true
+        return
+      }
+    }
+    isPlaying.value = false
+  }
+
+  /** Static restore/skip: preserve narrative results, discard every decorative transient and sound. */
+  function flushStatic(at: number = now()) {
+    staticSettlement = true
+    try { settleImmediate(at, false) } finally { staticSettlement = false }
+  }
+
+  /** Commit only the prefix the server explicitly placed before this decision.
+   * Later beats keep their FIFO positions and an already visible face can finish. */
+  function settleThroughEvent(eventId: number, at: number = now()): boolean {
+    if (hasCompletedEvent(eventId)) return true
+    const index = queue.value.findIndex(step => step.type === 'event-barrier' && step.eventId === eventId)
+    if (index < 0) return false
+    clockAt.value = at
+    for (const step of queue.value.splice(0, index + 1)) {
+      applyStep(step, at, 0)
+      if (step.type === 'link') soundedBeats.add(step.beatId ? `beat:${step.beatId}` : `link:${step.linkId}`)
+    }
+    expireTransient(at)
+    // Leave the current hold intact so skipping a barrier cannot stack a later
+    // card on top of one already in flight.
+    isPlaying.value = queue.value.length > 0 || nextReadyAt > at
+    return true
+  }
+
+  function settleImmediate(at: number, reducedLive: boolean) {
+    clockAt.value = at
+    const pending = queue.value.splice(0)
+    for (const step of pending) {
+      applyStep(step, at, 0, reducedLive)
+      if (step.type === 'link') soundedBeats.add(step.beatId ? `beat:${step.beatId}` : `link:${step.linkId}`)
+    }
+    for (const link of activeLinks.value.values()) link.animating = false
+    activeSkillBubble.value = null
+    if (!reducedLive) {
+      fieldScene.value = undefined
+      tabletopCues.value = []
+      finishReadBarriers()
+    }
+    valueChips.value = []
+    statusChanges.value = []
+    formChanges.value = []
+    deckFlights.value = []
+    handFlights.value = []
+    stoneFlights.value = []
+    if (!reducedLive) moraleChanges.value = []
+    turnBanner.value = null
+    nextReadyAt = at
+    isPlaying.value = false
   }
 
   /**
@@ -734,7 +1230,10 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
       }
     }
     const keepFrom = Math.max(lastMark, firstFresh)
-    if (keepFrom <= 0) return
+    if (keepFrom <= 0) {
+      if (responsePlay) setResponsePlay(responsePlay)
+      return
+    }
     const skipped = items.slice(0, keepFrom)
     queue.value = items.slice(keepFrom)
     // scale = 0：瞬时特效的过期时间就是 at，下面立即清掉，不会闪出来
@@ -742,24 +1241,32 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
     expireTransient(at)
     nextReadyAt = at
     if (queue.value.length === 0) isPlaying.value = false
+    if (responsePlay) setResponsePlay(responsePlay)
   }
 
   function setSpeed(multiplier: number) {
-    if (!Number.isFinite(multiplier) || multiplier <= 0) return
-    speedMultiplier.value = multiplier
+    settings.setSpeed(multiplier)
   }
 
   function reset() {
+    retireField()
+    retiredFields.clear()
+    attackModifiers.value = {}
+    recoveringCue = 0
+    recoveredMs = 0
+    responsePlay = undefined
+    responseRead.value = 'unbound'
     queue.value = []
     activeLinks.value.clear()
     activeSkillBubble.value = null
-    skillCapsules.value = []
+    tabletopCues.value = []
     valueChips.value = []
     statusChanges.value = []
     formChanges.value = []
     deckFlights.value = []
     handFlights.value = []
     stoneFlights.value = []
+    moraleChanges.value = []
     stageRows.value = []
     previousAction.value = null
     historyChips.value = []
@@ -769,13 +1276,24 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
     nextReadyAt = 0
     turnBannerExpiresAt = 0
     previousSummary = ''
+    seq = 0
+    visibleBeforeEvent.clear()
+    completedEventIds.value = new Set()
+    lastCompletedEventId.value = 0
+    clockAt.value = 0
+    activeMotionScale.value = 1
+    soundedBeats.clear()
   }
 
   return {
     queue,
     activeLinks,
+    attackModifiers,
+    setAttackModifiers,
+    tabletopCues: visibleTabletopCues,
+    fieldScene,
+    clockAt,
     activeSkillBubble,
-    skillCapsules,
     valueChips,
     statusChanges,
     formChanges,
@@ -787,12 +1305,28 @@ export const useStageQueueStore = defineStore('stageQueue', () => {
     historyChips,
     chainArchive,
     turnBanner,
+    moraleChanges,
     isPlaying,
     speedMultiplier,
+    effectiveSpeed,
+    activeMotionScale,
+    remainingDurationMs,
+    lastCompletedEventId,
     pendingCount,
     enqueue,
+    updatePublicCards,
+    updateSkillForms,
+    setResponsePlay,
+    recoverDroppedFrame,
+    updateCombatResult,
+    responseRead,
+    attachEventBarrier,
+    hasCompletedEvent,
+    hasPendingEvent,
+    settleThroughEvent,
     tick,
     fastForward,
+    flushStatic,
     archiveCurrentAction,
     reset,
     setSpeed,
@@ -809,6 +1343,8 @@ const PHASE_VERB: Record<string, string> = {
   defend: '防御',
   shield: '圣盾',
   magic: '法术',
+  missile: '魔弹传递',
+  missile_end: '魔弹终止',
   skill: '技能',
   effect: '效果',
   take: '承受',
@@ -834,6 +1370,8 @@ export function linkColorForPhase(phase: string | undefined, damageType?: string
     case 'shield':
     case 'take':
       return 'attack'
+    case 'missile':
+    case 'missile_end':
     case 'magic':
       return 'magic'
     case 'skill':
@@ -867,13 +1405,22 @@ function firstCardName(cards: Card[] | undefined): string {
 }
 
 export function edgeEnd(edge: ActionFlowEdgeDTO): { text: string; style: LinkEndStyle } | null {
+  const settlement = settlementOf(edge)
   const outcome = (edge.outcome || '').toLowerCase()
   const phase = normalizePhase(edge.phase)
-  const damage = edge.damage ?? 0
+  const damage = settlement?.status === 'pending' ? 0 : settlement?.final_damage ?? edge.damage ?? 0
+  if (phase === 'missile') {
+    if (outcome === 'passed') return { text: '已传递', style: 'blocked' }
+    if (outcome === 'ended') return { text: '传递终止', style: 'blocked' }
+    if (outcome === 'blocked') return { text: edge.outcome_reason === 'shield' ? '圣盾截断魔弹' : '圣光截断魔弹', style: 'blocked' }
+    if (outcome === 'hit') return { text: '承受魔弹', style: 'hit' }
+  }
   if (outcome === 'miss' || edge.label === '未命中') return { text: '未命中', style: 'miss' }
   if ((edge.damage_type || '').toLowerCase() === 'heal') return { text: damage > 0 ? `+${damage}` : '治疗', style: 'heal' }
   if (phase === 'defend' || phase === 'shield') return { text: phase === 'shield' ? '圣盾抵挡' : '抵挡', style: 'blocked' }
-  if (outcome === 'hit' || damage > 0) return { text: damage > 0 ? `${damage}伤害` : '命中', style: 'hit' }
+  if (outcome === 'hit' || damage > 0 || settlement?.kind === 'damage' && typeof settlement.final_damage === 'number') {
+    return { text: damage > 0 ? `${damage}伤害` : '命中', style: 'hit' }
+  }
   return null
 }
 
@@ -891,6 +1438,7 @@ export function nodeSteps(
 ): AtomicStep[] {
   const kind = (node.kind || '').toLowerCase()
   const label = node.skill_name || node.label || node.effect_text || ''
+  const publicCards = tabletopPublicCards(node.public_cards)
   const actor = playerHtml(node.actor_user_id, playerNameFn, roleNameFn)
   const targets = (node.target_user_ids || [])
     .map((id) => playerHtml(id, playerNameFn, roleNameFn))
@@ -900,28 +1448,38 @@ export function nodeSteps(
 
   if (kind === 'skill') {
     const skillName = node.skill_name || node.label || '技能'
+    const gameInitial = node.timing === 'game.initial'
     const skillId = node.skill_id || ''
     const spec = skillId ? SKILL_ANIMATION_MAP[skillId] : undefined
     const opening: SkillOpening = spec?.opening ?? 'active'
     const targetIds = (node.target_user_ids || []).filter(Boolean)
-    if (node.actor_user_id) {
+    const result = skillResult(node, (id) => playerLabel(id, playerNameFn, roleNameFn))
+    if (node.actor_user_id && spec?.ruleOnly && publicCards.length) {
+      steps.push({ type: 'tabletop-play', action: {
+        kind: 'skill', skillStage: 'cards', skillId, causeId: node.cause_id, label: skillName, targetMode: 'self',
+        fromPlayerId: node.actor_user_id, toPlayerId: node.actor_user_id, publicCards,
+      } })
+    } else if (node.actor_user_id && !spec?.ruleOnly && !spec?.attackModifier) {
       steps.push({
         type: 'skill-bubble',
         playerId: node.actor_user_id,
         skillName,
         effectText: node.effect_text || '',
-        duration: DEFAULT_SKILL_BUBBLE_MS,
+        gameInitial,
+        complexCost: result.costs.length > 1,
+        duration: TABLETOP_MS.active,
         opening,
         skillId,
         element: spec?.element,
         effects: spec?.effects ?? [],
         targetIds,
+        ...(publicCards.some(card => card.reason !== 'discard') ? { publicCards: publicCards.filter(card => card.reason !== 'discard') } : {}),
+        ...(node.group_targets ? { groupTargets: true } : {}),
         outcome: nodeSkillResult(node, playerNameFn, roleNameFn).outcome,
         causeId: node.cause_id || '',
-        ...(spec?.signature ? { signature: true, duration: SIGNATURE_SKILL_MS } : {}),
+        ...(spec?.signature ? { signature: true } : {}),
       })
     }
-    const result = skillResult(node, (id) => playerLabel(id, playerNameFn, roleNameFn))
     const outcome = skillResultSummary(result, { skipTransfers: true })
     const cost = result.costs.map((item) => item.text).join(' · ')
     // 叙事行文字仍写全（含“暗杀者 交来 1 张”），节点上的流动另画头像行
@@ -931,9 +1489,11 @@ export function nodeSteps(
     steps.push({
       type: 'narration-row',
       html: `${actor} 发动【${escapeHtml(skillName)}】${toward}${detail}`.trim(),
-      tag: '技能',
+      tag: gameInitial ? '开局被动' : '技能',
       tagColor: 'skill',
       skill: {
+        gameInitial,
+        settlement: settlementOf(node),
         skillId,
         skillName,
         actorId: node.actor_user_id || '',
@@ -945,6 +1505,7 @@ export function nodeSteps(
         cost,
         effectText: node.effect_text || '',
         causeId: node.cause_id || '',
+        ...(publicCards.length ? { publicCards } : {}),
         ...(result.transfers.length ? { transfers: result.transfers } : {}),
         ...(revealedCards(node).length ? { revealed: revealedCards(node) } : {}),
       },
@@ -962,6 +1523,7 @@ export function nodeSteps(
         actorId: node.actor_user_id || '',
         targetIds: (node.target_user_ids || []).filter(Boolean),
         label,
+        ...(publicCards.length ? { publicCards } : {}),
         ...(card ? { card: { name: card.name, element: card.element, type: card.type, faction: card.faction } } : {}),
         kind: kind === 'extra_action' ? 'extra_action' : 'effect',
       },
@@ -994,10 +1556,11 @@ export function nodeSkillResult(
   node: ActionFlowNodeDTO,
   playerNameFn: (id: string) => string,
   roleNameFn: (id: string) => string,
-): { outcome: string; cost: string; revealed?: NarrationSkill['revealed']; transfers?: HandTransfer[] } {
+): { outcome: string; cost: string; revealed?: NarrationSkill['revealed']; transfers?: HandTransfer[]; settlement?: PresentationSettlement } {
   const result = skillResult(node, (id) => playerLabel(id, playerNameFn, roleNameFn))
   const revealed = revealedCards(node)
   return {
+    settlement: settlementOf(node),
     outcome: skillResultSummary(result, { skipTransfers: true }),
     ...(result.transfers.length ? { transfers: result.transfers } : {}),
     cost: result.costs.map((item) => item.text).join(' · '),
@@ -1008,7 +1571,8 @@ export function nodeSkillResult(
 
 /** Damage / heal chips for a node's targets (empty when the node carries no damage). */
 export function nodeDamageSteps(node: ActionFlowNodeDTO): AtomicStep[] {
-  const damage = node.damage ?? 0
+  const settlement = settlementOf(node)
+  const damage = settlement?.status === 'pending' ? 0 : settlement?.final_damage ?? node.damage ?? 0
   if (damage <= 0) return []
   const heal = (node.damage_type || '').toLowerCase() === 'heal'
   return (node.target_user_ids || []).map(
@@ -1106,6 +1670,7 @@ function moraleSteps(deltas: TimelineDelta[], causes: MoraleCauses = {}): Atomic
     if (before === after) continue
     const camp = CAMP_LABEL[delta.camp || ''] || escapeHtml(delta.camp || '')
     const cause = after < before ? causes[delta.camp] : ''
+    steps.push({ type: 'morale-change', camp: delta.camp, before, after, cause, beatId: `morale:${delta.camp}:${before}:${after}` })
     steps.push({
       type: 'narration-row',
       html: `${camp}士气 ${before} → ${after}${cause ? `（${escapeHtml(cause)}）` : ''}`,
@@ -1121,6 +1686,7 @@ export function deltaSteps(deltas: TimelineDelta[], actorId?: string, element?: 
   // 模板 4（资源型）：同一批里从牌库放到某座位的盖牌（牌库数量同时减少）合成一次“牌背飞入”。
   const deckDrawn = deltas.some((delta) => delta.type === 'deck_count' && (delta.value ?? 0) < 0)
   const coverPlaced = new Map<string, { count: number; coverKey: string }>()
+  const changingForm = new Set(deltas.filter(delta => delta.type === 'form').map(delta => delta.target_user_id))
   steps.push(...stoneFlightSteps(deltas, actorId))
   steps.push(...moraleSteps(deltas, moraleCauses))
   steps.push(...campResourceSteps(deltas))
@@ -1128,14 +1694,28 @@ export function deltaSteps(deltas: TimelineDelta[], actorId?: string, element?: 
     const target = delta.target_user_id || ''
     if (!target) continue
     const value = delta.value ?? 0
-    if (delta.type === 'heal' && value > 0) {
-      steps.push({ type: 'value-chip', playerId: target, text: `+${value}`, color: 'heal' })
+    if (delta.type === 'heal' && value !== 0) {
+      steps.push({ type: 'value-chip', playerId: target, text: value > 0 ? `+${value}` : `治疗 ${value}`, color: value > 0 ? 'heal' : 'neutral' })
       continue
     }
     // 模板 5（自身形态型）：进入 / 脱离形态。
     if (delta.type === 'form') {
       const form = delta.after_text || ''
-      steps.push({ type: 'form-change', playerId: target, form, label: form ? formLabel(form) || '新形态' : formLabel(delta.before_text) || '形态', ...(element ? { element } : {}) })
+      steps.push({ type: 'form-change', playerId: target, form, ...(delta.before_text ? { previousForm: delta.before_text } : {}), label: form ? formLabel(form) || '新形态' : formLabel(delta.before_text) || '形态', ...(element ? { element } : {}) })
+      continue
+    }
+    // Named forms already include the change of posture.
+    if (delta.type === 'orientation' && changingForm.has(target)) continue
+    const stateText = publicStateChange(delta)
+    if (stateText) {
+      steps.push({ type: 'value-chip', playerId: target, text: stateText, color: 'neutral' })
+      continue
+    }
+    if (delta.type === 'player_gem' || delta.type === 'player_crystal') {
+      if (value) {
+        const stone = delta.type === 'player_gem' ? '宝石' : '水晶'
+        steps.push({ type: 'value-chip', playerId: target, text: `${stone} ${value > 0 ? '+' : ''}${value}`, color: value > 0 ? 'gain' : 'neutral' })
+      }
       continue
     }
     if (deckDrawn && delta.type === 'field_card_added' && delta.field_card?.mode === 'Cover' && COVER_MARKS[delta.field_card.effect || '']) {
@@ -1161,7 +1741,12 @@ export function deltaSteps(deltas: TimelineDelta[], actorId?: string, element?: 
     } else if (delta.type === 'token' && delta.field && value !== 0) {
       // field = "token:<key>" or "indicator:<key>"
       statusKey = delta.field.slice(delta.field.indexOf(':') + 1)
-      if (!TOKEN_MARKS[statusKey]) continue
+      if (COVER_COUNT_TOKEN_KEYS.has(statusKey)) continue
+      if (!TOKEN_MARKS[statusKey]) {
+        const label = !HIDDEN_TOKEN_KEYS.has(statusKey) && TOKEN_DISPLAY[statusKey]?.label
+        if (label) steps.push({ type: 'value-chip', playerId: target, color: 'neutral', text: label + (value > 0 ? ' +' : ' ') + value })
+        continue
+      }
       markKind = 'token'
       added = value > 0
       amount = value
@@ -1204,6 +1789,7 @@ export function edgeStartSteps(
     const take: NarrationTake | undefined =
       normalizePhase(edge.phase) === 'take'
         ? {
+            settlement: settlementOf(edge),
             playerId: victim,
             sourceId: edge.from_user_id || '',
             linkId: flowLinkId(flowId, edge.id),
@@ -1248,7 +1834,9 @@ export function edgeStartSteps(
       tag: verb,
       tagColor: color,
       chain: {
+        settlement: settlementOf(edge),
         linkId,
+        ...(edge.public_cards?.length ? { publicCards: tabletopPublicCards(edge.public_cards) } : {}),
         fromPlayerId: edge.from_user_id,
         toPlayerId: edge.to_user_id,
         verb,
@@ -1277,20 +1865,24 @@ export function isSelfResolveEdge(edge: ActionFlowEdgeDTO): boolean {
  * damage/heal impact number on the target seat.
  */
 export function edgeResolveSteps(flowId: string, edge: ActionFlowEdgeDTO): AtomicStep[] {
-  const damage = edge.damage ?? 0
+  const settlement = settlementOf(edge)
+  const damage = settlement?.status === 'pending' ? 0 : settlement?.final_damage ?? edge.damage ?? 0
   const heal = (edge.damage_type || '').toLowerCase() === 'heal'
   if (isSelfResolveEdge(edge)) {
     if (damage > 0 && edge.to_user_id) {
       const steps: AtomicStep[] = [{ type: 'value-chip', playerId: edge.to_user_id, text: heal ? `+${damage}` : `-${damage}`, color: heal ? 'heal' : 'damage' }]
-      if (normalizePhase(edge.phase) === 'take') steps.push({ type: 'take-result', linkId: flowLinkId(flowId, edge.id), damage, heal })
+      if (normalizePhase(edge.phase) === 'take') steps.push({ type: 'take-result', linkId: flowLinkId(flowId, edge.id), damage, heal, settlement })
       return steps
+    }
+    if (settlement && normalizePhase(edge.phase) === 'take') {
+      return [{ type: 'take-result', linkId: flowLinkId(flowId, edge.id), damage: settlement.final_damage ?? 0, heal, settlement }]
     }
     return []
   }
   const linkId = flowLinkId(flowId, edge.id)
   const steps: AtomicStep[] = [{ type: 'link-animate', linkId, active: false }]
   const end = edgeEnd(edge)
-  if (end) steps.push({ type: 'link-end', linkId, text: end.text, style: end.style })
+  if (end) steps.push({ type: 'link-end', linkId, text: end.text, style: end.style, settlement })
   // The impact number lands on the target seat right after the strike resolves.
   if (damage > 0 && edge.to_user_id && end && (end.style === 'hit' || end.style === 'heal')) {
     steps.push({ type: 'value-chip', playerId: edge.to_user_id, text: heal ? `+${damage}` : `-${damage}`, color: heal ? 'heal' : 'damage' })

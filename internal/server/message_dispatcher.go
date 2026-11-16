@@ -2,11 +2,11 @@ package server
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 
 	"starcup-engine/internal/model"
+	"starcup-engine/internal/server/protocol"
 	"starcup-engine/internal/server/timeline"
 )
 
@@ -52,12 +52,26 @@ func (r *Room) HandleMessage(client *Client, msg *WSMessage) {
 		return
 	}
 	switch msg.Cmd {
+	case CmdReadBattleTurn:
+		var req protocol.BattleTurnRequest
+		if err := json.Unmarshal(msg.Data, &req); err != nil {
+			return
+		}
+		_ = r.executeViaActor(func() error {
+			if req.MatchID == r.matchID && req.TurnID >= 0 {
+				r.sendToClient(client, CmdBattleTurn, r.battleTurnPage(req.TurnID))
+			}
+			return nil
+		})
 	case CmdSubmitAction:
 		r.handleAction(client, msg.Data)
 	case CmdChatMessage:
 		r.handleChat(client, msg.Data)
 	case CmdRoomAction:
-		r.handleRoomAction(client, msg.Data)
+		_ = r.executeViaActor(func() error {
+			r.handleRoomAction(client, msg.Data)
+			return nil
+		})
 	default:
 		r.sendProtocolErrorToClient(client, protocolErrorCodeUnknownCmd, "未知命令", msg.Cmd, map[string]interface{}{
 			"cmd": msg.Cmd,
@@ -66,10 +80,6 @@ func (r *Room) HandleMessage(client *Client, msg *WSMessage) {
 }
 
 func (r *Room) handleAction(client *Client, payload json.RawMessage) {
-	if !r.Started || r.Engine == nil {
-		r.sendNotifyTimelineToClient(client, timeline.Payload{Type: "error", Message: "游戏尚未开始"})
-		return
-	}
 
 	var req ClientActionRequest
 	if err := json.Unmarshal(payload, &req); err != nil {
@@ -80,21 +90,17 @@ func (r *Room) handleAction(client *Client, payload json.RawMessage) {
 		return
 	}
 
-	action, err := r.translateClientAction(client.PlayerID, req)
-	if err != nil {
-		var protocolErr *protocolInputError
-		if errors.As(err, &protocolErr) {
-			r.sendProtocolErrorToClient(client, protocolErr.code, protocolErr.message, CmdSubmitAction, protocolErr.context)
-			return
+	var result ActionResultPayload
+	_ = r.executeViaActor(func() error { result = r.processClientAction(client.PlayerID, req); return nil })
+	if !result.Accepted {
+		if result.Code == protocolErrorCodeUnknownActionType {
+			r.sendProtocolErrorToClient(client, result.Code, result.Message, CmdSubmitAction, nil)
+		} else {
+			r.sendNotifyTimelineToClient(client, timeline.Payload{Type: "error", Message: result.Message})
 		}
-		r.sendNotifyTimelineToClient(client, timeline.Payload{Type: "error", Message: err.Error()})
-		return
 	}
+	r.sendToClient(client, CmdActionResult, result)
 
-	if err := r.submitAction(action); err != nil {
-		r.sendNotifyTimelineToClient(client, timeline.Payload{Type: "error", Message: err.Error()})
-		return
-	}
 }
 
 func (r *Room) submitAction(action model.PlayerAction) error {
@@ -106,7 +112,11 @@ func (r *Room) submitAction(action model.PlayerAction) error {
 func (r *Room) submitActionDirect(action model.PlayerAction) error {
 	r.engineMu.Lock()
 	defer r.engineMu.Unlock()
+	return r.submitActionLocked(action)
+}
 
+// submitActionLocked runs while engineMu is held by input validation or bot submission.
+func (r *Room) submitActionLocked(action model.PlayerAction) error {
 	if !r.Started || r.Engine == nil {
 		return fmt.Errorf("游戏尚未开始")
 	}
@@ -115,7 +125,14 @@ func (r *Room) submitActionDirect(action model.PlayerAction) error {
 	promptEpochBefore := r.botPromptEpoch
 	r.mu.RUnlock()
 
+	if r.tutorial != nil {
+		if err := r.validateTutorialAction(action); err != nil {
+			return err
+		}
+	}
+	r.forceNewPrompt = true
 	if err := r.Engine.HandleAction(action); err != nil {
+		r.forceNewPrompt = false
 		return err
 	}
 	r.Engine.Drive()

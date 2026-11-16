@@ -264,6 +264,9 @@ func handleFreezeHealTargetChoice(rt engineplayer.ChoiceRuntime, selectionIndex 
 		return fmt.Errorf("治疗目标不存在")
 	}
 
+	targets := runtimeutil.DedupeIDs([]string{damageTargetID, healTargetID})
+	rt.ConfirmSkillTargets(userID, "elementalist_freeze", targets, len(targets) > 1)
+
 	// 检查是否有水系牌额外效果
 	if !user.HasElement(model.ElementWater) {
 		rt.InflictDamage(userID, damageTargetID, 1, model.MagicAttack)

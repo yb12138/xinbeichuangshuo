@@ -73,9 +73,9 @@ test.describe('wind sword saint combo protocol harness', () => {
     // Server pushes combo prompt when both skills available
     await protocolHarness.pushServerMessage(wssComboPrompt());
 
-    // Select wind fury (skill_choice with 2+ skills: skill-branch-overlay + branch-option-0)
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    // Select wind fury (skill_choice with 2+ skills: skill-choice-docked + branch-option-0)
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -87,9 +87,9 @@ test.describe('wind sword saint combo protocol harness', () => {
 
     await protocolHarness.pushServerMessage(wssComboPrompt());
 
-    // Select sword shadow (skill_choice with 2+ skills: skill-branch-overlay + branch-option-1)
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-1').click();
+    // Select sword shadow (skill_choice with 2+ skills: skill-choice-docked + branch-option-1)
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-1').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],
@@ -101,9 +101,9 @@ test.describe('wind sword saint combo protocol harness', () => {
 
     await protocolHarness.pushServerMessage(wssComboPrompt());
 
-    // Select skip (skill_choice: prompt-option-skip inside skill-branch-overlay)
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('prompt-option-skip').click();
+    // Select skip (skill_choice: prompt-option-skip inside skill-choice-docked)
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [2],

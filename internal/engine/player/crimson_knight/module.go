@@ -11,12 +11,13 @@ import (
 // RoleEntry 导出角色统一入口定义。
 func RoleEntry() player.RoleEntry {
 	return player.RoleEntry{
-		ID:               "crimson_knight",
-		Defaults:         ApplyDefaults,
-		Choices:          NewChoiceHandler(),
-		ChoiceSpecs:      ChoiceSpecs(),
-		Skills:           SkillEntries(),
-		ChoiceRouteSpecs: ChoiceRouteSpecs(),
+		HealingRestriction: healingRestriction,
+		ID:                 "crimson_knight",
+		Defaults:           ApplyDefaults,
+		Choices:            NewChoiceHandler(),
+		ChoiceSpecs:        ChoiceSpecs(),
+		Skills:             SkillEntries(),
+		ChoiceRouteSpecs:   ChoiceRouteSpecs(),
 		TimingHookSpecs: []player.TimingHookSpec{
 			{Timing: player.TimingHealBefore, Priority: 200, Hook: healResistHook},
 			{Timing: player.TimingTurnEndPreExtra, Priority: 600, Hook: turnEndHook},

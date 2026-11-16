@@ -44,9 +44,9 @@ describe('ResponsePromptRenderer', () => {
 
     expect(screen.getByTestId('response-prompt')).toBeInTheDocument()
     expect(screen.getByText('此次攻击系别：火系（应战需同系或暗灭）')).toBeInTheDocument()
-    expect(screen.getByTestId('response-take')).toHaveTextContent('命中')
-    expect(screen.getByTestId('response-defend')).toHaveTextContent('防御')
-    expect(screen.getByTestId('response-counter')).toHaveTextContent('应战 / 传递')
+    expect(screen.getByTestId('response-take')).toHaveTextContent('承受伤害')
+    expect(screen.getByTestId('response-defend')).toHaveTextContent('圣光抵挡')
+    expect(screen.getByTestId('response-counter')).toHaveTextContent('应战')
   })
 
   it('emits selected option id', async () => {

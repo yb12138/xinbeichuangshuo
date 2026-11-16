@@ -1,0 +1,194 @@
+{
+  "role_id": "archer",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "piercing_shot",
+      "flow": [
+        "神箭手作为主动攻击者，在该主动攻击判定未命中②后检查：必须不是应战发起的攻击，且手里至少有1张法术牌；命中时不进入本技能。原攻击目标从战斗上下文继承，不另选人。",
+        "先给神箭手通用响应技能确认；选择发动才进入 system_discard_cards，且必须恰好选择1张法术牌。取消响应或取消尚未执行的弃牌选择均跳过本次贯穿射击，恢复原未命中流程。",
+        "合法提交后由 PiercingShotHandler 公开展示该法术牌并从手牌移除；通用弃牌技能恢复器把该牌加入弃牌堆。展示可能触发持有者面前相应封印，不能当成隐藏弃牌。",
+        "神箭手对原被攻击者追加2点法术伤害，不将原未命中改判命中，也不构造第二次主动攻击；目标进入共享伤害修正、可用治疗的 heal 选择、实际摸牌与必要爆牌弃牌，之后恢复未命中后续。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "不消耗能量。实际代价是弃牌选择通过后在 handler.Execute 里移除并公开的1张法术牌；确认发动本身尚未丢牌。system_discard_cards 带 user_ctx，取消调用 SkipResponse，不退回已公开且已执行的牌；不存在退回原攻击选牌或改原目标的步骤。",
+      "visibility": "响应候选与未选手牌仅神箭手本人可见；法术牌提交后通过 NotifyCardRevealed(discard) 对所有人公开。所有人可见原攻击未命中、贯穿射击来源/目标与最终摸牌数量；伤害摸到的新牌仍只对摸牌者本人可见。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 355
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 18
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/runtime/skill/runtime.go",
+          "line": 206
+        },
+        {
+          "file": "internal/engine/discard_skill_runtime.go",
+          "line": 126
+        },
+        {
+          "file": "internal/engine/skill_flow_system_choices.go",
+          "line": 242
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/archer/archer_config_regression_test.go",
+        "internal/engine/player/crimson_knight/counter_attack_action_gating_regression_test.go",
+        "web/e2e/tests/skills/archer/responseSkills.mock.test.ts"
+      ]
+    },
+    {
+      "skill_id": "lightning_arrow",
+      "flow": [
+        "神箭手作为攻击者进入攻击宣告窗口①，LightningArrowHandler 检查本次事件所用牌的实际 Element 是否为 Thunder；非雷系不触发。该 handler 未另加主动攻击/应战排除条件。",
+        "满足条件后静默把当前 AttackInfo.CanBeResponded 设为 false，公开标明本次雷系攻击不可应战，不询问发动或支付费用。",
+        "防守者继续使用本次战斗的合法响应集合：闪电箭单独只禁止应战，不等同强制命中，仍可能圣光/圣盾抵挡或承受；原攻击正常进入其后命中与伤害流程。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无能量、弃牌或额外行动代价；技能随已提交的雷系攻击自动生效，没有技能确认、取消或返回。原攻击牌的消耗属于攻击流程，不能把被动提示画成第二次付费。",
+      "visibility": "雷系攻击牌已经公开，技能的不可应战效果与响应者身份公开；防守者是否持有圣光等未打出的牌不应从他人界面泄露。对手只能见其合法等待状态，不获得响应候选牌列表。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 374
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 67
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 74
+        },
+        {
+          "file": "internal/engine/player/archer/module.go",
+          "line": 25
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "snipe",
+      "flow": [
+        "神箭手在自己的行动阶段主动使用狙击，选择1名角色（不限敌我）；服务器校验目标和1水晶费用，目标无需选择同意。",
+        "提交通过后先扣个人1水晶费用（优先水晶，不足可用宝石替代），SnipeHandler 按目标当前手牌数计算 max(0,5−当前手牌数)，并仅补足差额。已有5张或更多时不摸牌。",
+        "补牌是强制普通摸牌，不是伤害，不能用治疗抵掉；目标的摸牌前响应以及超限 system_discard_cards 按实际发生处理，新摸牌身份仅目标本人可见。",
+        "目标有效时无论是否需要补牌，都向神箭手的额外行动队列加入1次攻击行动；这次额外攻击不是目标获得，也不自动选牌或攻击。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "完整 UseSkill 校验后、handler 执行前扣1水晶（可由宝石补足），没有手牌代价；本地尚未提交的目标选择可返回，提交并补牌后没有狙击专属取消/退款分支。补牌或爆牌中的强制选择也不能撤回狙击。",
+      "visibility": "发动者、目标、补牌张数和神箭手获得额外攻击公开；补到5不是公开手牌内容。只有目标本人看到新手牌和其后需要弃置的候选，其他玩家只见计数与公开的阵营士气结果。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 385
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 84
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 71
+        },
+        {
+          "file": "internal/engine/resource/energy_cost.go",
+          "line": 59
+        }
+      ],
+      "tested_by": [
+        "web/e2e/tests/skills/archer/actionSkills.mock.test.ts"
+      ]
+    },
+    {
+      "skill_id": "precise_shot",
+      "flow": [
+        "神箭手主动攻击宣告①时检查：当前攻击必须是自己的主动攻击而非应战，打出的牌必须 MatchExclusive(神箭手角色ID,精准射击)。别人持有该牌或普通攻击不询问本技能。",
+        "神箭手在通用可选响应技能窗口选择发动或跳过；跳过保留原攻击规则，已打出的攻击牌仍已消耗。",
+        "确认后在该 AttackInfo 写入强制命中拦截标记，并登记本效果链的攻击伤害−1修正规则；不再允许该攻击用应战、圣光或圣盾改变命中。",
+        "到 damage.source_deal 时，角色 hook 只对本人且非应战的主动攻击消费这条−1规则；不会把减伤错误套到随后贯穿射击等法术伤害。随后仍走共享治疗抵伤和实际伤害结算。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "技能本身不再丢一张独有牌，也不花能量；使用的是已经公开打出的那张匹配精准射击的攻击牌。响应确认前可跳过，确认后强制命中与−1修正属于本链，不提供更换攻击牌或返回目标选择。",
+      "visibility": "攻击牌、命格/绑定独有技、是否确认、强制命中和−1修正公开；目标的治疗选择只公开实际消耗/结算，不揭示未出的响应牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 394
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 102
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 116
+        },
+        {
+          "file": "internal/engine/player/archer/timing_hooks.go",
+          "line": 15
+        },
+        {
+          "file": "internal/engine/runtime/skill/runtime.go",
+          "line": 206
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/archer/archer_config_regression_test.go",
+        "internal/engine/player/sealer/exclusive_skill_card_regression_test.go",
+        "web/e2e/tests/skills/archer/responseSkills.mock.test.ts"
+      ]
+    },
+    {
+      "skill_id": "flash_trap",
+      "flow": [
+        "神箭手在行动阶段使用闪光陷阱；选择1张确实绑定本人闪光陷阱的独有牌和1名目标角色，不限敌我。服务器拒绝非本人独有牌、重复/无效牌与不合法目标。",
+        "若请求尚未携带代价牌，服务器先开 system_discard_cards 让本人选1张，返回或取消该未执行步骤不会丢牌；最终提交通过后公开弃掉选定独有牌。",
+        "若这次公开代价牌触发面前封印，先结算插入的封印伤害并从保存的 skillResume 恢复，再执行 FlashTrapHandler。",
+        "对所选角色造成2点法术伤害；目标按共享 heal、摸牌与爆牌流程结算。技能作为法术行动完成并进入行动收尾，可能另外询问法术行动结束响应，不创建攻击牌应战窗口。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "不花能量，最终 UseSkill 消耗并展示1张绑定闪光陷阱的独有手牌。缺牌时的 system_discard_cards 是技能代价选择，可在执行前取消；公开并进入伤害后不可撤销。handler 的“使用技能后回合结束”日志不能替代实际额外行动/行动结束框架。",
+      "visibility": "本人挑独有牌时候选私有；选定牌通过 NotifyCardRevealed(discard) 公共展示，技能目标和伤害结果公开；目标新摸牌及他人未出的手牌不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 406
+        },
+        {
+          "file": "internal/engine/player/archer/skill_handlers.go",
+          "line": 135
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 71
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/skill_use_validation.go",
+          "line": 36
+        }
+      ],
+      "tested_by": []
+    }
+  ]
+}

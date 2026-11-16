@@ -120,7 +120,8 @@ func TestArcher_PiercingShot_NotPromptedOnHit(t *testing.T) {
 }
 
 func TestArcher_PiercingShot_PromptedWhenMissByShieldBlock(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	obs := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(obs)
 	if err := game.AddPlayer("p1", "Archer", "archer", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -175,6 +176,26 @@ func TestArcher_PiercingShot_PromptedWhenMissByShieldBlock(t *testing.T) {
 	testutils.RequireResponseSkillPrompt(t, game, "p1")
 	if !testutils.InterruptHasSkillID(game.State.PendingInterrupt, "piercing_shot") {
 		t.Fatalf("expected piercing_shot in response skills when attack is blocked by shield, got %+v", game.State.PendingInterrupt.SkillIDs)
+	}
+	testutils.ChooseResponseSkillByID(t, game, p1.ID, "piercing_shot")
+	testutils.MustHandleAction(t, game, model.PlayerAction{Type: model.CmdSelect, PlayerID: p1.ID, CardIDs: []string{"spell"}})
+	damageEvents := 0
+	for _, event := range obs.Events {
+		if event.Cause == nil || event.Cause.SkillID != "piercing_shot" || event.DamageDealt == nil {
+			continue
+		}
+		damage := event.DamageDealt
+		if event.Cause.ID == "" || event.Cause.OwnerID != p1.ID || damage.SourceID != p1.ID ||
+			damage.TargetID != p2.ID || damage.DamageType != string(model.MagicAttack) || damage.Damage != 2 {
+			t.Fatalf("incorrect piercing shot result: cause=%+v damage=%+v", event.Cause, damage)
+		}
+		damageEvents++
+	}
+	if damageEvents != 1 {
+		t.Fatalf("expected one piercing shot impact, got %d", damageEvents)
+	}
+	if len(p1.Hand) != 0 || len(p2.Hand) != 2 || len(p2.Field) != 0 {
+		t.Fatalf("expected the spent spell, removed shield and exactly two damage draws; hands=%d/%d fields=%d", len(p1.Hand), len(p2.Hand), len(p2.Field))
 	}
 }
 

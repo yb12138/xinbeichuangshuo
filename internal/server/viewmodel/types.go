@@ -30,6 +30,7 @@ type SkillView struct {
 
 // RoomEvent represents room-related events.
 type RoomEvent struct {
+	TutorialLesson string          `json:"tutorial_lesson,omitempty"`
 	Action         string          `json:"action"` // "joined", "left", "started", "player_list", "error", "assigned"
 	RoomCode       string          `json:"room_code"`
 	PlayerID       string          `json:"player_id,omitempty"`
@@ -102,6 +103,7 @@ type GameStateUpdate struct {
 
 // PlayerView represents a player's view (hiding other players' hands).
 type PlayerView struct {
+	EnergyCap           int                `json:"energy_cap,omitempty"`
 	ID                  string             `json:"id"`
 	Name                string             `json:"name"`
 	Camp                string             `json:"camp"`

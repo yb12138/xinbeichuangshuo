@@ -92,6 +92,11 @@ func (h *CrimsonBloodRoseHandler) Execute(ctx *model.Context) error {
 
 type CrimsonBloodBarrierHandler struct{ BaseHandler }
 
+// The caster resists damage first; the reflected spell has a separate chosen victim.
+func (*CrimsonBloodBarrierHandler) PublicActivationTargets(ctx *model.Context) []string {
+	return []string{ctx.User.ID}
+}
+
 func (h *CrimsonBloodBarrierHandler) CanUse(ctx *model.Context) bool {
 	if !ctx.DamageTakenPhase() || ctx.EventCtx == nil {
 		return false

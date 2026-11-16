@@ -18,7 +18,7 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 
@@ -29,7 +29,7 @@ async function clickBranchOption(page: Page, branchIdx: number) {
   if (overlayVisible) {
     await overlay.getByTestId(`branch-option-${branchIdx}`).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(`branch-option-${branchIdx}`).click();
+    await page.getByTestId(`branch-option-${branchIdx}`).click();
   }
 }
 

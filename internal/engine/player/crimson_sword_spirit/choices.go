@@ -190,6 +190,24 @@ func handleBloodRoseGainHealTargetChoice(rt engineplayer.ChoiceRuntime, selectio
 
 // resolveBloodRose 结算血染蔷薇；gainHealTarget 为 nil 表示没有可选队友，跳过 +1 治疗。
 func resolveBloodRose(rt engineplayer.ChoiceRuntime, _ map[string]interface{}, user, removeHealTarget, gainHealTarget *model.Player) error {
+	targets := []string{removeHealTarget.ID}
+	if gainHealTarget != nil && gainHealTarget.ID != removeHealTarget.ID {
+		targets = append(targets, gainHealTarget.ID)
+	}
+	hasRoseCourtyard := false
+	for _, fc := range user.Field {
+		if fc != nil && fc.Mode == model.FieldEffect && fc.Effect == model.EffectRoseCourtyard {
+			hasRoseCourtyard = true
+			break
+		}
+	}
+	if hasRoseCourtyard {
+		targets = nil
+		for _, recipient := range rt.GetAllPlayers() {
+			targets = append(targets, recipient.ID)
+		}
+	}
+	rt.ConfirmSkillTargets(user.ID, "css_blood_rose", targets, hasRoseCourtyard || len(targets) > 1)
 	// 消耗鲜血
 	addBlood(user, -2)
 
@@ -216,13 +234,6 @@ func resolveBloodRose(rt engineplayer.ChoiceRuntime, _ map[string]interface{}, u
 	}
 
 	// 血蔷薇庭院在场效果
-	hasRoseCourtyard := false
-	for _, fc := range user.Field {
-		if fc != nil && fc.Mode == model.FieldEffect && fc.Effect == model.EffectRoseCourtyard {
-			hasRoseCourtyard = true
-			break
-		}
-	}
 	if hasRoseCourtyard {
 		for _, p := range rt.GetAllPlayers() {
 			rt.AddPendingDamage(model.PendingDamage{

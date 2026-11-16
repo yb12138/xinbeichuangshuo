@@ -58,7 +58,7 @@ test.describe('sage magic rebound protocol harness', () => {
 
     // Click "否" (branch-option-1)
     await expect(page.getByTestId('decision-overlay')).toBeVisible();
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-1').click();
+    await page.getByTestId('decision-overlay').getByTestId('prompt-option-1').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],
@@ -71,7 +71,7 @@ test.describe('sage magic rebound protocol harness', () => {
     // Step 1: confirm activation (branch_select overlay)
     await protocolHarness.pushServerMessage(magicReboundConfirmPrompt());
     await expect(page.getByTestId('decision-overlay')).toBeVisible();
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('decision-overlay').getByTestId('prompt-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -80,7 +80,7 @@ test.describe('sage magic rebound protocol harness', () => {
     // Step 2: select element (branch_select overlay)
     await protocolHarness.pushServerMessage(magicReboundElementPrompt(2));
     await expect(page.getByTestId('decision-overlay')).toBeVisible();
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('decision-overlay').getByTestId('prompt-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -109,12 +109,12 @@ test.describe('sage magic rebound protocol harness', () => {
 
     // Confirm (branch_select)
     await protocolHarness.pushServerMessage(magicReboundConfirmPrompt());
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('decision-overlay').getByTestId('prompt-option-0').click();
     await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
 
     // Element (branch_select)
     await protocolHarness.pushServerMessage(magicReboundElementPrompt(2));
-    await page.getByTestId('decision-overlay').getByTestId('branch-option-0').click();
+    await page.getByTestId('decision-overlay').getByTestId('prompt-option-0').click();
     await protocolHarness.expectSubmitAction({ action_type: 'Select', option_indexes: [0] });
 
     // Select all 3 fire cards (card_picker from hand)

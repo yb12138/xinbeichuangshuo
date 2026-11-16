@@ -2,18 +2,22 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../../fixtures/protocolHarness.fixture';
 import {
   BD_CHRYSALIS_SKILL_ID,
+  BD_DANCE_SKILL_ID,
+  BD_LIFEFIRE_SKILL_ID,
+  BD_PLAYER_ID,
   BD_REVERSE_SKILL_ID,
   ENEMY_PLAYER_ID,
   chrysalisScenario,
   chrysalisResolvedState,
   chrysalisOverflowDiscardPrompt,
+  danceScenario,
   reverseBranch2CostPrompt,
   reverseBranch2PickPrompt,
-  reverseDiscardPrompt,
   reverseModePrompt,
   reverseScenario,
   reverseTargetPrompt,
 } from '../../../scenarios/butterflyDancer';
+import { syncStateMessage } from '../../../scenarios/builders';
 
 async function activatePanelSkill(page: Page, skillId: string) {
   await page.getByTestId('action-magic').click();
@@ -27,7 +31,7 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 
@@ -41,34 +45,22 @@ async function selectHandCards(page: Page, indices: number[]) {
 }
 
 /**
- * 完成倒逆之蝶发动前的「点技能 → 弃 2 张」固定前置链路。
- * 后端契约：通过统一弃牌费用流程完成 cost_discards=2 后才会推送 bt_reverse_mode。
+ * 完成倒逆之蝶的本地「点技能 → 选 2 张费用牌 → 确认」草稿。
+ * Skill 命令携带这两张牌的索引；后端支付后才推送 bt_reverse_mode，不能重复支付。
  */
 async function activateReverseAndDiscardTwo(
   page: Page,
   protocolHarness: any,
   discardIndices: [number, number] = [0, 1],
 ) {
-  const reverseDiscardCardIDs = [
-    'bd-atk-fire',
-    'bd-atk-thunder',
-    'bd-magic-light',
-    'bd-atk-water',
-    'bd-extra-1',
-    'bd-extra-2',
-  ];
   await activatePanelSkill(page, BD_REVERSE_SKILL_ID);
+  for (const index of discardIndices) {
+    await page.getByTestId(`hand-card-${index}`).click();
+  }
   await protocolHarness.expectSubmitAction({
     action_type: 'Skill',
     skill_id: BD_REVERSE_SKILL_ID,
-  });
-
-  // Server pushes system discard prompt for cost_discards=2
-  await protocolHarness.pushServerMessage(reverseDiscardPrompt());
-  await selectHandCards(page, discardIndices);
-  await protocolHarness.expectSubmitAction({
-    action_type: 'Select',
-    card_ids: discardIndices.map((idx) => reverseDiscardCardIDs[idx]),
+    option_indexes: [...discardIndices],
   });
 }
 
@@ -143,21 +135,54 @@ test.describe('butterfly dancer chrysalis protocol harness', () => {
 });
 
 /**
- * 生命之火 (LifeFire) 技能测试：
- * 后端实现状态：空实现（CanUse 返回 false，Execute 返回 nil）。
- * 待后端实现后补充测试。
- *
- * 预期契约（根据技能描述推断）：
- * - 效果：将手牌上限设为当前士气值（或类似效果）
- * - 需要验证后端推送的状态更新（max_hand 变化）
- *
- * 后端文件参考：
- * - /internal/engine/player/butterfly_dancer/skill_handlers.go (第11-14行，空实现)
- * - /internal/engine/player/butterfly_dancer/module.go (bt_life_fire skill ID)
+ * 生命之火是已实现的派生手牌上限规则：当前上限减蛹，最低3。
+ * module.go 的 HandLimitModifier 与 TestButterflyLifeFire_MaxHandFloor
+ * 覆盖6/4/3；UI只显示服务端max_hand，不能在浏览器重复派生或提供主动入口。
  */
-test.describe('butterfly dancer life fire protocol harness (pending backend implementation)', () => {
-  test('life fire: activate and verify max hand floor update', async () => {
-    test.fixme(true, 'ButterflyLifeFireHandler currently has CanUse=false and Execute=nil; enable once the backend exposes an activatable life fire flow.');
+test.describe('butterfly dancer life fire derived rule (no active UI entry)', () => {
+  test('life fire: displays server hand limits 6 → 4 → 3 without an activation entry', async ({ page, protocolHarness }) => {
+    const scenario = danceScenario();
+    // The catalog knows the passive skill; only dance is server-published as usable.
+    const characters = scenario.characters.map(character => character.id !== 'butterfly_dancer' ? character : {
+      ...character,
+      skills: [...character.skills, {
+        id: BD_LIFEFIRE_SKILL_ID, title: '生命之火', type: 0,
+        description: '手牌上限减蛹数，最低3；由引擎派生。',
+        min_targets: 0, max_targets: 0, target_type: 0,
+        cost_gem: 0, cost_crystal: 0, cost_discards: 0,
+      }],
+    });
+    scenario.characters = characters;
+    const snapshot = (pupa: number, maxHand: number) => ({
+      ...scenario.initialState,
+      characters,
+      players: scenario.initialState.players.map(player => player.id !== BD_PLAYER_ID ? player : {
+        ...player, max_hand: maxHand, tokens: { ...player.tokens, bt_pupa: pupa },
+      }),
+    });
+    scenario.initialState = snapshot(0, 6);
+    await protocolHarness.bootGame(scenario);
+    const seat = page.getByTestId(`player-area-${BD_PLAYER_ID}`);
+    const handStat = seat.locator('.player-overlay-stat--hand');
+    await expect(handStat).toHaveAttribute('title', '手牌 4/6');
+    await expect(seat.locator('[data-mark-key="bt_pupa"]')).toHaveCount(0);
+
+    // Explicit server pairs mirror the Go rule regression; no frontend calculation.
+    await protocolHarness.pushServerMessage(syncStateMessage(snapshot(2, 4)));
+    await expect(handStat).toHaveAttribute('title', '手牌 4/4');
+    await expect(seat.locator('[data-mark-key="bt_pupa"]')).toHaveAttribute('title', '蛹: 2');
+    await protocolHarness.pushServerMessage(syncStateMessage(snapshot(20, 3)));
+    await expect(handStat).toHaveAttribute('title', '手牌 4/3');
+    await expect(handStat).toHaveClass(/player-overlay-stat--over/);
+    await expect(seat.locator('[data-mark-key="bt_pupa"]')).toHaveAttribute('title', '蛹: 20');
+
+    await page.getByTestId('action-magic').click();
+    await page.getByTestId('action-skill').click();
+    await expect(page.getByTestId(`skill-${BD_DANCE_SKILL_ID}`)).toBeVisible();
+    await expect(page.getByTestId(`skill-${BD_LIFEFIRE_SKILL_ID}`)).toHaveCount(0);
+    const commands = await page.evaluate(() => (window as any).__E2E_WS__.sentMessages()
+      .filter((record: { message: { Cmd: string } }) => record.message.Cmd === 'SubmitAction'));
+    expect(commands).toEqual([]);
   });
 });
 

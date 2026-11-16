@@ -17,6 +17,9 @@ type DecisionOverlayOption = {
 
 const props = defineProps<{
   visible: boolean
+  blocked?: boolean
+  damageBeforeHeal?: number
+  numericBase?: number
   title: string
   context?: string
   mode: DecisionOverlayMode
@@ -70,6 +73,10 @@ watch(
     picked.value = ''
   },
 )
+watch(() => props.options.map(option => `${option.id}:${!!option.disabled}`).join('|'), () => {
+  if (!props.options.some(option => option.id === picked.value && !option.disabled)) picked.value = ''
+})
+const canConfirmPicked = computed(() => !props.blocked && props.options.some(option => option.id === picked.value && !option.disabled))
 
 /** 文字分支在停靠时画成选项卡；其余模式沿用原有按钮。 */
 const dockedCards = computed(() => docked && props.mode === 'text')
@@ -107,12 +114,17 @@ function pick(optionId: string) {
 }
 
 function confirmPicked() {
-  if (picked.value) emit('select', picked.value)
+  if (canConfirmPicked.value) emit('select', picked.value)
 }
 
 const pickedNumericHint = computed(() => {
   if (!picked.value) return ''
-  const opt = props.options.find((o) => o.id === picked.value)
+  const index = props.options.findIndex(o => o.id === picked.value)
+  const opt = props.options[index]
+  if (props.damageBeforeHeal !== undefined && index >= 0) {
+    const use = index + (props.numericBase ?? 0)
+    return `${props.damageBeforeHeal} 伤害 − ${use} 治疗 = ${Math.max(0, props.damageBeforeHeal - use)} 抵御后伤害；实际摸牌以随后结算为准`
+  }
   return opt?.hint || opt?.label || ''
 })
 </script>
@@ -137,9 +149,9 @@ const pickedNumericHint = computed(() => {
               <div class="decision-effect-card">{{ activationHint }}</div>
             </div>
             <div class="decision-actions">
-              <button v-if="canCancel" type="button" class="dc-pill decision-actions__ghost" data-testid="prompt-cancel-btn" @click="emit('cancel', cancelOptionId)">{{ cancelLabel || '放弃' }}</button>
+              <button :disabled="blocked" v-if="canCancel" type="button" class="dc-pill decision-actions__ghost" data-testid="prompt-cancel-btn" @click="emit('cancel', cancelOptionId)">{{ cancelLabel || '放弃' }}</button>
               <span v-else />
-              <button type="button" class="dc-pill dc-pill--gold decision-actions__gold" data-testid="prompt-option-confirm" :disabled="!!activationDisabled" @click="emit('select', activationOptionId || '')">发动</button>
+              <button type="button" class="dc-pill dc-pill--gold decision-actions__gold" data-testid="prompt-option-confirm" :disabled="blocked || (!!activationDisabled)" @click="emit('select', activationOptionId || '')">发动</button>
             </div>
           </template>
 
@@ -153,7 +165,7 @@ const pickedNumericHint = computed(() => {
                 type="button"
                 :class="isAffirmative(option) ? 'dc-pill dc-pill--gold decision-actions__gold' : 'dc-pill decision-actions__ghost'"
                 :data-testid="`prompt-option-${option.id}`"
-                :disabled="!!option.disabled"
+                :disabled="blocked || (!!option.disabled)"
                 :title="option.disabled && option.disabledReason ? option.disabledReason : undefined"
                 @click="emit('select', option.id)"
               >
@@ -164,7 +176,7 @@ const pickedNumericHint = computed(() => {
           </template>
 
           <!-- ══════ DOCKED: numeric → tiles + consequence line ══════ -->
-          <template v-else-if="docked && mode === 'numeric'">
+          <template v-else-if="mode === 'numeric'">
             <div class="overlay-panel-body decision-numeric">
               <div class="dc-nums decision-numeric__grid">
                 <button
@@ -175,7 +187,7 @@ const pickedNumericHint = computed(() => {
                   :class="{ 'dc-num--picked decision-numeric__tile--picked': picked === option.id }"
                   :data-testid="`numeric-option-${option.buttonLabel}`"
                   :aria-pressed="picked === option.id"
-                  :disabled="!!option.disabled"
+                  :disabled="blocked || (!!option.disabled)"
                   @click="pick(option.id)"
                 >
                   <span>{{ option.buttonLabel }}</span>
@@ -186,9 +198,9 @@ const pickedNumericHint = computed(() => {
               </div>
             </div>
             <div class="decision-actions">
-              <button v-if="canCancel" type="button" class="dc-pill decision-actions__ghost" data-testid="prompt-cancel-btn" @click="emit('cancel', cancelOptionId)">{{ cancelLabel || '放弃' }}</button>
+              <button :disabled="blocked" v-if="canCancel" type="button" class="dc-pill decision-actions__ghost" data-testid="prompt-cancel-btn" @click="emit('cancel', cancelOptionId)">{{ cancelLabel || '放弃' }}</button>
               <span v-else />
-              <button type="button" class="dc-pill dc-pill--gold decision-actions__gold" data-testid="decision-confirm-btn" :disabled="!picked" @click="confirmPicked">确认</button>
+              <button type="button" class="dc-pill dc-pill--gold decision-actions__gold" data-testid="decision-confirm-btn" :disabled="!canConfirmPicked" @click="confirmPicked">确认</button>
             </div>
           </template>
 
@@ -198,26 +210,11 @@ const pickedNumericHint = computed(() => {
             </div>
             <button
               class="dc-pill dc-pill--gold overlay-confirm-btn"
-              :disabled="!!activationDisabled"
+              :disabled="blocked || (!!activationDisabled)"
               @click="emit('select', activationOptionId || '')"
             >
               确认发动
             </button>
-          </div>
-
-          <div v-else-if="mode === 'numeric'" class="overlay-panel-body overlay-panel-body--numeric">
-            <div class="dc-nums overlay-numeric-grid">
-              <button
-                v-for="option in options"
-                :key="option.id"
-                class="dc-num overlay-numeric-tile"
-                :data-testid="`numeric-option-${option.buttonLabel}`"
-                :disabled="!!option.disabled"
-                @click="emit('select', option.id)"
-              >
-                <span class="overlay-numeric-value">{{ option.buttonLabel }}</span>
-              </button>
-            </div>
           </div>
 
           <div v-else-if="mode === 'yes-no'" class="overlay-panel-body overlay-panel-body--yesno">
@@ -228,7 +225,7 @@ const pickedNumericHint = computed(() => {
                 class="dc-pill overlay-yesno-btn"
                 :class="option.id === '0' || option.id === 'yes' ? 'dc-pill--gold overlay-yesno-btn--yes' : 'overlay-yesno-btn--no'"
                 :data-testid="`prompt-option-${option.id}`"
-                :disabled="!!option.disabled"
+                :disabled="blocked || (!!option.disabled)"
                 @click="emit('select', option.id)"
               >
                 {{ String(option.label || '').trim() }}
@@ -245,7 +242,7 @@ const pickedNumericHint = computed(() => {
                 class="dc-tile decision-card"
                 :class="[`dc-tile--${card.tone} decision-card--${card.tone}`, { 'dc-tile--wide': cards.length <= 2, 'dc-tile--picked decision-card--picked': picked === card.option.id }]"
                 :data-testid="`branch-option-${idx}`"
-                :disabled="!!card.option.disabled"
+                :disabled="blocked || (!!card.option.disabled)"
                 :aria-pressed="picked === card.option.id"
                 @click="pick(card.option.id)"
               >
@@ -286,7 +283,7 @@ const pickedNumericHint = computed(() => {
               :key="option.id"
               class="overlay-panel-item overlay-panel-item--text"
               :data-testid="`branch-option-${idx}`"
-              :disabled="!!option.disabled"
+              :disabled="blocked || (!!option.disabled)"
               @click="emit('select', option.id)"
             >
               <div class="overlay-panel-item-title" :data-testid="`prompt-option-${option.id}`">{{ overlayDecisionOptionTitle(option) }}</div>
@@ -299,7 +296,7 @@ const pickedNumericHint = computed(() => {
 
           <div v-if="dockedCards && shared" class="decision-shared" data-testid="decision-shared">{{ shared }}</div>
           <div v-if="dockedCards" class="decision-actions">
-            <button
+            <button :disabled="blocked"
               v-if="canCancel"
               type="button"
               class="dc-pill decision-actions__ghost"
@@ -313,14 +310,14 @@ const pickedNumericHint = computed(() => {
               type="button"
               class="dc-pill dc-pill--gold decision-actions__gold"
               data-testid="decision-confirm-btn"
-              :disabled="!picked"
+              :disabled="!canConfirmPicked"
               @click="confirmPicked"
             >
               确认
             </button>
           </div>
           <div v-else-if="canCancel && mode !== 'yes-no' && !docked" class="overlay-panel-footer">
-            <button class="dc-pill overlay-panel-cancel" data-testid="prompt-cancel-btn" @click="emit('cancel', cancelOptionId)">
+            <button :disabled="blocked" class="dc-pill overlay-panel-cancel" data-testid="prompt-cancel-btn" @click="emit('cancel', cancelOptionId)">
               {{ cancelLabel || '取消' }}
             </button>
           </div>
@@ -350,25 +347,16 @@ const pickedNumericHint = computed(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid rgba(180, 150, 90, 0.32);
-  box-shadow:
-    0 18px 34px rgba(2, 8, 18, 0.52),
-    inset 0 1px 0 rgba(255, 240, 200, 0.1);
-  background: linear-gradient(180deg, rgba(10, 18, 30, 0.94), rgba(6, 12, 22, 0.96));
 }
 
 .overlay-panel-header {
   flex-shrink: 0;
   padding: 18px 24px 14px;
-  background: linear-gradient(110deg, rgba(40, 56, 80, 0.9), rgba(80, 60, 30, 0.85));
-  border-bottom: 1px solid rgba(180, 150, 90, 0.24);
   text-align: center;
 }
 
 .overlay-panel-header h2 {
   margin: 0;
-  color: #ffd98a;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.5;
@@ -381,7 +369,6 @@ const pickedNumericHint = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: rgba(6, 14, 24, 0.4);
 }
 
 .overlay-panel-item {
@@ -389,23 +376,11 @@ const pickedNumericHint = computed(() => {
   width: 100%;
   text-align: left;
   padding: 14px 18px;
-  border-radius: 10px;
-  border: 1px solid rgba(150, 130, 80, 0.3);
-  background: rgba(14, 28, 44, 0.56);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.05);
   cursor: pointer;
   transition: all 0.18s ease;
   font-family: inherit;
   font-size: inherit;
   line-height: inherit;
-}
-
-.overlay-panel-item:hover:not(:disabled) {
-  border-color: rgba(255, 210, 120, 0.55);
-  background: rgba(22, 38, 56, 0.72);
-  box-shadow:
-    0 0 12px rgba(255, 210, 120, 0.12),
-    inset 0 1px 0 rgba(255, 240, 200, 0.08);
 }
 
 .overlay-panel-item:active:not(:disabled) {
@@ -419,13 +394,11 @@ const pickedNumericHint = computed(() => {
 
 .overlay-panel-item-title {
   margin-bottom: 4px;
-  color: #ffd98a;
   font-size: 0.95rem;
   font-weight: 600;
 }
 
 .overlay-panel-item-desc {
-  color: rgba(199, 219, 237, 0.78);
   font-size: 0.8rem;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -436,8 +409,6 @@ const pickedNumericHint = computed(() => {
   flex-shrink: 0;
   padding: 12px 20px 16px;
   text-align: center;
-  background: rgba(6, 14, 24, 0.66);
-  border-top: 1px solid rgba(150, 130, 80, 0.2);
 }
 
 .overlay-panel-body--numeric {
@@ -472,14 +443,14 @@ const pickedNumericHint = computed(() => {
 
 .overlay-cost-card {
   padding: 16px 24px;
-  border-radius: 10px;
-  border: 1px solid rgba(180, 150, 90, 0.3);
-  background: rgba(14, 28, 44, 0.6);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  background: var(--sc-ink);
   text-align: center;
 }
 
 .overlay-cost-text {
-  color: rgba(225, 238, 249, 0.92);
+  color: var(--sc-paper);
   font-size: 0.9rem;
   line-height: 1.5;
 }
@@ -521,11 +492,6 @@ const pickedNumericHint = computed(() => {
   width: min(300px, calc(100 * var(--vw, 1vw) - 24px));
   max-height: min(calc(62 * var(--vh, 1vh)), 520px);
   pointer-events: auto;
-  border-color: #26354f;
-  box-shadow:
-    0 0 0 1px rgba(240, 195, 90, 0.35),
-    0 14px 30px rgba(2, 8, 18, 0.6),
-    inset 0 1px 0 rgba(255, 240, 200, 0.08);
 }
 
 .overlay-panel-root .overlay-panel-header {
@@ -543,7 +509,6 @@ const pickedNumericHint = computed(() => {
 
 .overlay-panel-context {
   margin-bottom: 3px;
-  color: #f0c35a;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;
@@ -615,11 +580,11 @@ const pickedNumericHint = computed(() => {
 .decision-shared {
   margin-top: 10px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--sc-radius);
   font-size: 12px;
   line-height: 1.5;
   color: var(--bt-text-sub, #9aa4b5);
-  background: rgba(9, 14, 26, 0.55);
+  background: var(--sc-ink);
 }
 
 /*
@@ -643,14 +608,12 @@ const pickedNumericHint = computed(() => {
   max-width: none;
   min-height: 0;
   padding: 16px 16px 16px 14px;
-  border-radius: 10px;
+  border-radius: var(--sc-radius);
   text-align: left;
   overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(255, 231, 166, 0.07), transparent 38%),
-    linear-gradient(160deg, rgba(34, 40, 58, 0.96), rgba(14, 17, 27, 0.98));
+  background: var(--sc-control);
   box-shadow:
-    0 0 0 1px rgba(240, 195, 90, 0.22);
+    inset 0 0 0 1px var(--bt-hairline);
 }
 .decision-cards--many .decision-card.dc-tile {
   padding: 11px 16px 11px 14px;
@@ -768,25 +731,14 @@ const pickedNumericHint = computed(() => {
   color: inherit;
 }
 
-/* 停靠面板里的底部按钮：只留一道描边，不要三层环 */
-.decision-actions .dc-pill {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dc-pill-edge) 70%, transparent), 0 4px 10px rgba(0, 0, 0, 0.4);
-}
-.decision-actions .dc-pill:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--dc-pill-edge), 0 0 14px var(--dc-pill-glow), 0 6px 14px rgba(0, 0, 0, 0.45);
-}
-.decision-actions .dc-pill:disabled {
-  box-shadow: inset 0 0 0 1px rgba(91, 99, 114, 0.45);
-}
-
 /* —— 停靠模板 2：是否发动 / 效果预览 —— */
 .decision-effect-preview {
   padding: 4px 0 0;
 }
 .decision-effect-card {
   padding: 12px 16px;
-  border-radius: 10px;
-  background: rgba(9, 14, 26, 0.85);
+  border-radius: var(--sc-radius);
+  background: var(--sc-ink);
   box-shadow: 0 0 0 1px var(--bt-chrome-mid, #7d8796);
   font-size: 14px;
   line-height: 1.5;

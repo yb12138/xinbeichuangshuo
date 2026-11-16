@@ -138,6 +138,11 @@ func (e *GameEngine) applyAndPopPendingDamage(pd *model.PendingDamage) model.Pen
 	if pd.Damage < 0 {
 		pd.Damage = 0
 	}
+	settlement := model.SettlementResult{Kind: "damage", SourceID: pd.SourceID, TargetID: pd.TargetID, FinalDamage: presentationInt(pd.Damage), DamageBeforeHeal: pd.PresentationDamageBeforeHeal, HealUsed: pd.PresentationHealUsed, DamageType: string(pd.DamageType)}
+	if pd.Damage == 0 {
+		settlement.ActualDraw = presentationInt(0)
+	}
+	e.notifyResolvedSettlement(settlement)
 	target := e.State.Players[pd.TargetID]
 	source := e.State.Players[pd.SourceID]
 	if target != nil && pd.Damage > 0 {

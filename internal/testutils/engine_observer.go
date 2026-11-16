@@ -10,7 +10,11 @@ import (
 // NoopObserver implements model.GameObserver with no-op behavior.
 type NoopObserver struct{}
 
-func (NoopObserver) OnGameEvent(event model.GameEvent) {}
+func (NoopObserver) OnGameEvent(event model.GameEvent) {
+	if traceSkillScenarios {
+		recordSkillScenario(event)
+	}
+}
 
 // CaptureObserver collects all game events for inspection.
 type CaptureObserver struct {
@@ -19,6 +23,9 @@ type CaptureObserver struct {
 
 func (o *CaptureObserver) OnGameEvent(event model.GameEvent) {
 	o.Events = append(o.Events, event)
+	if traceSkillScenarios {
+		recordSkillScenario(event)
+	}
 }
 
 // CountLogContains counts EventLog entries whose message contains substr.
@@ -49,6 +56,25 @@ func (o *CaptureObserver) SkillActivated(skillID string) []model.SkillActivatedP
 	return out
 }
 
+// RequireSingleSkillTargetConfirmation verifies the public recipient of a delayed selection.
+func RequireSingleSkillTargetConfirmation(t testing.TB, o *CaptureObserver, skillID, targetID string) {
+	t.Helper()
+	count := 0
+	for _, event := range o.Events {
+		marker := event.TimelineMarker
+		if marker == nil || marker.SkillID != skillID || marker.NarrativeKind != "skill_targets_confirmed" {
+			continue
+		}
+		count++
+		if !reflect.DeepEqual(marker.TargetIDs, []string{targetID}) || marker.GroupTargets {
+			t.Fatalf("%s: expected a single confirmed recipient %q, got %+v", skillID, targetID, marker)
+		}
+	}
+	if count != 1 {
+		t.Fatalf("%s: expected one target confirmation, got %d", skillID, count)
+	}
+}
+
 // Reset clears all captured events.
 func (o *CaptureObserver) Reset() {
 	o.Events = nil
@@ -74,5 +100,8 @@ func RequireSingleSkillActivation(t testing.TB, o *CaptureObserver, skillID, pla
 	}
 	if p.SkillName == "" || p.EffectText == "" {
 		t.Fatalf("%s: expected skill name and effect text, got %+v", skillID, p)
+	}
+	if traceSkillScenarios {
+		writeSkillScenario(skillID, p.PlayerID, "skill_activated", p.TargetIDs, "RequireSingleSkillActivation")
 	}
 }

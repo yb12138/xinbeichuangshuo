@@ -1,0 +1,406 @@
+{
+  "role_id": "moon_goddess",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "mg_blasphemy",
+      "timing": [
+        "TimingPostDamageResolved / TryQueueBlasphemy"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "只有目标确认才支付1治疗并消耗本回合次数；否不扣。对方回合也可能触发，每回合次数由统一重置管理。"
+      },
+      "flow": [
+        "月神作为正数法术伤害来源，实际伤害结算后若受害者为敌方、本人有治疗且本回合未用月渎，由 postDamageResolved hook 打开一次可选提示。",
+        "提示只列刚受伤敌方这一目标和跳过，不允许任意改选敌方；pending 标记防止同段重复开窗。",
+        "跳过清 pending 不记已用；确认则治疗−1、记本回合已用，向同一目标排1法术伤害。",
+        "回 EnterDamageResolution 处理追加段，再恢复原伤害后续；不是在原段⑤之前增加数值。"
+      ],
+      "branches": [
+        "候选target_ids只有原受害者，跳过索引为len(target_ids)。",
+        "该追加1不会递归月渎，因为确认时已记次数。"
+      ],
+      "choice_types": [
+        "mg_blasphemy_target"
+      ],
+      "payment_and_cancel": "只有目标确认才支付1治疗并消耗本回合次数；否不扣。对方回合也可能触发，每回合次数由统一重置管理。",
+      "cancel_policy": {
+        "deny": "扣治疗入队后不可撤销。",
+        "abort": "没有终止原伤害的分支。",
+        "decline": "目标提示有跳过，清 pending 且不耗次数。",
+        "back": "无返回原伤害或换目标。"
+      },
+      "visibility": "原受害者、实际治疗消耗及追加伤害公开；月神个人提示仅本人可操作，目标新牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2481
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/runtime.go",
+          "line": 108
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 145
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/timing_hooks.go",
+          "line": 47
+        }
+      ],
+      "tested_by": [
+        "internal/engine/general_fixes_regression_test.go",
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go",
+        "internal/engine/player/moon_goddess/moon_goddess_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "mg_dark_moon_curse",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "移除暗月是来源技能的支付；诅咒自动附随，不需再付卡或确认，也不能取消掉这部分士气损失。"
+      },
+      "flow": [
+        "每次通过月神运行时移除暗月，先更新场牌并在数量为0时退出暗月形态。",
+        "RemoveDarkMoonByFieldIndex 对单张、RemoveDarkMoonAny 对批量，在移除后调用 applyDarkMoonCurse，按实际移除数请求己方阵营士气损失。",
+        "公开触发暗月诅咒、应用真实阵营减损修正并立即 CheckGameEnd，随后才回原技能后续。"
+      ],
+      "branches": [
+        "mg_dark_moon_curse_pick 仅注册兼容名，当前诅咒是自动helper而非独立选牌提示。",
+        "士气损失可能经修正规则改变，不能固定画“−移除数”当作最终结果。"
+      ],
+      "choice_types": [
+        "mg_dark_moon_curse_pick"
+      ],
+      "payment_and_cancel": "移除暗月是来源技能的支付；诅咒自动附随，不需再付卡或确认，也不能取消掉这部分士气损失。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "移除数量、实际士气变化和形态退出公开；是否公开被移除牌面取来源技能的实际展示调用，诅咒本身不翻开其余暗月。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2460
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/runtime.go",
+          "line": 38
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/runtime.go",
+          "line": 49
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/runtime.go",
+          "line": 67
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/moon_goddess/moon_goddess_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "mg_darkmoon_slash",
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1
+        },
+        "runtime": "实际代码要求且先消费1水晶类资源，定义文案未完整表现此费时必须按代码。X提交再付X暗月并承担诅咒；不能以未最终选X宣称一定退水晶。"
+      },
+      "flow": [
+        "月神本人主动攻击命中③，在暗月形态、有暗月且可付1水晶类资源时可选闇月斩；应战排除。",
+        "确认 Execute 先手动扣1水晶类资源，再打开 X=1..min(2,暗月数) 输入。",
+        "提交X后从当前暗月按场上顺序移除X，不额外选哪张；同步触发暗月诅咒/可能终局，然后原待结算攻击伤害+X。",
+        "ResumePendingAttackHit 后进入伤害结算，不创建新的攻击或法术段。"
+      ],
+      "branches": [
+        "X只允许1或2且受暗月数限制；无0=跳过，跳过发生在响应确认。"
+      ],
+      "choice_types": [
+        "mg_darkmoon_slash_x"
+      ],
+      "payment_and_cancel": "实际代码要求且先消费1水晶类资源，定义文案未完整表现此费时必须按代码。X提交再付X暗月并承担诅咒；不能以未最终选X宣称一定退水晶。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "X阶段无角色专属终止/退款；Prompt策略与通用指纹退款共同决定，不补造免费返回。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "X及实际移除数量、阵营士气和原攻击修正公开；其余暗月牌面仍持有者私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2489
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/skill_handlers.go",
+          "line": 182
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/skill_handlers.go",
+          "line": 207
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 177
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/runtime.go",
+          "line": 67
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "mg_medusa_eye",
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "选暗月提交时支付并触发己方士气损失；法术分支的1手牌到其自己的弃牌提交才消耗。无能量费。"
+      },
+      "flow": [
+        "敌方攻击宣告①时，月神若有与攻击牌同元素暗月可选响应；不只检查自己是否原目标，hook 会扫描攻击者敌阵营的月神。欺诈/圣辉碎片风暴等明确排除来源按代码处理。",
+        "确认后本人从匹配元素的暗月中选1移除，触发诅咒，同时自己+1治疗、+1石化。",
+        "若所移除暗月是法术牌：有手牌则本人必须再公开弃1手牌；无手牌跳过弃牌。之后均向原攻击者排1法术伤害。",
+        "非魔法暗月不追加弃牌/伤害。完成用保存 user_ctx 恢复原攻击宣告/命中流程，不能重新要求原攻击者出同一牌。"
+      ],
+      "branches": [
+        "攻击的原受害者可为同阵营其他人；不能只在月神受击面板里挂技能。",
+        "法术暗月且无手牌仍追加1伤害，不能卡在无候选弃牌。"
+      ],
+      "choice_types": [
+        "mg_medusa_darkmoon_pick",
+        "mg_medusa_magic_discard"
+      ],
+      "payment_and_cancel": "选暗月提交时支付并触发己方士气损失；法术分支的1手牌到其自己的弃牌提交才消耗。无能量费。",
+      "cancel_policy": {
+        "deny": "已移除暗月/加治疗石化后后续强制弃牌须完成。",
+        "abort": "没有回滚已移除暗月与诅咒的分支。",
+        "decline": "最初通用响应确认可跳过。",
+        "back": "暗月已移除后不返回选择另一张。"
+      },
+      "visibility": "暗月候选和未弃手牌只月神本人见；最终公开弃手牌/技能目标/治疗石化及伤害。是否展示暗月取当前调用，不自行把全部暗月翻开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2467
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/runtime.go",
+          "line": 151
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/skill_handlers.go",
+          "line": 144
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 23
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 63
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 833
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "mg_moon_cycle",
+      "timing": [
+        "turnEnd hook / MaybeMoonCycleAtTurnEnd"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "模式①最终目标提交才移暗月并付诅咒；模式②模式提交时付1治疗。提示创建即记本次处理，拒绝不使其循环重开。"
+      },
+      "flow": [
+        "本人回合结束 hook 若有暗月或治疗且本回合尚未处理，先记轮回次数，再打开模式（含不发动）。",
+        "模式①需暗月：本人先选任意治疗目标，最后选人提交才从暗月场牌顺序移除1、自动触发诅咒，并给目标1治疗。",
+        "模式②需本人治疗>0：选定模式即治疗−1、新月+1，不再选人。",
+        "不发动或模式取消都结束本次轮回，不重新清已记次数；各分支完成恢复 TurnEnd。"
+      ],
+      "branches": [
+        "只呈现当前满足资源条件的分支；没有暗月则不展示可点击模式①。"
+      ],
+      "choice_types": [
+        "mg_moon_cycle_heal_target",
+        "mg_moon_cycle_mode"
+      ],
+      "payment_and_cancel": "模式①最终目标提交才移暗月并付诅咒；模式②模式提交时付1治疗。提示创建即记本次处理，拒绝不使其循环重开。",
+      "cancel_policy": {
+        "deny": "模式②提交或模式①最终移暗月后不能撤销。",
+        "abort": "无终止整个回合。",
+        "decline": "mode的0或自定义取消都跳过本次并恢复TurnEnd。",
+        "back": "没有已核实的target→mode返回专属处理，不凭文案增加。"
+      },
+      "visibility": "模式、目标、新月/治疗与实际士气公开；不揭示其余暗月面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2474
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/runtime.go",
+          "line": 221
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 83
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 117
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 326
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go",
+        "internal/engine/player/moon_goddess/moon_goddess_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "mg_new_moon_shelter",
+      "timing": [
+        "settle.morale_loss_check"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "没有资源代价；牺牲的是已经选定的爆牌去向，不再消耗额外手牌。确认后不撤销暗月/形态。"
+      },
+      "flow": [
+        "伤害爆牌的士气损失检查 settle.morale_loss_check 时，月神在非暗月形态且本次 discarded_cards 未被其他目的地接收时可选新月庇护。",
+        "本人确认后，将此次实际爆掉的整批牌作为暗月盖入月神场区，进入暗月形态；不再从手牌重新选择这批牌。",
+        "把本次 discard_destination 标为已吸收，并将本次爆牌士气损失值设0，交回原爆牌结算，避免牌又进入弃牌堆或被重复吸收。"
+      ],
+      "branches": [
+        "来自伤害爆牌、normal形态、未接收去向均需满足；不是对所有阵营士气下降都能按一下免除。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "没有资源代价；牺牲的是已经选定的爆牌去向，不再消耗额外手牌。确认后不撤销暗月/形态。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "吸收数量、形态与本次士气0公开；吸收后的暗月牌面对持有者私有，不向其他玩家发送合法牌UUID或选择详情。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2451
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/skill_handlers.go",
+          "line": 59
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/skill_handlers.go",
+          "line": 86
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/module.go",
+          "line": 41
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/moon_goddess/moon_goddess_cause_test.go",
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "mg_pale_moon",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "1宝石在模式前先付，但各步未发生可观察变化时明确支持取消退费；模式①已扣石化或模式②已弃牌后不再回滚。"
+      },
+      "flow": [
+        "月神主动苍白之月，框架先付1宝石，模式仅展示当前满足条件的项。",
+        "模式①需石化≥3：提交即石化−3，登记下一次主动攻击不可应战、追加1攻击行动和额外回合标记；恢复 ExtraAction，额外回合由真实TurnEnd hook兑现。",
+        "模式②需新月>0且有手牌/敌人：本人选X=1..当前新月→选敌方目标→选1手牌。前三步只暂存上下文。",
+        "模式②最终弃牌提交才公开弃1、移除X新月、石化+1，排目标X+1法术伤害；完成恢复ExtraAction。",
+        "模式/X/目标/弃牌在实际结算前的取消由角色处理器终止整个苍白之月，再由通用指纹机制退宝石/次数并恢复行动选择。"
+      ],
+      "branches": [
+        "模式①是不可应战，不等于强制命中；仍以真实拦截/防御集合为准。",
+        "模式②可取消到最终弃牌之前，不能把所有“back”都当上一步。"
+      ],
+      "choice_types": [
+        "mg_pale_moon_discard",
+        "mg_pale_moon_mode",
+        "mg_pale_moon_target",
+        "mg_pale_moon_x"
+      ],
+      "payment_and_cancel": "1宝石在模式前先付，但各步未发生可观察变化时明确支持取消退费；模式①已扣石化或模式②已弃牌后不再回滚。",
+      "cancel_policy": {
+        "deny": "分支效果一旦真正提交不可撤回。",
+        "abort": "mode/x/target/discard四步均由角色取消处理器放弃整个技能；无局面变化时通用机制退费。",
+        "decline": "主动技能不是响应跳过，取消语义为abort。",
+        "back": "当前实现取消为整技放弃，不是逐步返回。"
+      },
+      "visibility": "手牌候选只本人可见；模式、最终弃牌、新月/石化、不可应战与额外回合公开，模式②伤害新牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2501
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/skill_handlers.go",
+          "line": 252
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 306
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 200
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/choices.go",
+          "line": 282
+        },
+        {
+          "file": "internal/engine/player/moon_goddess/timing_hooks.go",
+          "line": 30
+        },
+        {
+          "file": "internal/engine/skill_cancel_refund.go",
+          "line": 181
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/moon_goddess/moon_goddess_audit_1105_regression_test.go",
+        "internal/engine/player/moon_goddess/moon_goddess_regression_test.go"
+      ]
+    }
+  ]
+}

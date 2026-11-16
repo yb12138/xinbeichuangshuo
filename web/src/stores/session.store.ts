@@ -1,9 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import type { TutorialView } from '../types/generated'
 import type { PlayerInfo } from '../types/game'
 
 export const useSessionStore = defineStore('session', () => {
+  const tutorialLesson = ref('')
+  const tutorial = ref<TutorialView | null>(null)
   const roomCode = ref('')
+  const matchId = ref('')
   const myPlayerId = ref('')
   const myName = ref('')
   const myCamp = ref('')
@@ -53,7 +57,10 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   function reset() {
+    tutorialLesson.value = ''
+    tutorial.value = null
     roomCode.value = ''
+    matchId.value = ''
     myPlayerId.value = ''
     myCamp.value = ''
     myCharRole.value = ''
@@ -65,7 +72,9 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   return {
+    tutorialLesson, tutorial,
     roomCode,
+    matchId,
     myPlayerId,
     myName,
     myCamp,

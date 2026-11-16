@@ -23,7 +23,7 @@ async function clickOverlayOption(page: Page, selector: string) {
   if (overlayVisible) {
     await overlay.getByTestId(selector).click();
   } else {
-    await page.getByTestId('prompt-dialog').getByTestId(selector).click();
+    await page.getByTestId(selector).click();
   }
 }
 
@@ -36,9 +36,11 @@ test.describe('angel blessing protocol harness', () => {
     await protocolHarness.bootGame(angelBlessingScenario());
 
     await activatePanelSkill(page, ANGEL_BLESSING_ID);
+    await page.getByTestId('hand-card-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: ANGEL_BLESSING_ID,
+      option_indexes: [0],
     });
   });
 
@@ -98,9 +100,11 @@ test.describe('angel wind cleanse protocol harness', () => {
     await protocolHarness.bootGame(windCleanseScenario());
 
     await activatePanelSkill(page, ANGEL_WIND_CLEANSE_ID);
+    await page.getByTestId('hand-card-3').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: ANGEL_WIND_CLEANSE_ID,
+      option_indexes: [3],
     });
 
     // Server pushes field effect selection

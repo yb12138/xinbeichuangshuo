@@ -25,32 +25,37 @@ type NarrativeTracePayload struct {
 // naturally map to a legacy gameplay payload, such as action_started or
 // extra_action_granted.
 type TimelineMarkerPayload struct {
-	PlayerID           string     `json:"player_id,omitempty"`
-	PlayerName         string     `json:"player_name,omitempty"`
-	ActionType         string     `json:"action_type,omitempty"`
-	SkillID            string     `json:"skill_id,omitempty"`
-	SkillName          string     `json:"skill_name,omitempty"`
-	EffectText         string     `json:"effect_text,omitempty"`
-	Summary            string     `json:"summary,omitempty"`
-	TargetIDs          []string   `json:"target_ids,omitempty"`
-	NarrativeKind      string     `json:"narrative_kind,omitempty"`
-	VisualKind         string     `json:"visual_kind,omitempty"`
-	CardRole           string     `json:"card_role,omitempty"`
-	SkillPhase         string     `json:"skill_phase,omitempty"`
-	Timing             string     `json:"timing,omitempty"`
-	EffectType         string     `json:"effect_type,omitempty"`
-	ExtraActionType    string     `json:"extra_action_type,omitempty"`
-	ExtraActionElement string     `json:"extra_action_element,omitempty"`
-	FieldCard          *FieldCard `json:"field_card,omitempty"`
+	Reason             string            `json:"reason,omitempty"`
+	GroupTargets       bool              `json:"group_targets,omitempty"`
+	Settlement         *SettlementResult `json:"settlement,omitempty"`
+	PlayerID           string            `json:"player_id,omitempty"`
+	PlayerName         string            `json:"player_name,omitempty"`
+	ActionType         string            `json:"action_type,omitempty"`
+	SkillID            string            `json:"skill_id,omitempty"`
+	SkillName          string            `json:"skill_name,omitempty"`
+	EffectText         string            `json:"effect_text,omitempty"`
+	Summary            string            `json:"summary,omitempty"`
+	TargetIDs          []string          `json:"target_ids,omitempty"`
+	NarrativeKind      string            `json:"narrative_kind,omitempty"`
+	VisualKind         string            `json:"visual_kind,omitempty"`
+	CardRole           string            `json:"card_role,omitempty"`
+	SkillPhase         string            `json:"skill_phase,omitempty"`
+	Timing             string            `json:"timing,omitempty"`
+	EffectType         string            `json:"effect_type,omitempty"`
+	ExtraActionType    string            `json:"extra_action_type,omitempty"`
+	ExtraActionElement string            `json:"extra_action_element,omitempty"`
+	FieldCard          *FieldCard        `json:"field_card,omitempty"`
 }
 
 // CardRevealedPayload is the typed payload for EventCardRevealed events.
 type CardRevealedPayload struct {
-	PlayerID   string `json:"player_id"`
-	PlayerName string `json:"player_name"`
-	Cards      []Card `json:"cards"`
-	ActionType string `json:"action_type"`
-	Hidden     bool   `json:"hidden"`
+	EffectiveCard *Card  `json:"effective_card,omitempty"`
+	TargetID      string `json:"target_id,omitempty"`
+	PlayerID      string `json:"player_id"`
+	PlayerName    string `json:"player_name"`
+	Cards         []Card `json:"cards"`
+	ActionType    string `json:"action_type"`
+	Hidden        bool   `json:"hidden"`
 }
 
 // DamageDealtPayload is the typed payload for EventDamageDealt events.
@@ -71,9 +76,10 @@ type ActionStepPayload struct {
 
 // CombatCuePayload is the typed payload for EventCombatCue events.
 type CombatCuePayload struct {
-	AttackerID string `json:"attacker_id"`
-	TargetID   string `json:"target_id"`
-	Phase      string `json:"phase"`
+	EffectiveCard *Card  `json:"effective_card,omitempty"`
+	AttackerID    string `json:"attacker_id"`
+	TargetID      string `json:"target_id"`
+	Phase         string `json:"phase"`
 	// Card 攻击宣言时的攻击牌（含技能视为的虚拟攻击，如圣屑飓暴），供战斗链标牌名与命格。
 	Card *Card `json:"card,omitempty"`
 }
@@ -88,12 +94,13 @@ type DrawCardsPayload struct {
 
 // SkillActivatedPayload is the typed payload for EventSkillActivated events.
 type SkillActivatedPayload struct {
-	PlayerID   string   `json:"player_id"`
-	PlayerName string   `json:"player_name"`
-	SkillID    string   `json:"skill_id"`
-	SkillName  string   `json:"skill_name"`
-	EffectText string   `json:"effect_text"`
-	TargetIDs  []string `json:"target_ids,omitempty"`
+	Grants     []StateDeltaItem `json:"grants,omitempty"`
+	PlayerID   string           `json:"player_id"`
+	PlayerName string           `json:"player_name"`
+	SkillID    string           `json:"skill_id"`
+	SkillName  string           `json:"skill_name"`
+	EffectText string           `json:"effect_text"`
+	TargetIDs  []string         `json:"target_ids,omitempty"`
 }
 
 // SpecialActionPayload is the typed payload for EventSpecialAction events.

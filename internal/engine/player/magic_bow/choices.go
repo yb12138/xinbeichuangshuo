@@ -496,14 +496,7 @@ func handleThunderScatterBaseCharge(rt engineplayer.ChoiceRuntime, ctxData map[s
 	}
 
 	targetIDs := runtimeutil.ParseStringSliceContextValue(ctxData["target_ids"])
-	for _, targetID := range targetIDs {
-		rt.AddPendingDamage(model.PendingDamage{
-			SourceID:   user.ID,
-			TargetID:   targetID,
-			Damage:     1,
-			DamageType: model.MagicAttack,
-		})
-	}
+	addThunderScatterDamages(rt, user.ID, targetIDs, "", 0)
 	rt.Log(fmt.Sprintf("%s 的 [雷光散射] 生效：移除雷系充能 %s，对所有对手各造成1点法术伤害", user.Name, removed.Name))
 	rt.PopInterrupt()
 	if rt.GetPendingInterrupt() == nil {
@@ -748,6 +741,7 @@ func handleThunderScatterExtra(rt engineplayer.ChoiceRuntime, ctxData map[string
 // addThunderScatterDamages 对所有对手各造成1点法术伤害；被指定的对手本次伤害额外+X，
 // 合并为一次 1+X 点伤害（而不是再单独结算一次 X 点）。
 func addThunderScatterDamages(rt engineplayer.ChoiceRuntime, userID string, targetIDs []string, boostedID string, extra int) {
+	rt.ConfirmSkillTargets(userID, "mb_thunder_scatter", targetIDs, true)
 	for _, targetID := range targetIDs {
 		damage := 1
 		if boostedID != "" && targetID == boostedID && extra > 0 {

@@ -49,6 +49,19 @@ type PlagueBlasphemyHandler struct{ engineplayer.BaseHandler }
 
 func (h *PlagueBlasphemyHandler) Execute(ctx *model.Context) error { return nil }
 
+// The same ordered list drives the visible area and the damage queue.
+func plagueAreaTargets(ctx *model.Context, skillID string) []string {
+	ordered := engineplayer.ReversePlayersFromSlice(ctx.Game.GetAllPlayers(), ctx.User.ID)
+	targets := make([]string, 0, len(ordered))
+	for _, p := range ordered {
+		if p != nil && p.ID != ctx.User.ID {
+			targets = append(targets, p.ID)
+		}
+	}
+	ctx.Game.ConfirmSkillTargets(ctx.User.ID, skillID, targets, true)
+	return targets
+}
+
 type PlagueOutbreakHandler struct{ engineplayer.BaseHandler }
 
 func (h *PlagueOutbreakHandler) CanUse(ctx *model.Context) bool {
@@ -56,14 +69,10 @@ func (h *PlagueOutbreakHandler) CanUse(ctx *model.Context) bool {
 }
 
 func (h *PlagueOutbreakHandler) Execute(ctx *model.Context) error {
-	ordered := engineplayer.ReversePlayersFromSlice(ctx.Game.GetAllPlayers(), ctx.User.ID)
-	for _, p := range ordered {
-		if p.ID == ctx.User.ID {
-			continue
-		}
+	for _, targetID := range plagueAreaTargets(ctx, "plague_outbreak") {
 		ctx.Game.AddPendingDamage(model.PendingDamage{
 			SourceID:      ctx.User.ID,
-			TargetID:      p.ID,
+			TargetID:      targetID,
 			Damage:        1,
 			DamageType:    model.MagicAttack,
 			SourceSkillID: "plague_outbreak",
@@ -127,14 +136,10 @@ func (h *PlagueToxicNovaHandler) CanUse(ctx *model.Context) bool {
 }
 
 func (h *PlagueToxicNovaHandler) Execute(ctx *model.Context) error {
-	ordered := engineplayer.ReversePlayersFromSlice(ctx.Game.GetAllPlayers(), ctx.User.ID)
-	for _, p := range ordered {
-		if p.ID == ctx.User.ID {
-			continue
-		}
+	for _, targetID := range plagueAreaTargets(ctx, "plague_toxic_nova") {
 		ctx.Game.AddPendingDamage(model.PendingDamage{
 			SourceID:   ctx.User.ID,
-			TargetID:   p.ID,
+			TargetID:   targetID,
 			Damage:     2,
 			DamageType: model.MagicAttack,
 		})

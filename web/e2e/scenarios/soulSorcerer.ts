@@ -101,7 +101,7 @@ const soulSorcererCharacter = characterView({
       id: SS_SOUL_LINK_SKILL_ID,
       title: '灵魂链接',
       description: '（仅你队友数>1时可发动，移除1黄魂+1蓝魂）将灵魂链接放置于目标队友面前；你或其承受伤害前可移除X蓝魂，将X点伤害转移给另一方。',
-      type: 3, // SkillTypeStartup
+      type: 1, // SkillTypeStartup
       min_targets: 0,
       max_targets: 0,
       target_type: 0,
@@ -113,7 +113,7 @@ const soulSorcererCharacter = characterView({
       id: SS_SOUL_AMP_SKILL_ID,
       title: '灵魂增幅',
       description: '[宝石]你+2[黄色灵魂]和+2[蓝色灵魂]。',
-      type: 3, // SkillTypeStartup
+      type: 1, // SkillTypeStartup
       min_targets: 0,
       max_targets: 0,
       target_type: 0,
@@ -658,5 +658,21 @@ export function soulAmpConfirmPrompt(): WsMessage {
     presentation: { kind: 'branch_select', layout: 'overlay', numeric_base: 0 },
     min: 1,
     max: 1,
+  } satisfies Prompt);
+}
+
+export function soulAmpStartupPrompt(): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: SS_PLAYER_ID, message: '请选择启动技能，或跳过',
+    options: [{ id: SS_SOUL_AMP_SKILL_ID, label: '灵魂增幅', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    min: 1, max: 1, presentation: { kind: 'skill_choice', layout: 'overlay', numeric_base: 0 },
+  } satisfies Prompt);
+}
+
+export function soulLinkStartupPrompt(): WsMessage {
+  return requireActionMessage({
+    type: 'choose_skill', player_id: SS_PLAYER_ID, message: '请选择启动技能，或跳过',
+    options: [{ id: SS_SOUL_LINK_SKILL_ID, label: '灵魂链接', button_label: '发动' }, { id: 'skip', label: '跳过', button_label: '跳过' }],
+    min: 1, max: 1, presentation: { kind: 'skill_choice', layout: 'overlay', numeric_base: 0 },
   } satisfies Prompt);
 }

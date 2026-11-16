@@ -1,0 +1,30 @@
+.lobby-shell {
+  --lobby-gold: var(--sc-gold);
+  --lobby-pale: var(--sc-paper);
+  --lobby-line: var(--sc-line);
+  --lobby-display: var(--sc-font-title);
+}
+
+.lobby-gilded {
+  --cut: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: var(--sc-brass);
+  color: var(--sc-on-primary);
+  clip-path: var(--cut);
+}
+
+.lobby-gilded::before, .lobby-gilded::after {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+  clip-path: var(--cut);
+}
+
+.lobby-gilded::before { inset: 1px; background: #615440; }
+.lobby-gilded::after { inset: 3px; background: var(--sc-primary); }
+.lobby-gilded:focus-visible::before { background: #412507; }
+.lobby-gilded:focus-visible::after { inset: 6px; }
+.lobby-gilded:hover:not(:disabled) { filter: brightness(1.07); }

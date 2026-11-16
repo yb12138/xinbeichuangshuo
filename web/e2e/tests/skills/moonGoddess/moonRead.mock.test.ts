@@ -10,7 +10,7 @@ import {
 
 // ============================================================
 // 月渎 (mg_blasphemy) - 后端通过 response_skills 自动触发
-// 确认：skill_choice (1 skill + skip) → skill-branch-overlay
+// 确认：skill_choice (1 skill + skip) → skill-choice-docked
 // 目标选择：branch_select，目标分支在前，不发动在最后
 // ============================================================
 
@@ -19,7 +19,7 @@ test.describe('moon goddess moon read protocol harness', () => {
     await protocolHarness.bootGame(moonReadScenario({ heal: 2 }));
 
     await protocolHarness.pushServerMessage(moonReadConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page.getByTestId(`prompt-option-${MG_MOON_READ_SKILL_ID}`).click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
@@ -57,7 +57,7 @@ test.describe('moon goddess moon read protocol harness', () => {
     await protocolHarness.bootGame(moonReadScenario({ heal: 2 }));
 
     await protocolHarness.pushServerMessage(moonReadConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page.getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
@@ -69,6 +69,6 @@ test.describe('moon goddess moon read protocol harness', () => {
     await protocolHarness.bootGame(moonReadScenario({ heal: 0 }));
 
     // Should not trigger if no heal available
-    await expect(page.getByTestId('skill-branch-overlay')).not.toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).not.toBeVisible();
   });
 });

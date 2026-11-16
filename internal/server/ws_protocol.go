@@ -7,6 +7,9 @@ import (
 )
 
 const (
+	CmdReadBattleTurn = protocol.CmdReadBattleTurn
+	CmdBattleTurn     = protocol.CmdBattleTurn
+	CmdActionResult   = protocol.CmdActionResult
 	CmdSyncState      = protocol.CmdSyncState
 	CmdRequireAction  = protocol.CmdRequireAction
 	CmdNotifyTimeline = protocol.CmdNotifyTimeline
@@ -23,6 +26,9 @@ const (
 	RoomActionChangeCamp     = protocol.RoomActionChangeCamp
 	RoomActionChangeRole     = protocol.RoomActionChangeRole
 	RoomActionStart          = protocol.RoomActionStart
+	RoomActionTutorial       = protocol.RoomActionTutorial
+	RoomActionQuickStart     = protocol.RoomActionQuickStart
+	RoomActionReady          = protocol.RoomActionReady
 )
 
 type WSCommand = protocol.WSCommand
@@ -49,6 +55,8 @@ type TimelineEvent = protocol.TimelineEvent
 
 type ActionFlowActorDTO = protocol.ActionFlowActorDTO
 
+type ActionFlowCardDTO = protocol.ActionFlowCardDTO
+
 type ActionFlowNodeDTO = protocol.ActionFlowNodeDTO
 type ActionFlowEffectDTO = protocol.ActionFlowEffectDTO
 
@@ -71,3 +79,5 @@ func mustMarshal(v interface{}) json.RawMessage {
 	data, _ := json.Marshal(v)
 	return data
 }
+
+type ActionResultPayload = protocol.ActionResultPayload

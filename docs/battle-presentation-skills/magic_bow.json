@@ -1,0 +1,324 @@
+{
+  "role_id": "magic_bow",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "mb_charge",
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1
+        },
+        "runtime": "启动确认前不付费；确认后框架扣1水晶（宝石可替代）。弃至4和摸X先发生，盖放不是重新摸牌；盖放流程虽标 abort，但已有摸弃牌时不满足通用退费的无变化条件。"
+      },
+      "flow": [
+        "魔弓手在启动窗口确认充能，框架先支付1水晶类费用；设置本回合禁用魔贯冲击和雷光散射。",
+        "若手牌超过4，先由本人通过 system_discard_cards 弃至4；弃牌及其触发效果完整结算后 AfterDiscard 续接充能，而不是同时发后续问题。",
+        "本人选择 X=0..4 强制普通摸牌；摸牌响应及超限弃牌先完成，随后进入盖放选择。",
+        "本人从当前手牌选择不超过 X 且不超过妖力容量余量的牌盖放为充能，允许0张结束；按真实余量限制总充能上限8。完成后回启动/行动开始后续。"
+      ],
+      "branches": [
+        "超过4手牌先弃；不超过4跳过弃牌。",
+        "X=0或容量已满可以不盖；提交盖牌数不得超过X/容量/当前手牌。",
+        "mb_charge_discard_pick 为注册兼容项；实际强制弃牌由 system_discard_cards 承载。"
+      ],
+      "choice_types": [
+        "mb_charge_discard_pick",
+        "mb_charge_draw_x",
+        "mb_charge_place_cards",
+        "mb_charge_place_count",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "启动确认前不付费；确认后框架扣1水晶（宝石可替代）。弃至4和摸X先发生，盖放不是重新摸牌；盖放流程虽标 abort，但已有摸弃牌时不满足通用退费的无变化条件。",
+      "cancel_policy": {
+        "deny": "已完成的弃牌与摸牌不能通过盖放取消撤销。",
+        "abort": "mb_charge_place_cards 的 PromptFlow 为 abort；结束盖放不承诺退回已发生的充能前半段。",
+        "decline": "启动确认阶段可不发动；X=0是合法输入，不等同取消。",
+        "back": "盖放流没有 back 步骤；不能返回重选已结算的X。"
+      },
+      "visibility": "弃至4的候选、摸到的牌和未公开充能牌面仅持有者可见；他人只见操作等待、手牌/充能数量、已公开弃牌和本回合技能禁用。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1752
+        },
+        {
+          "file": "internal/engine/player/magic_bow/skill_handlers.go",
+          "line": 330
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 538
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 590
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 1044
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 957
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_bow/magic_bow_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "mb_demon_eye",
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "框架在模式前扣1宝石；目标弃牌/自身摸3是先行效果。后续盖放 flow=abort，但已经发生摸弃牌就不能凭取消恢复原局面。"
+      },
+      "flow": [
+        "魔弓手启动确认后框架先付1宝石，随后本人选择魔眼模式。",
+        "弃牌模式选择一名有手牌角色，由该目标本人通过 system_discard_cards 选弃1张；目标不是由魔弓手查看其手牌代选。自摸模式则魔弓手强制摸3，先处理摸牌响应/超限。",
+        "AfterDiscard 或摸牌完成后，魔弓手从剩余手牌中选1张面朝下作为充能；手牌或容量等边界按当前处理器检查，不伪造一张牌。",
+        "完成盖放后按引擎能量容量增加1水晶，结束启动子流程。"
+      ],
+      "branches": [
+        "弃牌目标无手牌则不应生成需要其选牌的等待。",
+        "实际充能卡选择为 mb_demon_eye_charge_card；mb_demon_eye_pick 是注册兼容名。"
+      ],
+      "choice_types": [
+        "mb_demon_eye_charge_card",
+        "mb_demon_eye_mode",
+        "mb_demon_eye_pick",
+        "mb_demon_eye_target",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "框架在模式前扣1宝石；目标弃牌/自身摸3是先行效果。后续盖放 flow=abort，但已经发生摸弃牌就不能凭取消恢复原局面。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "mb_demon_eye_charge_card 显式 abort；是否退费仍取决于魔眼此前是否已发生摸/弃牌。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "目标弃牌候选仅目标可见；魔弓手只看自己盖放候选。新充能牌面私有，模式、目标、数量及实际能量变化公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1763
+        },
+        {
+          "file": "internal/engine/player/magic_bow/skill_handlers.go",
+          "line": 380
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 775
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 831
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 1012
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 1044
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_bow/magic_bow_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "mb_magic_pierce",
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "第一次与可选第二次火充能在各自选牌提交时移除；无额外能量费。第一次已移除不能因原攻击未命中或放弃第二张而退回。"
+      },
+      "flow": [
+        "魔弓手在本人主动攻击宣告①可选发动；应战攻击、已经充能锁定或本攻击已多重射击等不满足条件时不出现。",
+        "本人私有选1张火系充能并立即移除，公开选中牌；对当前攻击登记+1攻击伤害，不另建攻击。",
+        "原攻击若命中③且仍有火系充能，本人再确认是否追加，并选择第二张火系充能移除，使本次攻击再+1。",
+        "原攻击若未命中②则追加对原目标3法术伤害；命中与未命中各沿原攻击恢复点继续，法术伤害不伪装成改判命中。"
+      ],
+      "branches": [
+        "未命中追加3法术，命中才能询问第二张火充能。",
+        "与同次攻击的多重射击互斥；充能启动的本回合禁用真实生效。"
+      ],
+      "choice_types": [
+        "mb_magic_pierce_charge",
+        "mb_magic_pierce_hit_bonus",
+        "mb_magic_pierce_hit_charge"
+      ],
+      "payment_and_cancel": "第一次与可选第二次火充能在各自选牌提交时移除；无额外能量费。第一次已移除不能因原攻击未命中或放弃第二张而退回。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "宣告响应可跳过；命中后第二次火充能另有“否”，只放弃该次追加。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "只有魔弓手看未选择的充能牌面；选中火充能通过展示事件公开，原攻击目标、命中分支和最终伤害公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1723
+        },
+        {
+          "file": "internal/engine/player/magic_bow/skill_handlers.go",
+          "line": 146
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 390
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 417
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 452
+        },
+        {
+          "file": "internal/engine/player/magic_bow/timing_hooks.go",
+          "line": 15
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_bow/magic_bow_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "mb_multi_shot",
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "选风充能时实际支付，选第二目标不再扣第二张。取消后不允许复原已移除的风充能。"
+      },
+      "flow": [
+        "魔弓手本人主动攻击的行动结束窗口检查：有风充能、原攻击目标已保存，且本次未发动魔贯冲击。",
+        "确认后本人选1张风系充能立即移除/展示，再从与原目标不同的敌方角色中选目标。",
+        "向新目标构造暗系、1基础伤害的虚拟主动攻击，进入完整战斗响应和命中/伤害流程；不是直接造成1法术伤害，也不是应战。",
+        "新攻击结算结束后恢复行动结束/额外行动流程，原攻击不再重播。"
+      ],
+      "branches": [
+        "无异于原目标的敌方候选时不能出现无解选人。",
+        "原攻击未命中仍可在真实行动结束条件满足时触发；遵守 handler 条件。"
+      ],
+      "choice_types": [
+        "mb_multi_shot_charge",
+        "mb_multi_shot_target"
+      ],
+      "payment_and_cancel": "选风充能时实际支付，选第二目标不再扣第二张。取消后不允许复原已移除的风充能。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "可选充能仅本人见；选中风牌、虚拟暗系攻击和新目标公开，对方实际响应牌在提交前保持私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1742
+        },
+        {
+          "file": "internal/engine/player/magic_bow/skill_handlers.go",
+          "line": 248
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 518
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 831
+        },
+        {
+          "file": "internal/engine/player/magic_bow/timing_hooks.go",
+          "line": 52
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_bow/magic_bow_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "mb_thunder_scatter",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "基础雷充能在首选提交时移除；额外雷充能按数量选择提交移除。不对加重目标再结算额外独立X段，也无能量费。"
+      },
+      "flow": [
+        "魔弓手主动法术行动先检查本回合未被充能禁用且至少1雷系充能。",
+        "本人选1雷充能立即移除/展示，作为基础代价；再选额外消耗数量 X=0..剩余雷充能数。",
+        "X=0 时直接对所有敌方各排入1法术伤害；X>0 时再选一名敌方，将其单段伤害合并为1+X，其余仍1。",
+        "在 finishThunderScatter 统一进入伤害队列，每名目标分别走治疗、伤害摸牌与爆牌；全部完成后恢复 ExtraAction。"
+      ],
+      "branches": [
+        "X=0跳过选人；X>0只有一个加重目标。",
+        "已支付基础雷充能后，后续选择没有回滚这笔代价的角色专属处理。"
+      ],
+      "choice_types": [
+        "mb_thunder_scatter_base_charge",
+        "mb_thunder_scatter_extra",
+        "mb_thunder_scatter_target"
+      ],
+      "payment_and_cancel": "基础雷充能在首选提交时移除；额外雷充能按数量选择提交移除。不对加重目标再结算额外独立X段，也无能量费。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "本角色未提供雷光散射专属 abort 流；不得凭通用“取消”文案承诺退回已移除雷充能。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "本人见剩余雷充能牌面；实际移除牌展示、X和各受伤者公开。未使用的其他充能不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1733
+        },
+        {
+          "file": "internal/engine/player/magic_bow/skill_handlers.go",
+          "line": 206
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 475
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 683
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 750
+        },
+        {
+          "file": "internal/engine/player/magic_bow/choices.go",
+          "line": 765
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_bow/magic_bow_regression_test.go",
+        "internal/server/magic_bow_available_skills_test.go"
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "mb_charge_place_count": "历史数量步骤：enterChargePlaceCards明确跳过数量选择，直接以Min=0/Max=X选择盖牌；保留兼容handler不代表自然入口"
+  }
+}

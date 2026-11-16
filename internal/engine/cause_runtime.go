@@ -16,10 +16,11 @@ import (
 )
 
 type causeState struct {
-	current   *model.Cause
-	seq       int
-	damageSeq int64
-	diffing   map[string]bool // 正在比较战斗状态的因果 ID
+	triggerCardID string
+	current       *model.Cause
+	seq           int
+	damageSeq     int64
+	diffing       map[string]bool // 正在比较战斗状态的因果 ID
 }
 
 func (e *GameEngine) causes() *causeState {
@@ -75,15 +76,29 @@ func (e *GameEngine) newSkillCause(skillID, ownerID string) *model.Cause {
 	st := e.causes()
 	st.seq++
 	cause := &model.Cause{
-		ID:        fmt.Sprintf("c%d", st.seq),
-		SkillID:   skillID,
-		SkillName: e.skillTitleFor(ownerID, skillID),
-		OwnerID:   ownerID,
+		ID:            fmt.Sprintf("c%d", st.seq),
+		TriggerCardID: st.triggerCardID,
+		SkillID:       skillID,
+		SkillName:     e.skillTitleFor(ownerID, skillID),
+		OwnerID:       ownerID,
 	}
 	if parent := st.current; parent != nil {
 		cause.ParentID = parent.ID
 	}
 	return cause
+}
+
+// WithCardTrigger carries the exact card identity through nested activations.
+func (e *GameEngine) WithCardTrigger(card *model.Card, fn func()) {
+	if card == nil || card.ID == "" {
+		fn()
+		return
+	}
+	st := e.causes()
+	before := st.triggerCardID
+	st.triggerCardID = card.ID
+	defer func() { st.triggerCardID = before }()
+	fn()
 }
 
 // WithSkillCause 在一个技能子因果下执行 fn。供引擎入口与“一个 hook 负责多个技能”的角色代码使用。
@@ -99,6 +114,9 @@ func (e *GameEngine) WithSkillCause(skillID, ownerID string, fn func()) {
 	}
 	run := func() { e.runWithCombatDiff(fn) }
 	if cur := e.CurrentCause(); cur != nil && cur.SkillID == skillID && cur.OwnerID == ownerID {
+		if cur.TriggerCardID == "" {
+			cur.TriggerCardID = e.causes().triggerCardID
+		}
 		// 同一技能的后续步骤（宣言后的结算、多步选择）沿用同一因果。
 		run()
 		return

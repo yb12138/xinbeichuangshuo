@@ -126,7 +126,7 @@ func (e *GameEngine) handleSystemWeakChoice(playerID string, selectionIndex int,
 		e.State.Deck = newDeck
 		e.State.DiscardPile = newDiscard
 		player.Hand = append(player.Hand, cards...)
-		e.NotifyDrawCards(player.ID, 3, "weak_choice")
+		e.NotifyDrawCards(player.ID, len(cards), "weak_choice")
 
 		checkCtx := e.BuildContext(player, nil, model.TimingActionDuring, nil)
 		checkCtx.Flags["StayInTurn"] = true
@@ -217,6 +217,7 @@ func (e *GameEngine) handleSystemHealChoice(selectionIndex int, ctxData map[stri
 	if healToUse > 0 {
 		target.Heal -= healToUse
 		pd.Damage -= healToUse
+		pd.PresentationHealUsed = presentationInt(healToUse)
 		e.addActionHealUse(target.ID, healToUse)
 		e.Log(fmt.Sprintf("[Combat] %s 使用 %d 点治疗抵消伤害", target.Name, healToUse))
 	} else {

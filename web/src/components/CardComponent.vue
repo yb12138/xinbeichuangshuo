@@ -2,8 +2,9 @@
 import { stagePortalTarget } from '../composables/useStageScale'
 import { computed, ref, useAttrs, watch } from 'vue'
 import type { Card } from '../types/game'
+import { cardRulesText } from '../constants/cardRulesText'
 import ElementGlyph from './card/ElementGlyph.vue'
-import { cardArtSrc as resolveCardArtSrc } from '../constants/cardArt'
+import { cardArtSrc as resolveCardArtSrc, hasPrintedCardArt } from '../constants/cardArt'
 
 
 defineOptions({
@@ -15,12 +16,17 @@ const props = defineProps<{
   index?: number
   testId?: string
   selected?: boolean
+  handCard?: boolean
   selectable?: boolean
   faceDown?: boolean
   small?: boolean
   medium?: boolean
   battleMini?: boolean
+  presentationOnly?: boolean
+  artUrl?: string
   effectiveElement?: string
+  effectiveType?: Card['type']
+  effectiveDamage?: number
   effectiveElementHint?: string
 }>()
 
@@ -40,13 +46,13 @@ const ELEMENT_LABEL_MAP: Record<string, string> = {
 
 const imageLoadFailed = ref(false)
 
-watch(() => props.card.id, () => {
+watch([() => props.card.id, () => props.card.name, () => props.artUrl], () => {
   imageLoadFailed.value = false
 })
 
 const elementClass = computed(() => {
   if (props.faceDown) return 'card-face-down'
-  return `element-${props.card.element.toLowerCase()}`
+  return props.card.element ? `element-${props.card.element.toLowerCase()}` : ''
 })
 
 const elementLabel = computed(() => {
@@ -61,17 +67,23 @@ const effectiveElementLabel = computed(() => {
 const hasEffectiveElementHint = computed(() => !!effectiveElementLabel.value)
 
 // 徽章显示"实际生效"的元素；与印刷元素不同时另加小标记
-const badgeElement = computed(() => (hasEffectiveElementHint.value ? props.effectiveElement! : props.card.element))
+const badgeElement = computed(() => (hasEffectiveElementHint.value && !props.presentationOnly ? props.effectiveElement! : props.card.element))
 
-const badgeElementClass = computed(() => `badge-${badgeElement.value.toLowerCase()}`)
+const badgeElementClass = computed(() => badgeElement.value ? `badge-${badgeElement.value.toLowerCase()}` : '')
 
 const badgeTitle = computed(() => {
   const label = ELEMENT_LABEL_MAP[badgeElement.value] ?? badgeElement.value
-  if (!hasEffectiveElementHint.value) return `${label}系`
+  if (!hasEffectiveElementHint.value || props.presentationOnly) return `${label}系`
   return props.effectiveElementHint || `印刷为${elementLabel.value}系，视为${label}系`
 })
 
-const cardTypeLabel = computed(() => (props.card.type === 'Attack' ? '攻击' : '法术'))
+const typeName = (type?: string) => type === 'Attack' ? '攻击' : type === 'Magic' ? '法术' : ''
+const cardTypeLabel = computed(() => typeName(props.card.type))
+const conversion = computed(() => [
+  props.effectiveElement && props.effectiveElement !== props.card.element ? (effectiveElementLabel.value + '系') : '',
+  props.effectiveType && props.effectiveType !== props.card.type ? typeName(props.effectiveType) : '',
+  props.effectiveDamage !== undefined && props.effectiveDamage !== props.card.damage ? `威力${props.effectiveDamage}` : '',
+].filter(Boolean).join(' · '))
 
 const detailRibbonText = computed(() => {
   const base = `${elementLabel.value}系${props.card.type === 'Attack' ? '攻击' : '法术'}`
@@ -102,38 +114,18 @@ const exclusiveSkills = computed(() =>
   [props.card.exclusive_skill1, props.card.exclusive_skill2].filter((name): name is string => !!name)
 )
 
-const displayDescription = computed(() => {
-  if (props.card.type === 'Attack') {
-    return '主动攻击或应战其他攻击时打出，命中时造成两点攻击伤害。'
-  }
-  if (props.card.name === '圣盾') {
-    return '（将此牌放置于目标角色前，他遭受攻击或【魔弹】时，移除此牌）视为未命中'
-  }
-  if (props.card.name === '魔弹') {
-    return '（使用此牌）你右手边最近的一名对手选择以下一项发动：\n受到2点法术伤害③\n（打出1张【魔弹】【展示】）视为由你使用1张【魔弹】继续结算,且造成的法术伤害③额外+1\n（使用1张【圣光】【展示】或移除面前的【圣盾】）抵挡此次伤害'
-  }
-  if (props.card.name === '虚弱') {
-    return '（将此牌放置于目标角色前，他的行动阶段开始前）他选择以下一项发动：\n1.跳过他的行动阶段\n2.（摸3张牌【强制】）继续他的行动阶段'
-  }
-  if (props.card.name === '中毒') {
-    return '（将此牌放置于目标角色前，他的行动阶段开始前）对他造成1点法术伤害③'
-  }
-  if (props.card.name === '圣光') {
-    return '抵挡一次攻击或【魔弹】。'
-  }
-  return props.card.description
-})
+const displayDescription = computed(() => cardRulesText(props.card))
 
-const cardArtSrc = computed(() => resolveCardArtSrc(props.card, imageLoadFailed.value))
+const cardArtSrc = computed(() => {
+  if (!imageLoadFailed.value && props.artUrl) return props.artUrl
+  const genericArt = imageLoadFailed.value || (props.presentationOnly && !hasPrintedCardArt(props.card))
+  return resolveCardArtSrc(props.card, genericArt)
+})
 const showDescModal = ref(false)
 const attrs = useAttrs()
 
 function handleImageError() {
   imageLoadFailed.value = true
-}
-
-function openDescriptionModal() {
-  showDescModal.value = true
 }
 
 function closeDescriptionModal() {
@@ -145,6 +137,12 @@ function handleClick() {
     emit('click', props.index)
   }
 }
+
+function handleKeydown(event: KeyboardEvent) {
+  if (!props.selectable || event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return
+  event.preventDefault()
+  handleClick()
+}
 </script>
 
 <template>
@@ -152,8 +150,13 @@ function handleClick() {
     v-bind="attrs"
     class="game-card card-shell relative overflow-hidden flex-shrink-0"
     :data-testid="testId || (index !== undefined ? `hand-card-${index}` : undefined)"
+    :role="selectable ? 'button' : undefined"
+    :tabindex="selectable ? 0 : undefined"
+    :aria-label="selectable ? (faceDown ? '选择盖牌' : `选择${card.name}`) : undefined"
+    :aria-pressed="selectable ? !!selected : undefined"
     :class="[
       elementClass,
+      handCard ? 'card-hand' : '',
       battleMini
         ? 'w-[74px] h-[111px] text-xs card-size-battle-mini card-battle-mini'
         : small
@@ -162,10 +165,12 @@ function handleClick() {
           ? 'w-[112px] h-[168px] text-sm card-size-medium'
           : 'w-[132px] h-[198px] text-base card-size-default',
       selected ? 'selected' : '',
+      presentationOnly ? 'card-public-print' : '',
       selectable ? 'cursor-pointer selectable' : 'cursor-default',
       faceDown ? 'items-center justify-center' : ''
     ]"
     @click="handleClick"
+    @keydown="handleKeydown"
   >
     <template v-if="faceDown">
       <div class="layer card-back-art"></div>
@@ -183,7 +188,7 @@ function handleClick() {
           class="card-art-image"
           :src="cardArtSrc"
           :alt="card.name"
-          loading="lazy"
+          :loading="presentationOnly ? 'eager' : 'lazy'"
           decoding="async"
           @error="handleImageError"
         >
@@ -201,8 +206,9 @@ function handleClick() {
       </div>
 
       <div
+        v-if="badgeElement"
         class="layer card-element-medal"
-        :class="[badgeElementClass, hasEffectiveElementHint ? 'is-transformed' : '']"
+        :class="[badgeElementClass, hasEffectiveElementHint && !presentationOnly ? 'is-transformed' : '']"
         :title="badgeTitle"
       >
         <span>
@@ -211,7 +217,7 @@ function handleClick() {
       </div>
 
       <div
-        v-if="hasEffectiveElementHint"
+        v-if="hasEffectiveElementHint && !presentationOnly"
         class="layer card-effective-element-badge"
         :title="effectiveElementHint || `视为${effectiveElementLabel}系`"
         :aria-label="`视为${effectiveElementLabel}系`"
@@ -222,21 +228,27 @@ function handleClick() {
       <div class="card-text-panel">
         <div class="card-footer-row">
           <div class="card-info-ribbon" :title="detailRibbonText">
-            <span class="card-ribbon-text">
+            <span v-if="presentationOnly" class="card-ribbon-text">{{ [cardTypeLabel, elementLabel && (elementLabel + '系')].filter(Boolean).join(' · ') }}</span>
+            <span v-else class="card-ribbon-text">
               {{ cardTypeLabel }}<span class="card-ribbon-sep">·</span>{{ elementLabel }}<template v-if="hasEffectiveElementHint"><span class="card-ribbon-arrow">→</span>{{ effectiveElementLabel }}</template>
             </span>
           </div>
           <button
+            v-if="!presentationOnly && !handCard"
             class="card-desc-btn"
             type="button"
             aria-label="查看描述"
             title="查看描述"
-            @click.stop="openDescriptionModal"
+            @click.stop="showDescModal = true"
           >
             <span class="card-desc-btn__label" aria-hidden="true">查看描述</span>
             <span class="card-desc-btn__icon" aria-hidden="true">i</span>
           </button>
         </div>
+        <div v-if="presentationOnly && (fateText || Number.isFinite(card.damage))" class="card-print-values">
+          <span v-if="fateText">{{ fateText }}命格</span><span v-if="Number.isFinite(card.damage)">威力 {{ card.damage }}</span>
+        </div>
+        <div v-if="presentationOnly && conversion" class="card-print-conversion">视为{{ conversion }}</div>
         <div v-if="exclusiveSkills.length" class="card-exclusive-row" :title="exclusiveSkillText">
           <span v-for="skill in exclusiveSkills" :key="skill" class="card-exclusive-corner">
             {{ skill }}
@@ -248,7 +260,7 @@ function handleClick() {
     </template>
   </div>
 
-  <Teleport :to="stagePortalTarget()" defer>
+  <Teleport v-if="!presentationOnly && !handCard" :to="stagePortalTarget()" defer>
     <div v-if="showDescModal" class="card-desc-modal-overlay" @click="closeDescriptionModal">
       <div class="card-desc-modal" role="dialog" aria-modal="true" :aria-label="`${card.name} 卡面描述`" @click.stop>
         <div class="card-desc-modal-title">{{ card.name }} · 卡面描述</div>
@@ -260,7 +272,7 @@ function handleClick() {
 </template>
 
 <style scoped>
-/* 黑漆卡面 + 银色镀铬细边框；只引用 --bt-* 变量，元素色仅用于徽章外环 */
+/* 哑光铜框和纸质信息条；保留满版插画与元素徽章的位置。 */
 .card-shell {
   --el-ring: var(--bt-chrome-mid);
   border-radius: var(--bt-radius);
@@ -272,7 +284,7 @@ function handleClick() {
   isolation: isolate;
 }
 
-/* 镀铬内框：细亮线 + 内侧暗线 */
+/* 旧铜内框：边缘清楚，不在整张牌上铺发光。 */
 .card-shell::after {
   content: '';
   position: absolute;
@@ -283,45 +295,49 @@ function handleClick() {
   box-shadow:
     inset 0 0 0 1px var(--bt-chrome),
     inset 0 0 0 2px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 2px rgba(233, 237, 243, 0.18);
+    inset 0 1px 0 2px rgba(238, 226, 198, 0.08);
 }
 
 .card-shell.selectable {
   transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease, opacity 180ms ease;
 }
 
-.card-shell.selectable:hover {
+.card-shell.selectable:hover,
+.card-shell.selectable:focus-within {
   transform: translateY(-4px);
   box-shadow:
-    0 0 0 1px var(--bt-chrome-hi),
+    0 0 0 1px var(--bt-active),
     0 0 0 2px rgba(0, 0, 0, 0.7),
     0 12px 20px rgba(0, 0, 0, 0.65);
 }
 
 .card-shell.selected,
-.card-shell.selected:hover {
-  transform: translateY(-12px);
+.card-shell.selected:hover,
+.card-shell.selected:focus-within {
+  transform: translateY(-8px);
   box-shadow:
-    0 0 0 1px var(--bt-select),
-    0 0 0 2px rgba(0, 0, 0, 0.6),
-    0 0 16px 2px var(--bt-select-glow),
-    0 16px 26px rgba(0, 0, 0, 0.7);
+    0 0 0 2px var(--bt-select),
+    0 0 0 3px var(--bt-bg-0),
+    0 10px 18px rgba(0, 0, 0, 0.6);
 }
 
 .card-shell.selected::after {
   box-shadow:
     inset 0 0 0 1px var(--bt-select),
-    inset 0 0 10px var(--bt-select-glow);
+    inset 0 0 0 3px rgba(225, 197, 140, 0.16);
 }
 
 .card-shell:not(.selectable):not(.selected) {
-  opacity: 0.62;
-  filter: saturate(0.7) brightness(0.9);
-}
-
-.card-shell.card-battle-mini:not(.selectable):not(.selected) {
   opacity: 1;
   filter: none;
+}
+
+.card-shell:not(.selectable):not(.selected) .card-art-image {
+  filter: saturate(0.55) brightness(0.9);
+}
+
+.card-shell.card-battle-mini:not(.selectable):not(.selected) .card-art-image {
+  filter: saturate(0.85) contrast(1.05);
 }
 
 .layer {
@@ -350,7 +366,7 @@ function handleClick() {
 .card-art-overlay {
   position: absolute;
   inset: 0;
-  background: radial-gradient(130% 95% at 50% 42%, transparent 52%, rgba(11, 15, 22, 0.55) 100%);
+  background: radial-gradient(130% 95% at 50% 42%, transparent 52%, color-mix(in srgb, var(--sc-ink) 55%, transparent) 100%);
 }
 
 .card-vignette {
@@ -358,16 +374,15 @@ function handleClick() {
   z-index: 2;
   border-radius: inherit;
   background:
-    linear-gradient(180deg, rgba(11, 15, 22, 0.72) 0%, rgba(11, 15, 22, 0) 22%),
-    linear-gradient(0deg, rgba(11, 15, 22, 0.94) 0%, rgba(11, 15, 22, 0.6) 22%, rgba(11, 15, 22, 0) 40%);
+    linear-gradient(180deg, color-mix(in srgb, var(--sc-ink) 72%, transparent) 0%, transparent 22%),
+    linear-gradient(0deg, color-mix(in srgb, var(--sc-ink) 94%, transparent) 0%, color-mix(in srgb, var(--sc-ink) 60%, transparent) 22%, transparent 40%);
 }
 
 .card-gloss {
   inset: 0;
   z-index: 30;
   border-radius: inherit;
-  background: linear-gradient(125deg, rgba(233, 237, 243, 0.12) 0%, rgba(233, 237, 243, 0.03) 22%, transparent 45%);
-  mix-blend-mode: screen;
+  background: linear-gradient(125deg, rgba(221, 207, 170, 0.04), transparent 42%);
 }
 
 /* 顶部：元素徽章 + 名称条 */
@@ -401,8 +416,7 @@ function handleClick() {
   box-shadow:
     0 0 0 1px var(--bt-chrome-hi),
     inset 0 0 0 1.5px var(--el-ring),
-    inset 0 0 6px rgba(0, 0, 0, 0.8),
-    0 0 6px var(--el-ring);
+    inset 0 0 6px rgba(0, 0, 0, 0.8);
 }
 
 .card-title-banner {
@@ -415,7 +429,7 @@ function handleClick() {
   align-items: center;
   padding: 0 6px 0 calc(9% + 4px);
   border-radius: 0 var(--bt-radius-sm) var(--bt-radius-sm) 0;
-  background: linear-gradient(90deg, var(--bt-panel-raised), var(--bt-panel) 70%, rgba(13, 18, 27, 0.6));
+  background: linear-gradient(90deg, var(--bt-panel-raised), var(--bt-panel) 70%, color-mix(in srgb, var(--sc-panel) 85%, transparent));
   box-shadow:
     inset 0 1px 0 var(--bt-hairline-soft),
     inset 0 -1px 0 var(--bt-hairline-soft);
@@ -424,6 +438,7 @@ function handleClick() {
 
 .card-title-text {
   color: var(--bt-text);
+  font-family: var(--font-ui-title);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -476,9 +491,7 @@ function handleClick() {
   font-size: 9.5px;
   font-weight: 800;
   line-height: 1;
-  box-shadow:
-    0 0 0 1px var(--bt-select),
-    0 0 5px var(--bt-select-glow);
+  box-shadow: 0 0 0 1px var(--bt-select);
 }
 
 /* 底部信息条 */
@@ -493,10 +506,10 @@ function handleClick() {
   gap: 2px;
   padding: 3px 4px;
   border-radius: var(--bt-radius-sm);
-  background: var(--bt-panel);
+  background: var(--sc-page);
   box-shadow:
     0 0 0 1px var(--bt-hairline-soft),
-    inset 0 1px 0 rgba(233, 237, 243, 0.06);
+    inset 0 1px 0 rgba(255, 250, 229, 0.3);
   pointer-events: auto;
 }
 
@@ -515,7 +528,7 @@ function handleClick() {
 
 .card-ribbon-text {
   display: block;
-  color: var(--bt-text-sub);
+  color: var(--bt-ink);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -526,21 +539,21 @@ function handleClick() {
 
 .card-ribbon-sep {
   margin: 0 0.2em;
-  color: var(--bt-text-dim);
+  color: #6c6048;
 }
 
 .card-ribbon-arrow {
   margin: 0 0.15em;
-  color: var(--bt-select);
+  color: #70562b;
 }
 
 .card-desc-btn {
   flex-shrink: 0;
   border: 0;
   border-radius: 3px;
-  background: var(--bt-panel-raised);
-  box-shadow: inset 0 0 0 1px var(--bt-hairline);
-  color: var(--bt-chrome-hi);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #897650;
+  color: var(--bt-ink);
   font-weight: 600;
   line-height: 1.15;
   padding: 1px 4px;
@@ -561,8 +574,8 @@ function handleClick() {
 }
 
 .card-desc-btn:hover {
-  color: var(--bt-select);
-  box-shadow: inset 0 0 0 1px var(--bt-select);
+  color: #5d431e;
+  box-shadow: inset 0 0 0 1px #5d431e;
 }
 
 .card-desc-btn:focus-visible {
@@ -584,9 +597,9 @@ function handleClick() {
   max-width: 100%;
   padding: 0 3px;
   border-radius: 999px;
-  background: var(--bt-bg-1);
-  box-shadow: inset 0 0 0 1px var(--bt-hairline);
-  color: var(--bt-chrome);
+  background: rgba(121, 107, 80, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(121, 107, 80, 0.45);
+  color: var(--bt-ink);
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
@@ -594,7 +607,7 @@ function handleClick() {
   text-overflow: ellipsis;
 }
 
-/* 卡背：黑漆 + 镀铬徽记 */
+/* 卡背：暗绿底和压印铜徽记 */
 .card-back-art {
   inset: 0;
   border-radius: inherit;
@@ -608,7 +621,7 @@ function handleClick() {
     inset 0 0 0 1px var(--bt-hairline),
     inset 0 0 0 3px rgba(0, 0, 0, 0.6),
     inset 0 0 0 4px var(--bt-hairline-soft);
-  background: linear-gradient(125deg, rgba(233, 237, 243, 0.08), transparent 40%);
+  background: linear-gradient(125deg, rgba(221, 207, 170, 0.05), transparent 40%);
 }
 
 .card-back-symbol-wrap {
@@ -653,8 +666,8 @@ function handleClick() {
 .card-size-medium .card-fate-seal { font-size: 11px; }
 .card-size-default .card-fate-seal { font-size: 12px; }
 .card-size-small .card-title-text { font-size: 11px; }
-.card-size-medium .card-title-text { font-size: 11px; }
-.card-size-default .card-title-text { font-size: 12px; }
+.card-size-medium .card-title-text { font-size: 12px; }
+.card-size-default .card-title-text { font-size: 13px; }
 
 .card-size-battle-mini .card-ribbon-text { font-size: 9.5px; }
 .card-size-small .card-ribbon-text { font-size: 9.5px; }
@@ -702,8 +715,7 @@ function handleClick() {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(11, 15, 22, 0.72);
-  backdrop-filter: blur(2px);
+  background: var(--sc-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -715,7 +727,7 @@ function handleClick() {
   max-height: min(calc(82 * var(--vh, 1vh)), 760px);
   overflow: hidden;
   border-radius: var(--bt-radius);
-  background: var(--bt-panel-raised);
+  background: var(--bt-paper);
   box-shadow: var(--bt-frame-shadow);
   display: flex;
   flex-direction: column;
@@ -724,14 +736,15 @@ function handleClick() {
 .card-desc-modal-title {
   padding: 10px 12px;
   border-bottom: 1px solid var(--bt-hairline-soft);
-  color: var(--bt-text);
+  color: var(--bt-ink);
+  font-family: var(--font-ui-title);
   font-size: 15px;
   font-weight: 700;
 }
 
 .card-desc-modal-content {
   padding: 12px;
-  color: var(--bt-text-sub);
+  color: var(--bt-ink);
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -772,30 +785,35 @@ function handleClick() {
 
 @media (prefers-reduced-motion: reduce) {
   .card-shell.selectable,
-  .card-desc-btn {
-    transition: none;
+  .card-desc-btn,
+  .card-desc-modal-close {
+    transition: none !important;
   }
 
-  .card-shell.selectable:hover:not(.selected) {
+  .card-shell.selectable:hover:not(.selected),
+  .card-shell.selectable:focus-within:not(.selected),
+  .card-shell.selected,
+  .card-shell.selected:hover,
+  .card-shell.selected:focus-within {
     transform: none;
   }
 }
 
-/* 手机横屏紧凑模式：系别标签、独有技角标太小看不清，隐藏（信息在 title 和描述弹窗里）；
- * 底栏只留放大的 ⓘ 按钮作为「查看描述」入口。 */
+/* Miniature battle/field cards use an icon footer. Hand cards always retain
+ * their unique skill names, independently of physical viewport breakpoints. */
 @container stage (max-height: 620px) {
   .card-size-battle-mini .card-info-ribbon,
   .card-size-small .card-info-ribbon,
   .card-size-medium .card-info-ribbon,
-  .card-size-battle-mini .card-exclusive-row,
-  .card-size-small .card-exclusive-row,
-  .card-size-medium .card-exclusive-row {
+  .card-size-battle-mini:not(.card-hand) .card-exclusive-row,
+  .card-size-small:not(.card-hand) .card-exclusive-row,
+  .card-size-medium:not(.card-hand) .card-exclusive-row {
     display: none;
   }
 
-  .card-size-battle-mini .card-text-panel,
-  .card-size-small .card-text-panel,
-  .card-size-medium .card-text-panel {
+  .card-size-battle-mini:not(.card-hand) .card-text-panel,
+  .card-size-small:not(.card-hand) .card-text-panel,
+  .card-size-medium:not(.card-hand) .card-text-panel {
     /* 扇形手牌里右侧会被下一张压住，ⓘ 靠左 */
     right: auto;
     left: 4%;
@@ -832,5 +850,37 @@ function handleClick() {
     font-size: 14px;
   }
 }
+
+/* Two printed skills each get a full row, including on compact logical stages. */
+.card-hand .card-exclusive-row {
+  display: grid;
+  gap: 1px;
+}
+.card-hand .card-exclusive-corner {
+  border-radius: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  padding: 1px 3px;
+}
+
+.card-public-print {
+  container-type: inline-size;
+}
+.card-shell.card-public-print:not(.selectable):not(.selected) .card-art-image {
+  filter: saturate(.98) contrast(1.03);
+}
+.card-public-print .card-element-medal { width: 18%; top: 4%; }
+.card-public-print .card-title-banner { left: 16%; top: 5%; right: 5%; height: 13%; padding: 0 2% 0 9%; }
+.card-public-print .card-title-banner.has-fate { right: 18%; }
+.card-public-print .card-title-text { font-size: clamp(11px, 11.4cqw, 19px); letter-spacing: .01em; }
+.card-public-print .card-fate-seal { font-size: clamp(9px, 9cqw, 15px); }
+.card-public-print .card-text-panel { pointer-events: none; gap: 2px; padding: 3% 4%; }
+.card-public-print .card-ribbon-text { font-size: clamp(10px, 9.6cqw, 15px); }
+.card-print-values, .card-print-conversion { color: var(--bt-ink); font-size: clamp(9px, 8.7cqw, 14px); line-height: 1.2; }
+.card-print-values { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1px 4px; }
+.card-print-conversion { padding-top: 2px; border-top: 1px solid #89765070; color: #653d24; font-weight: 700; }
+.card-public-print .card-exclusive-row { flex-wrap: wrap; }
+.card-public-print .card-exclusive-corner { font-size: clamp(9px, 8cqw, 13px); }
 </style>
 

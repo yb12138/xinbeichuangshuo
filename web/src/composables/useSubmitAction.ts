@@ -19,8 +19,9 @@ export function useSubmitAction() {
    * 选择不在发送前清空——成功时由随后的 state_update / prompt 清理，被拒绝时由 error 处理恢复。
    */
   function send(fn: () => void) {
-    interruptStore.beginSubmit()
+    if (interruptStore.promptGated || !interruptStore.beginSubmit()) return false
     fn()
+    return true
   }
 
   function submitAction(action: PlayerAction) {
@@ -179,7 +180,9 @@ export function useSubmitAction() {
   }
 
   return {
+    retrySubmission: ws.retryPendingAction,
     disconnect: ws.disconnect,
+    readBattleTurn: ws.readBattleTurn,
     sendChat: ws.sendChat,
     changeCamp: ws.changeCamp,
     changeRole: ws.changeRole,
@@ -187,6 +190,10 @@ export function useSubmitAction() {
     removeBot: ws.removeBot,
     takeoverPlayer: ws.takeoverPlayer,
     startRoom: ws.startRoom,
+    quickStart: ws.quickStart,
+    leaveTutorial: ws.leaveTutorial,
+    continueTutorial: ws.continueTutorial,
+    readyForGame: ws.readyForGame,
     dissolveRoom: ws.dissolveRoom,
     submitAction,
     submitCannotAct,

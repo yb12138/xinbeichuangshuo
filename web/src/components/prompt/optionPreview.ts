@@ -1,6 +1,6 @@
 /**
- * 决策选项的展示信息：从选项文案推断图标与后果预览（如"摸1张牌 → 手牌 4→5"）。
- * 只做文案层面的推断，不改变选项本身；推断不出时只显示标题。
+ * 决策选项只从原文选取标题、图标与说明，不推算最终手牌或结算数值。
+ * 摸牌替换、后续支付与牌库不足等均需等待引擎结果。
  */
 export interface OptionPreview {
   title: string
@@ -19,7 +19,7 @@ function split(label: string): { title: string; rest: string } {
   return { title: label, rest: '' }
 }
 
-export function optionPreview(label: string, hint: string | undefined, handCount: number | null): OptionPreview {
+export function optionPreview(label: string, hint: string | undefined, _handCount: number | null): OptionPreview {
   const text = String(label || '').trim()
   const { title, rest } = split(text)
   let desc = String(hint || '').trim() || rest
@@ -31,11 +31,11 @@ export function optionPreview(label: string, hint: string | undefined, handCount
   if (draw) {
     glyph = 'cards'
     tone = 'gain'
-    if (!desc && handCount !== null) desc = `手牌 ${handCount} → ${handCount + Number(draw[1])}`
+    if (!desc) desc = '实际摸牌待结算'
   } else if (discard) {
     glyph = 'trash'
     tone = 'loss'
-    if (!desc && handCount !== null) desc = `手牌 ${handCount} → ${Math.max(0, handCount - Number(discard[1]))}`
+    if (!desc) desc = '按提示选弃，实际结果以结算为准'
   } else if (/治疗/.test(text)) {
     glyph = 'twin-heart'
     tone = 'gain'

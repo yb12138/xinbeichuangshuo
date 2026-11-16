@@ -1,0 +1,342 @@
+{
+  "role_id": "crimson_knight",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "crk_bloody_prayer",
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "没有宝石/水晶费；X治疗与后续自伤在最终合法分配才发生，之前返回不支付。自伤必须保留其可治疗白名单标记。"
+      },
+      "flow": [
+        "鲜血骑士启动确认后进入 X→队友数→逐个队友→可选双人分配的 PromptFlow；X从1到本人当前治疗。",
+        "选1名队友时全部X给该人；选2名必须X≥2，两人不能重复，数字分配总和恰好X且每人至少1。",
+        "到最终提交才扣本人X治疗，按玩家顺序给队友治疗，然后排入本人X法术伤害（AllowCrimsonFaithHeal=true），血印+1上限3。",
+        "处理自伤的治疗抵御/摸牌/爆牌后恢复启动后续。代码实际先写队友治疗和血印再结算自伤，表现不能按文案倒放。"
+      ],
+      "branches": [
+        "单队友跳过数字分配；双人每项min=1且sum=X。",
+        "crk_bloody_prayer_pick 为注册兼容项，当前流程用x/count/target/split。"
+      ],
+      "choice_types": [
+        "crk_bloody_prayer_ally_count",
+        "crk_bloody_prayer_pick",
+        "crk_bloody_prayer_split",
+        "crk_bloody_prayer_target",
+        "crk_bloody_prayer_x"
+      ],
+      "payment_and_cancel": "没有宝石/水晶费；X治疗与后续自伤在最终合法分配才发生，之前返回不支付。自伤必须保留其可治疗白名单标记。",
+      "cancel_policy": {
+        "deny": "最终提交后的治疗、自伤和血印不能撤销。",
+        "abort": "X步和split步显式 abort，终止当前祷言且未付X治疗。",
+        "decline": "启动确认可跳过；数字0不是合法X。",
+        "back": "count/target步显式 back，返回上一步保留流程选择。"
+      },
+      "visibility": "X、队友与最终分配/血印/自伤公开；任何自伤摸到的牌只本人可见；他人只见等待分配而非可编辑参数。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1309
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 65
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/choices.go",
+          "line": 299
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/choices.go",
+          "line": 337
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crimson_knight_bloody_prayer_regression_test.go",
+        "internal/engine/player/crimson_knight/crk_hom_skill_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "crk_calm_mind",
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "确认执行时手动扣1水晶（宝石可替代），不由框架重复扣。退出热血和追加行动一起生效。"
+      },
+      "flow": [
+        "本人主动攻击或法术行动结束且处于热血形态、能支付1水晶类资源时给可选响应。",
+        "确认后 handler 手动消费1水晶类资源，退出热血形态。",
+        "立即追加1个 Any 额外行动（当前代码可选攻击或法术），回行动结束的额外行动调度；不自动重复刚才行动。"
+      ],
+      "branches": [
+        "以 AppendExtraAction 的 Any 为准，不能根据中文描述锁为上一行动类型。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "确认执行时手动扣1水晶（宝石可替代），不由框架重复扣。退出热血和追加行动一起生效。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "形态退出、实际能量变化和额外行动公开；后续行动的未提交牌仍私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1336
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 139
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 155
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crk_hom_skill_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "crk_crimson_cross",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1,
+          "cost_discards": 2,
+          "discard_type": "Magic"
+        },
+        "runtime": "2法术牌先由技能代价框架消费，1血印在 Execute 扣；不在自伤抵消后返血印或返牌。"
+      },
+      "flow": [
+        "鲜血骑士主动提交腥红十字，框架先校验并公开弃2张法术牌，目标沿主动提交继承。",
+        "handler 立即消耗1血印；排入本人4法术伤害（AllowCrimsonFaithHeal=true），再排入目标3法术伤害。",
+        "两段各自走治疗抵御、实际摸牌和爆牌，保持本人先于目标的队列顺序，然后恢复法术行动收尾。"
+      ],
+      "branches": [
+        "自伤可用治疗的白名单不能遗漏；目标如果也是本人仍为两个有顺序的伤害记录。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "2法术牌先由技能代价框架消费，1血印在 Execute 扣；不在自伤抵消后返血印或返牌。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "代价牌尚未执行的通用选择可取消；已公开弃牌/扣血印后无角色专属回滚。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "代价候选只本人见；选中2法术牌公开，血印消耗和两段结算分别公开，摸到的新牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1346
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 177
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 193
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/timing_hooks.go",
+          "line": 14
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crimson_knight_killing_feast_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "crk_crimson_faith",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无费用，也没有主动确认；“自伤”本身不足以放行，必须有引擎白名单标记。"
+      },
+      "flow": [
+        "初始化鲜血骑士最大治疗为4；每次该角色将使用治疗抵御伤害前，实际 healResist hook 检查 PendingDamage。",
+        "只有来源等于受害者本人且 AllowCrimsonFaithHeal=true 的特定自伤，才允许正常治疗抵御。",
+        "其他伤害禁用治疗并给真实禁止原因；仍继续伤害修正、实际摸牌和必要爆牌。"
+      ],
+      "branches": [
+        "祷言、十字、杀戮盛宴各自写 AllowCrimsonFaithHeal；泛用自伤不自动视为可抵御。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无费用，也没有主动确认；“自伤”本身不足以放行，必须有引擎白名单标记。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "治疗上限与本次是否可治疗公开；个人治疗选择或私有新牌只按当前目标视图下发。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1302
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/module.go",
+          "line": 51
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/timing_hooks.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/timing_hooks.go",
+          "line": 27
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "crk_crimson_pact",
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无额外能量或弃牌代价；跳过不产生治疗，确认后不可撤销该储量变化。"
+      },
+      "flow": [
+        "鲜血骑士本人主动攻击宣告①且本回合未发动时给可选响应；应战攻击排除。",
+        "确认后增加本人1治疗，通用响应框架记本回合次数。",
+        "恢复原攻击宣告后续，原攻击牌与目标不变；此治疗可在稍后允许的伤害窗口使用。"
+      ],
+      "branches": [
+        "每回合限定由统一 UsedSkillCounts 管理，不等于每次攻击都能发动。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "无额外能量或弃牌代价；跳过不产生治疗，确认后不可撤销该储量变化。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "攻击已公开；是否发动及实际治疗变化公开，不公开任何未出的手牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1291
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 29
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 42
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "crk_hot_blood",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "自动触发，无费用/选项。结束治疗只在当时仍处于热血时发生；戒骄戒躁提前退出后不再按热血重复加。"
+      },
+      "flow": [
+        "鲜血骑士作为伤害受害者，实际因伤害爆牌造成正数士气损失后，若未处于热血则自动进入热血形态。",
+        "热血期间，属于伤害相关的士气损失由 MoraleLossModifier 调为0；并非所有非伤害来源的阵营士气变化都免疫。",
+        "本人回合结束的 PreExtra hook 若仍热血，退出形态并增加2治疗，再交回真实额外行动/终止回合调度。"
+      ],
+      "branches": [
+        "以实际正数伤害来源士气损失触发进入，不是每次摸伤害牌都自动进入。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "自动触发，无费用/选项。结束治疗只在当时仍处于热血时发生；戒骄戒躁提前退出后不再按热血重复加。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "受害者、实际士气损失、进出形态和治疗变化公开；爆牌候选及新手牌仍只受害者可见。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1329
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/timing_hooks.go",
+          "line": 52
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/timing_hooks.go",
+          "line": 35
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/module.go",
+          "line": 26
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crimson_knight_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "crk_killing_feast",
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "确认执行时消耗1血印，攻击+2与自伤入队立即成立；没有独立法术牌代价。"
+      },
+      "flow": [
+        "鲜血骑士本人主动攻击命中③且血印>0时可选响应，应战命中排除。",
+        "确认后扣1血印，将原待结算攻击伤害值+2。",
+        "在伤害队列最前插入本人4法术自伤并允许猩红信仰治疗抵御；先完成该自伤与其插入响应。",
+        "再恢复原命中攻击伤害，按已增加的数值正常结算，不在自伤之后重新询问命中/应战。"
+      ],
+      "branches": [
+        "自伤在原攻击伤害前插队；即使自伤引发爆牌，也不重放前面的攻击宣告。"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "确认执行时消耗1血印，攻击+2与自伤入队立即成立；没有独立法术牌代价。",
+      "cancel_policy": {
+        "deny": "确认并执行后不回滚原攻击或已支付代价。",
+        "abort": "没有本技能独立中途终止步骤。",
+        "decline": "通用响应技能确认可跳过，恢复原攻击/伤害/行动结束窗口。",
+        "back": "没有返回原攻击选牌/选人的路径。"
+      },
+      "visibility": "消耗血印、原攻击修正和自伤分别公开；治疗提交和摸牌按各目标私有边界处理。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1318
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 96
+        },
+        {
+          "file": "internal/engine/player/crimson_knight/skill_handlers.go",
+          "line": 115
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_knight/crimson_knight_killing_feast_regression_test.go"
+      ]
+    }
+  ]
+}

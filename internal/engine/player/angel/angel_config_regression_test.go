@@ -286,7 +286,8 @@ func TestGodProtection_DoesNotTriggerOnNonMagicMoraleLoss(t *testing.T) {
 }
 
 func TestAngelBond_AfterShieldDoesNotReopenActionSelection(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
 	if err := game.AddPlayer("p1", "Angel", "angel", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -327,11 +328,12 @@ func TestAngelBond_AfterShieldDoesNotReopenActionSelection(t *testing.T) {
 	if err := game.HandleAction(model.PlayerAction{
 		PlayerID:   "p1",
 		Type:       model.CmdSelect,
-		Selections: []int{0},
+		Selections: []int{testutils.ChoiceIndexForTarget(t, ctxData, "p1")},
 	}); err != nil {
 		t.Fatalf("resolve angel bond choice failed: %v", err)
 	}
 
+	testutils.RequireSingleSkillTargetConfirmation(t, observer, "angel_bond", "p1")
 	if got := p1.TurnState.LastActionType; got != "" {
 		t.Fatalf("expected action-end catchup consumed last action, got %q", got)
 	}

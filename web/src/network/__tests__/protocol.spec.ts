@@ -14,6 +14,10 @@ describe('protocol boundary helpers', () => {
       'change_camp',
       'change_role',
       'start',
+      'quick_start',
+      'tutorial_continue',
+      'tutorial',
+      'ready',
     ])
     expect(PLAYER_ACTION_TYPES).toContain('Select')
     expect(PLAYER_ACTION_TYPES).toContain('Respond')

@@ -45,10 +45,32 @@ func (r *Room) sendTimelineReplayToClient(client *Client) {
 }
 
 func (r *Room) sendRequireActionToClient(client *Client, prompt *model.Prompt) {
+	if r.tutorial != nil && (r.tutorial.checkpoint != 0 || r.tutorial.completed) {
+		return
+	}
 	if prompt == nil {
 		return
 	}
-	r.sendToClient(client, CmdRequireAction, prompting.BuildRequireActionPayload(prompt))
+	cp := prompting.ClonePrompt(prompt)
+	if r.activePrompt != nil && r.activePrompt.PlayerID == prompt.PlayerID {
+		cp.PromptID = r.activePrompt.PromptID
+		cp.MatchID = r.activePrompt.MatchID
+		cp.AfterEventID = r.activePrompt.AfterEventID
+		cp.ActionID = r.activePrompt.ActionID
+		cp.CombatID = r.activePrompt.CombatID
+		cp.CauseID = r.activePrompt.CauseID
+	}
+	payload := prompting.BuildRequireActionPayload(cp)
+	if client.PlayerID != prompt.PlayerID {
+		payload = RequireActionPayload{MatchID: cp.MatchID, PromptID: cp.PromptID, AfterEventID: cp.AfterEventID, Waiting: true, TargetUserID: cp.PlayerID, InterruptType: "WaitChoice", Msg: "等待玩家完成决策"}
+	}
+	if play := cp.AwaitedPlay; play != nil && cp.ActionID != "" && play.SourceID != "" && play.TargetID != "" {
+		payload.ResponseActionID = cp.ActionID
+		payload.ResponseSourceID = play.SourceID
+		payload.ResponseTargetID = play.TargetID
+		payload.ResponseKind = play.Kind
+	}
+	r.sendToClient(client, CmdRequireAction, payload)
 }
 
 func (r *Room) broadcastHumans(cmd WSCommand, data interface{}) {

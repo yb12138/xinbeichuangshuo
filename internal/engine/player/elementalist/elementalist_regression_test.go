@@ -31,7 +31,8 @@ func elementalistExclusiveCard(owner *model.Player, skillTitle string, element m
 }
 
 func TestElementalistFreeze_StepByStepTargetSelection(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
 	if err := game.AddPlayer("p1", "Elem", "elementalist", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -87,15 +88,15 @@ func TestElementalistFreeze_StepByStepTargetSelection(t *testing.T) {
 		t.Fatalf("expected heal target hint in message, got: %s", prompt.Message)
 	}
 
-	// 选择治疗目标（p1 自己）
+	// 选择同一个角色作为伤害与治疗目标
 	testutils.MustHandleAction(t, game, model.PlayerAction{
 		PlayerID:   "p1",
 		Type:       model.CmdSelect,
-		Selections: []int{0}, // p1 是第一个选项
+		Selections: []int{1}, // p2 receives both effects
 	})
 
-	// 验证效果：p1 治疗+1
-	if got := p1.Heal; got != 1 {
+	testutils.RequireSingleSkillTargetConfirmation(t, observer, "elementalist_freeze", "p2")
+	if got := p2.Heal; got != 1 {
 		t.Fatalf("expected freeze heal target gain 1 heal, got %d", got)
 	}
 }

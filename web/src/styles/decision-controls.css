@@ -1,20 +1,19 @@
 /*
  * 决策面板按钮组件（规范图：outimage/决策面板按钮组件规范图.png）。
- * 六类控件共用一套语言：深色玻璃底 + 细金属描边；悬停上浮并带色调外发光；
- * 选中 = 金色描边发光；禁用 = 灰化 + 写明原因。各渲染器只挂这些类，不再各写一套。
+ * 控件使用靛蓝底板、灰紫细边和香槟金高光。主操作使用浅底深字，危险操作保留红色。
  */
 :root {
-  --dc-gold: #f0c35a;
-  --dc-gold-hi: #ffe7a6;
-  --dc-gold-glow: rgba(240, 195, 90, 0.5);
-  --dc-silver: #b9c1cd;
-  --dc-silver-hi: #e9edf3;
-  --dc-glass: linear-gradient(180deg, rgba(22, 30, 46, 0.92), rgba(9, 13, 22, 0.95));
-  --dc-disabled: #5b6372;
-  --dc-tone-take: #e2525e;
-  --dc-tone-counter: #8f7cff;
-  --dc-tone-defend: #f0c35a;
-  --dc-tone-neutral: #9fd4ff;
+  --dc-gold: var(--sc-gold);
+  --dc-gold-hi: var(--bt-chrome-hi);
+  --dc-gold-glow: var(--bt-active-glow);
+  --dc-silver: var(--sc-brass);
+  --dc-silver-hi: var(--sc-paper);
+  --dc-glass: var(--sc-control);
+  --dc-disabled: var(--bt-text-dim);
+  --dc-tone-take: var(--bt-danger);
+  --dc-tone-counter: var(--bt-violet);
+  --dc-tone-defend: var(--sc-gold);
+  --dc-tone-neutral: var(--sc-brass);
   --dc-el-fire: #ff6a3d;
   --dc-el-water: #4fb0ff;
   --dc-el-wind: #4fd39a;
@@ -24,10 +23,9 @@
   --dc-el-dark: #a07ce0;
 }
 
-/* ================= ① 底部操作：胶囊 ================= */
+/* 确认、取消和危险操作 */
 .dc-pill {
-  --dc-pill-edge: var(--dc-silver);
-  --dc-pill-glow: rgba(185, 193, 205, 0.35);
+  --dc-pill-edge: var(--sc-line);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -35,54 +33,48 @@
   min-width: 96px;
   height: 34px;
   padding: 0 24px;
-  border: 0;
-  border-radius: 999px;
+  border: 1px solid var(--dc-pill-edge);
+  border-radius: var(--sc-radius);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  color: var(--dc-silver-hi);
-  background: linear-gradient(180deg, rgba(20, 30, 50, 0.95), rgba(8, 12, 22, 0.98));
+  color: var(--sc-paper);
+  background: var(--sc-control);
   box-shadow:
-    inset 0 0 0 1px var(--dc-pill-edge),
-    inset 0 0 0 3px rgba(4, 8, 14, 0.9),
-    inset 0 0 0 4px color-mix(in srgb, var(--dc-pill-edge) 35%, transparent),
-    0 4px 10px rgba(0, 0, 0, 0.45);
-  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    inset 0 1px 0 rgb(255 255 255 / 6%), 0 2px 4px rgb(0 0 0 / 25%);
+  transition: background-color 140ms ease, border-color 140ms ease, filter 140ms ease;
 }
 .dc-pill--gold {
   --dc-pill-edge: var(--dc-gold);
-  --dc-pill-glow: var(--dc-gold-glow);
-  color: var(--dc-gold-hi);
-  background: linear-gradient(180deg, rgba(92, 64, 22, 0.95), rgba(40, 26, 8, 0.98));
-  text-shadow: 0 0 6px rgba(240, 195, 90, 0.45);
+  color: var(--sc-on-primary);
+  background: var(--sc-primary);
+  text-shadow: none;
 }
 .dc-pill--danger {
-  --dc-pill-edge: var(--dc-tone-take);
-  --dc-pill-glow: rgba(226, 82, 94, 0.45);
-  color: #ffd9dc;
-  background: linear-gradient(180deg, rgba(90, 20, 28, 0.95), rgba(36, 8, 12, 0.98));
+  --dc-pill-edge: color-mix(in srgb, var(--bt-danger) 65%, var(--bt-bg-0));
+  color: var(--sc-paper);
+  background: color-mix(in srgb, var(--bt-red) 48%, var(--bt-bg-0));
 }
 .dc-pill:hover:not(:disabled) {
-  transform: translateY(-1px);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--dc-pill-edge) 70%, #fff),
-    inset 0 0 0 3px rgba(4, 8, 14, 0.9),
-    inset 0 0 0 4px color-mix(in srgb, var(--dc-pill-edge) 55%, transparent),
-    0 0 14px var(--dc-pill-glow),
-    0 6px 14px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgb(255 255 255 / 12%);
+  border-color: var(--sc-focus);
+  filter: brightness(1.08);
 }
 .dc-pill:active:not(:disabled) {
-  transform: translateY(0) scale(0.97);
+  transform: translateY(1px);
 }
 .dc-pill:disabled {
   cursor: not-allowed;
-  color: var(--dc-disabled);
+  color: var(--sc-muted);
   text-shadow: none;
-  background: linear-gradient(180deg, rgba(26, 30, 38, 0.9), rgba(14, 16, 22, 0.95));
-  box-shadow: inset 0 0 0 1px rgba(91, 99, 114, 0.6), inset 0 0 0 3px rgba(4, 8, 14, 0.9);
+  background: var(--sc-ink);
+  box-shadow: none;
+  --dc-pill-edge: var(--bt-hairline-soft);
+  opacity: .65;
 }
 .dc-pill:focus-visible,
 .dc-tile:focus-visible,
@@ -129,18 +121,14 @@
   max-width: 168px;
   padding: 14px 10px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--sc-radius);
   color: var(--bt-text, #e8ecf4);
   text-align: center;
   cursor: pointer;
   background:
-    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--dc-tone) 26%, transparent), transparent 70%),
-    var(--dc-glass);
+    linear-gradient(180deg, color-mix(in srgb, var(--dc-tone) 9%, var(--bt-panel-raised)), var(--bt-panel));
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--dc-tone) 75%, transparent),
-    inset 0 0 0 3px rgba(4, 8, 14, 0.85),
-    inset 0 0 0 4px color-mix(in srgb, var(--dc-tone) 25%, transparent),
-    0 6px 14px rgba(0, 0, 0, 0.45);
+    inset 0 0 0 1px color-mix(in srgb, var(--dc-tone) 65%, var(--bt-bg-0)), 0 2px 5px rgb(0 0 0 / 24%);
   transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
 }
 /* 竖向卡（响应攻击）：更高，标题与后果分层 */
@@ -160,13 +148,9 @@
 .dc-tile--loss { --dc-tone: #b48bff; }
 
 .dc-tile:hover:not(:disabled) {
-  transform: translateY(-3px);
+  transform: translateY(-1px);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--dc-tone) 90%, #fff),
-    inset 0 0 0 3px rgba(4, 8, 14, 0.85),
-    inset 0 0 0 4px color-mix(in srgb, var(--dc-tone) 45%, transparent),
-    0 0 18px color-mix(in srgb, var(--dc-tone) 45%, transparent),
-    0 10px 18px rgba(0, 0, 0, 0.5);
+    inset 0 0 0 1px var(--bt-select), 0 2px 5px rgb(0 0 0 / 24%);
 }
 .dc-tile:active:not(:disabled) {
   transform: translateY(-1px) scale(0.98);
@@ -174,14 +158,9 @@
 .dc-tile--picked,
 .dc-tile--picked:hover:not(:disabled) {
   background:
-    radial-gradient(120% 70% at 50% 0%, rgba(240, 195, 90, 0.28), transparent 70%),
-    var(--dc-glass);
+    color-mix(in srgb, var(--dc-gold) 16%, var(--bt-panel));
   box-shadow:
-    inset 0 0 0 1.5px var(--dc-gold),
-    inset 0 0 0 3px rgba(4, 8, 14, 0.85),
-    inset 0 0 0 4px rgba(240, 195, 90, 0.4),
-    0 0 20px var(--dc-gold-glow),
-    0 10px 18px rgba(0, 0, 0, 0.5);
+    inset 0 0 0 2px var(--dc-gold);
 }
 .dc-tile:disabled {
   --dc-tone: var(--dc-disabled);
@@ -216,7 +195,7 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: 1.2;
-  color: #fff;
+  color: var(--sc-paper);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 .dc-tile:disabled .dc-tile__title {
@@ -343,12 +322,9 @@
 }
 .dc-num--picked::before,
 .dc-num--picked:hover:not(:disabled)::before {
-  background: radial-gradient(circle, rgba(240, 195, 90, 0.24), rgba(9, 13, 22, 0.95) 70%);
+  background: color-mix(in srgb, var(--dc-gold) 17%, var(--bt-bg-0));
   box-shadow:
-    inset 0 0 0 1.5px var(--dc-gold),
-    inset 0 0 0 3px rgba(4, 8, 14, 0.9),
-    inset 0 0 0 4px rgba(240, 195, 90, 0.45),
-    0 0 16px var(--dc-gold-glow);
+    inset 0 0 0 2px var(--dc-gold);
 }
 .dc-num:disabled {
   cursor: not-allowed;
@@ -365,8 +341,8 @@
   gap: 8px;
   margin-top: 10px;
   padding: 8px 14px;
-  border-radius: 8px;
-  background: rgba(9, 14, 26, 0.75);
+  border-radius: var(--sc-radius);
+  background: var(--sc-ink);
   box-shadow: inset 0 0 0 1px var(--bt-hairline-soft, rgba(185, 193, 205, 0.22));
   font-size: 13px;
   line-height: 1.5;
@@ -537,7 +513,7 @@
   gap: 6px;
   padding: 12px 6px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius);
   color: #fff;
   cursor: pointer;
   background:
@@ -604,12 +580,12 @@
 .dc-banner {
   margin: 0 0 12px;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--sc-radius);
   text-align: center;
   font-size: 13px;
   font-weight: 700;
   color: var(--bt-text, #e8ecf4);
-  background: rgba(9, 14, 26, 0.75);
+  background: var(--sc-ink);
   box-shadow: inset 0 0 0 1px var(--bt-hairline-soft, rgba(185, 193, 205, 0.22));
 }
 
@@ -628,4 +604,52 @@
   .dc-el:hover:not(:disabled) {
     transform: none;
   }
+}
+
+/* Stand-alone and docked decision renderers share these materials. */
+.overlay-panel {
+  background: var(--sc-surface);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-line);
+  box-shadow: var(--sc-frame-shadow);
+  color: var(--sc-paper);
+}
+.overlay-panel-header {
+  background: var(--sc-raised);
+  border-bottom: 1px solid var(--bt-hairline-soft);
+}
+.overlay-panel-header h2 {
+  color: var(--sc-paper);
+  font-family: var(--sc-font-title);
+}
+.overlay-panel-body {
+  background: var(--sc-panel);
+}
+.overlay-panel-item {
+  background: var(--sc-control);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  box-shadow: none;
+  color: var(--sc-paper);
+}
+.overlay-panel-item:hover:not(:disabled) {
+  border-color: var(--sc-gold);
+  background: var(--sc-raised);
+  box-shadow: none;
+}
+.overlay-panel-item-title {
+  color: var(--sc-gold);
+}
+.overlay-panel-item-desc {
+  color: var(--sc-muted);
+}
+.overlay-panel-item-cost {
+  color: var(--sc-muted);
+}
+.overlay-panel-footer {
+  background: var(--sc-ink);
+  border-top: 1px solid var(--bt-hairline-soft);
+}
+.overlay-panel-context {
+  color: var(--sc-gold);
 }

@@ -24,11 +24,11 @@ export function buildClientActionRequest(
   }
 
   if (action.selections?.length) {
-    request.option_indexes = action.selections
+    request.option_indexes = [...action.selections]
   }
 
   if (action.extra_args?.length) {
-    request.extra_args = action.extra_args
+    request.extra_args = [...action.extra_args]
   }
 
   return request

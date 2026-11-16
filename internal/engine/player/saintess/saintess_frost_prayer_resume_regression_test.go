@@ -10,7 +10,8 @@ import (
 )
 
 func TestSaintessFrostPrayer_DefendChoiceDoesNotReopenActionSelection(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
 	if err := game.AddPlayer("p1", "Attacker", "berserker", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +60,7 @@ func TestSaintessFrostPrayer_DefendChoiceDoesNotReopenActionSelection(t *testing
 		Selections: []int{targetSelection},
 	})
 
+	testutils.RequireSingleSkillTargetConfirmation(t, observer, "frost_prayer", "p2")
 	if len(p1.Hand) != 1 {
 		t.Fatalf("expected attacker to keep one unplayed card after first action, got %d", len(p1.Hand))
 	}

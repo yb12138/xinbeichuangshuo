@@ -15,36 +15,43 @@ type EventMeta struct {
 }
 
 type Payload struct {
-	Type       string
-	Message    string
-	PlayerID   string
-	PlayerName string
-	SourceID   string
-	SourceName string
-	TargetID   string
-	TargetName string
-	AttackerID string
-	ActionType string
-	SkillID    string
-	SkillName  string
-	EffectText string
-	Summary    string
-	TargetIDs  []string
-	Cards      []model.Card
-	Hidden     bool
-	Damage     int
-	DamageType string
-	Kind       string
-	Phase      string
-	DrawCount  int
-	Reason     string
-	Deltas     []protocol.TimelineDelta
-	Trace      *model.NarrativeTracePayload
-	Cause      *model.Cause
+	EffectiveCard *model.Card
+	GroupTargets  bool
+	Settlement    *model.SettlementResult
+	GameResult    *model.GameResult
+	Type          string
+	Message       string
+	PlayerID      string
+	PlayerName    string
+	SourceID      string
+	SourceName    string
+	TargetID      string
+	TargetName    string
+	AttackerID    string
+	ActionType    string
+	SkillID       string
+	SkillName     string
+	EffectText    string
+	Summary       string
+	TargetIDs     []string
+	Cards         []model.Card
+	Hidden        bool
+	Damage        int
+	DamageType    string
+	Kind          string
+	Phase         string
+	DrawCount     int
+	Reason        string
+	Deltas        []protocol.TimelineDelta
+	Trace         *model.NarrativeTracePayload
+	Cause         *model.Cause
 }
 
 func BuildEvent(meta EventMeta, payload Payload) protocol.TimelineEvent {
 	event := protocol.TimelineEvent{
+		EffectiveCard: payload.EffectiveCard,
+		GroupTargets:  payload.GroupTargets,
+		Settlement:    payload.Settlement, GameResult: payload.GameResult,
 		EventID:            meta.EventID,
 		TurnID:             meta.TurnID,
 		TurnStage:          meta.TurnStage,
@@ -90,6 +97,16 @@ func BuildEvent(meta EventMeta, payload Payload) protocol.TimelineEvent {
 	if actor := firstNonEmptyString(payload.PlayerID, payload.SourceID, payload.AttackerID); actor != "" {
 		event.ActorUserID = actor
 	}
+	if event.GameResult != nil {
+		result := *event.GameResult
+		result.EventID = event.EventID
+		result.ActionID = event.ActionID
+		result.CombatID = event.CombatID
+		if event.Cause != nil {
+			result.CauseID = event.Cause.ID
+		}
+		event.GameResult = &result
+	}
 	if actorName := firstNonEmptyString(payload.PlayerName, payload.SourceName); actorName != "" {
 		event.ActorName = actorName
 	}
@@ -100,6 +117,15 @@ func BuildEvent(meta EventMeta, payload Payload) protocol.TimelineEvent {
 	}
 	if payload.TargetName != "" {
 		event.TargetName = payload.TargetName
+	}
+	if payload.Hidden {
+		event.CardCount = len(payload.Cards)
+		event.EffectiveCard = nil
+		event.Cards = nil
+		event.CardIDs = nil
+	}
+	if payload.Settlement != nil {
+		event.GameplayType = "settlement"
 	}
 	event.Deltas = buildTimelineDeltas(payload)
 	applyDefaultNarrativeFields(&event, payload)

@@ -1481,3 +1481,44 @@ func TestMagicBowMultiShot_ChargeOptionIDMatchesHandler(t *testing.T) {
 		t.Fatalf("expected fire charge kept, got %d", got)
 	}
 }
+
+func TestMagicBowMultiShot_ActualAttackPaysWindAndHitsAlternateOpponent(t *testing.T) {
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
+	if err := game.AddPlayer("p1", "MagicBow", "magic_bow", model.RedCamp); err != nil {
+		t.Fatal(err)
+	}
+	if err := game.AddPlayer("p2", "EnemyA", "sealer", model.BlueCamp); err != nil {
+		t.Fatal(err)
+	}
+	if err := game.AddPlayer("p3", "EnemyB", "archer", model.BlueCamp); err != nil {
+		t.Fatal(err)
+	}
+	p := game.State.Players["p1"]
+	p.IsActive, p.TurnState = true, model.NewPlayerTurnState()
+	p.Hand = []model.Card{magicBowTestCard("attack", "火焰斩", model.CardTypeAttack, model.ElementFire)}
+	giveMagicBowCharges(p, model.ElementWind)
+	for i := 0; i < 6; i++ {
+		game.State.Deck = append(game.State.Deck, magicBowTestCard(strconv.Itoa(i), "地裂斩", model.CardTypeAttack, model.ElementEarth))
+	}
+	game.State.TurnStage = model.TurnStageActionExecution
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: p.ID, Type: model.CmdAttack, CardID: "attack", TargetID: "p2"})
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p2", Type: model.CmdRespond, ExtraArgs: []string{"take"}})
+	testutils.ChooseResponseSkillByID(t, game, p.ID, "mb_multi_shot")
+	chooseMagicBowChoice(t, game, p.ID, "mb_multi_shot_charge", 0)
+	if targets := pendingChoiceTargetIDs(game.State.PendingInterrupt); len(targets) != 1 || targets[0] != "p3" {
+		t.Fatalf("expected alternate opponent p3, got %v", targets)
+	}
+	chooseMagicBowChoice(t, game, p.ID, "mb_multi_shot_target", 0)
+	if magicbowplayer.ChargeCount(p, model.ElementWind) != 0 {
+		t.Fatal("selected wind charge was not consumed")
+	}
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p3", Type: model.CmdRespond, ExtraArgs: []string{"take"}})
+	for _, event := range observer.Events {
+		if d := event.DamageDealt; d != nil && d.SourceID == p.ID && d.TargetID == "p3" && d.Damage == 1 {
+			testutils.RequireSingleSkillActivation(t, observer, "mb_multi_shot", p.ID)
+			return
+		}
+	}
+	t.Fatalf("missing one point from the dark virtual attack, prompt=%+v", game.GetCurrentPrompt())
+}

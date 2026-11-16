@@ -30,6 +30,11 @@ func (h *FighterPsiFieldHandler) CanUse(ctx *model.Context) bool {
 	return ctx.DamageTakenPhase() && *ctx.EventCtx.DamageVal > 4
 }
 
+// The field limits the bearer's incoming damage; the combat context's target is the damage source.
+func (h *FighterPsiFieldHandler) PublicActivationTargets(ctx *model.Context) []string {
+	return []string{ctx.User.ID}
+}
+
 func (h *FighterPsiFieldHandler) Execute(ctx *model.Context) error {
 	if ctx == nil || ctx.EventCtx == nil || ctx.EventCtx.DamageVal == nil || ctx.User == nil || ctx.Game == nil {
 		return nil

@@ -9,9 +9,9 @@ test.describe('fighter burst crash protocol harness', () => {
     await protocolHarness.bootGame(burstCrashScenario({ qi: 2 }));
 
     await protocolHarness.pushServerMessage(burstCrashConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -24,9 +24,9 @@ test.describe('fighter burst crash protocol harness', () => {
     await protocolHarness.bootGame(burstCrashScenario({ qi: 3 }));
 
     await protocolHarness.pushServerMessage(burstCrashConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('prompt-option-skip')
       .click();
     await protocolHarness.expectSubmitAction({

@@ -137,6 +137,9 @@ func TestNarrativeTrace_CounterResponseUsesResponderAndBounceTarget(t *testing.T
 	if len(cardEvents) < 2 || cardEvents[1].Narrative == nil {
 		t.Fatalf("expected counter card narrative trace, got %+v", cardEvents)
 	}
+	if cardEvents[0].CardRevealed.TargetID != "p2" || cardEvents[1].CardRevealed.TargetID != "p3" {
+		t.Fatalf("attack and counter reveals must identify their chosen recipients: %+v, %+v", cardEvents[0].CardRevealed, cardEvents[1].CardRevealed)
+	}
 	if cardEvents[1].CardRevealed.PlayerID != "p2" || cardEvents[1].Narrative.CardRole != "counter" {
 		t.Fatalf("expected counter card from responder p2, got event=%+v trace=%+v", cardEvents[1].CardRevealed, cardEvents[1].Narrative)
 	}

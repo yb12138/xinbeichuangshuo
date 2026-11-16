@@ -1,0 +1,375 @@
+{
+  "role_id": "magic_lancer",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "ml_black_spear",
+      "flow": [
+        "幻影形态主动攻击手牌1或2的目标命中后可选",
+        "选择可支付的X蓝水晶量；不发动仍继续原攻击",
+        "确认付款后当前攻击伤害增加X+2",
+        "恢复本笔伤害队列，不重复命中奖励"
+      ],
+      "choice_types": [
+        "ml_black_spear_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1831
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/module.go",
+          "line": 77
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/skill_handlers.go",
+          "line": 77
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_lancer/magic_lancer_regression_test.go",
+        "internal/server/stateview/helpers_test.go"
+      ],
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ml_black_spear_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ml_dark_barrier",
+      "flow": [
+        "承受伤害时进入直接多选牌步骤",
+        "选择的牌整体须可视为全法术或全雷系，不可混成两组",
+        "确认后公开展示并弃置X张牌，恢复原伤害；不改变伤害值，不产生抵挡或未命中",
+        "旧mode路由已废弃，不在UI恢复无用的先选类别一步"
+      ],
+      "choice_types": [
+        "ml_dark_barrier_cards",
+        "ml_dark_barrier_mode"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1814
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/module.go",
+          "line": 75
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_lancer/presentation_paths_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ml_dark_barrier_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "ml_dark_barrier_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ml_dark_bind",
+      "flow": [
+        "常驻限制行动阶段法术牌使用",
+        "仍按服务端保留其他阶段允许的响应",
+        "禁用文案使用当前上下文，不把全部技能一起禁用"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1807
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 150,
+          "symbol": "starcup-engine/internal/engine/player/magic_lancer.defendValidationHook"
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 160,
+          "symbol": "starcup-engine/internal/engine/player/magic_lancer.magicMissileDefendHook"
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 170,
+          "symbol": "starcup-engine/internal/engine/player/magic_lancer.magicMissileCounterHook"
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/module.go",
+          "line": 39
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "ml_dark_release",
+      "flow": [
+        "确认横置进入幻影形态并固定上限5",
+        "挂载本回合下一次主动加伤",
+        "锁定本回合漆黑之枪与充盈，下一击使用后清除加伤"
+      ],
+      "choice_types": [
+        "ml_dark_release_pick"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1787
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 43,
+          "symbol": "starcup-engine/internal/engine/player/magic_lancer.darkReleaseAttackDeclareHook"
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 57,
+          "symbol": "starcup-engine/internal/engine/player/magic_lancer.darkReleaseAttackMissHook"
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/module.go",
+          "line": 36
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/skill_handlers.go",
+          "line": 76
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_lancer/magic_lancer_regression_test.go",
+        "internal/server/state_view_indicators_test.go",
+        "internal/server/stateview/helpers_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ml_dark_release_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ml_fullness",
+      "flow": [
+        "先选1法术或雷系牌作为成本并确认",
+        "按真实逆时针顺序把决策依次交给每名角色",
+        "对方强制选弃1，我方可不弃；依据实际弃牌类型统计下一击加伤",
+        "所有角色处理完后增加额外攻击并保留尚未消费的加伤标记"
+      ],
+      "choice_types": [
+        "ml_fullness_cost_card",
+        "ml_fullness_discard_step"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1824
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/module.go",
+          "line": 76
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/choices.go",
+          "line": 353
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/skill_handlers.go",
+          "line": 77
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_lancer/magic_lancer_regression_test.go",
+        "internal/engine/test/action_selection_prompt_options_test.go",
+        "internal/server/state_view_indicators_test.go",
+        "internal/server/stateview/helpers_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ml_fullness_cost_card",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "ml_fullness_discard_step",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "ml_phantom_stardust",
+      "flow": [
+        "幻影形态确认发动",
+        "先完整结算自己的2法术伤害、治疗、摸牌、爆牌与士气",
+        "然后转正退出幻影",
+        "只有本次没有造成己方士气下降才进入目标选择并造成2法术伤害"
+      ],
+      "choice_types": [
+        "ml_phantom_stardust_pick",
+        "ml_stardust_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1796
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 67,
+          "symbol": "starcup-engine/internal/engine/player/magic_lancer.postDamageResolvedHook"
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/module.go",
+          "line": 38
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/timing_hooks.go",
+          "line": 193
+        },
+        {
+          "file": "internal/engine/player/magic_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magic_lancer/magic_lancer_regression_test.go",
+        "internal/server/stateview/helpers_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "ml_phantom_stardust_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "ml_stardust_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "ml_dark_barrier_mode": "废弃模式标识：当前BuildPrompt返回nil且HandleChoice明确拒绝；暗黑屏障当前直接多选弃牌，不先选模式"
+  }
+}

@@ -714,7 +714,8 @@ func TestFighterBurstCrash_NoCounterAndSelfDamage(t *testing.T) {
 }
 
 func TestFighterWarGodDrive_DiscardToThreeAndHeal(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
 	if err := game.AddPlayer("p1", "Fighter", "fighter", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -765,6 +766,7 @@ func TestFighterWarGodDrive_DiscardToThreeAndHeal(t *testing.T) {
 	if got := game.State.TurnStage; got != model.TurnStageActionExecution {
 		t.Fatalf("expected action execution window after war_god_drive continuation, got %s", got)
 	}
+	testutils.RequireSingleSkillActivation(t, observer, "fighter_war_god_drive", "p1")
 }
 
 // 格斗家-1/2：百式状态跨回合保持（含锁定卡与禁用蓄力一击门控）；
@@ -972,4 +974,40 @@ func TestFighterHundredDragon_RestartOnlyPreviousTarget(t *testing.T) {
 	if testutils.GetFieldEffectCard(p3, model.EffectFighterHundredDragonLock) == nil {
 		t.Fatalf("expected lock kept on p3")
 	}
+}
+
+func TestFighterPsiField_RelayedMagicMissileCapsAtFour(t *testing.T) {
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
+	roles := []string{"sealer", "archer", "fighter", "berserker", "arbiter", "adventurer"}
+	for i, role := range roles {
+		id := role
+		camp := model.RedCamp
+		if i%2 == 1 {
+			camp = model.BlueCamp
+		}
+		if err := game.AddPlayer(id, role, role, camp); err != nil {
+			t.Fatal(err)
+		}
+		p := game.State.Players[id]
+		p.TurnState = model.NewPlayerTurnState()
+		if role != "fighter" {
+			p.Hand = []model.Card{fighterTestCard(id+"-bullet", "魔弹", model.CardTypeMagic, model.ElementWater, 2)}
+		}
+		game.State.Deck = append(game.State.Deck, fighterTestCard(id+"-draw", "地裂斩", model.CardTypeAttack, model.ElementEarth, 2))
+	}
+	game.State.Players["sealer"].IsActive = true
+	game.State.TurnStage = model.TurnStageActionExecution
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "sealer", Type: model.CmdMagic, CardID: "sealer-bullet"})
+	for _, id := range []string{"adventurer", "arbiter", "berserker"} {
+		if intr := game.State.PendingInterrupt; intr == nil || intr.PlayerID != id {
+			t.Fatalf("expected missile at %s, got %+v", id, intr)
+		}
+		testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: id, Type: model.CmdRespond, CardID: id + "-bullet", ExtraArgs: []string{"counter"}})
+	}
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "fighter", Type: model.CmdRespond, ExtraArgs: []string{"take"}})
+	if got := len(game.State.Players["fighter"].Hand); got != 4 {
+		t.Fatalf("expected four cards drawn for the five-point missile, got %d", got)
+	}
+	testutils.RequireSingleSkillActivation(t, observer, "fighter_psi_field", "fighter", "fighter")
 }

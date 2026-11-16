@@ -17,6 +17,9 @@ func NewTestObserver(t *testing.T) *TestObserver {
 
 // OnGameEvent 接收引擎事件并打印详细信息
 func (o *TestObserver) OnGameEvent(event model.GameEvent) {
+	if traceSkillScenarios {
+		recordSkillScenario(event)
+	}
 	switch event.Type {
 	case model.EventLog:
 		// 引擎内部的日志（包含 [Action], [Damage], [Skill], [Debug] Phase 等）

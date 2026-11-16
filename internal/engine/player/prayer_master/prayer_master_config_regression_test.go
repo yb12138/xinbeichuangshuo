@@ -96,7 +96,8 @@ func TestPrayerRuneGainHook_ActiveAttackAddsRuneOnlyInPrayerForm(t *testing.T) {
 }
 
 func TestPrayerEnterForm_ConsumesGemAndSetsForm(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
 	if err := game.AddPlayer("p1", "Prayer", "prayer_master", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +126,7 @@ func TestPrayerEnterForm_ConsumesGemAndSetsForm(t *testing.T) {
 	if p1.Form != model.FormPrayerMasterPrayer {
 		t.Fatalf("expected prayer form %q, got %q", model.FormPrayerMasterPrayer, p1.Form)
 	}
+	testutils.RequireSingleSkillActivation(t, observer, "prayer_enter_form", "p1")
 }
 
 func TestPrayerPowerBlessing_ConsumesSelectedHandCard(t *testing.T) {
@@ -244,4 +246,32 @@ func TestPrayerSwiftBlessing_ConsumesSelectedHandCard(t *testing.T) {
 	if !testutils.HasFieldEffect(p2, model.EffectSwiftBlessing) {
 		t.Fatalf("expected swift blessing field effect on ally")
 	}
+}
+
+func TestPrayerManaTide_CommittedMagicAwardsOneExtraSpell(t *testing.T) {
+	observer := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(observer)
+	if err := game.AddPlayer("p1", "Prayer", "prayer_master", model.RedCamp); err != nil {
+		t.Fatal(err)
+	}
+	if err := game.AddPlayer("p2", "Enemy", "sealer", model.BlueCamp); err != nil {
+		t.Fatal(err)
+	}
+	p := game.State.Players["p1"]
+	p.IsActive, p.Crystal, p.TurnState = true, 1, model.NewPlayerTurnState()
+	p.Hand = []model.Card{
+		{ID: "first", Name: "中毒", Type: model.CardTypeMagic, Element: model.ElementEarth},
+		{ID: "second", Name: "圣盾", Type: model.CardTypeMagic, Element: model.ElementLight},
+	}
+	game.State.TurnStage = model.TurnStageActionExecution
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: p.ID, Type: model.CmdMagic, CardID: "first", TargetID: "p2"})
+	testutils.ChooseResponseSkillByID(t, game, p.ID, "prayer_mana_tide")
+	if p.Crystal != 0 || p.TurnState.CurrentExtraAction != "Magic" {
+		t.Fatalf("expected one paid extra magic action, crystal=%d, state=%+v", p.Crystal, p.TurnState)
+	}
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: p.ID, Type: model.CmdMagic, CardID: "second", TargetID: p.ID})
+	if len(p.Hand) != 0 || !p.HasFieldEffect(model.EffectShield) {
+		t.Fatalf("extra magic did not resolve: hand=%+v field=%+v", p.Hand, p.Field)
+	}
+	testutils.RequireSingleSkillActivation(t, observer, "prayer_mana_tide", p.ID)
 }

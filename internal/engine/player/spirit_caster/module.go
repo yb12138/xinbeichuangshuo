@@ -33,7 +33,7 @@ func ChoiceRouteSpecs() map[string]types.ChoiceRouteSpec {
 		"sc_hundred_night_target":       types.ChoiceRouteRole("spirit_caster").WithSkill("sc_hundred_night"),
 		"sc_incant_card":                types.ChoiceRouteRole("spirit_caster").WithSkill("sc_incantation"),
 		"sc_incant_confirm":             types.ChoiceRouteRole("spirit_caster").WithSkill("sc_incantation"),
-		"sc_spiritual_collapse_confirm": types.ChoiceRouteRole("spirit_caster").WithSkill("sc_spiritual_collapse"),
+		"sc_spiritual_collapse_confirm": types.ChoiceRouteRole("spirit_caster"), // the optional modifier owns only an accepted payment
 		"sc_talisman_wind_discard":      types.ChoiceRouteRole("spirit_caster").WithSkill("sc_talisman_wind"),
 		"sc_talisman_pick":              types.ChoiceRouteRole("spirit_caster"),
 	}

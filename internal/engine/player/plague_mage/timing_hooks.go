@@ -10,15 +10,18 @@ import (
 )
 
 // healResistHook 瘟疫法师圣渎：攻击伤害不可用治疗抵挡，法术伤害可以。
+func healingRestriction(players map[string]*model.Player, pd *model.PendingDamage) string {
+	if pd == nil {
+		return ""
+	}
+	p := players[pd.TargetID]
+	if p != nil && player.IsCharacter(p, "plague_mage") && pd.DamageType == model.AttackDamage {
+		return "圣渎：治疗不能抵御攻击伤害"
+	}
+	return ""
+}
 func healResistHook(rt player.HookRuntime, ctx player.TimingHookContext) player.TimingHookResult {
-	if ctx.PendingDamage == nil || ctx.PendingDamage.IgnoreHeal {
-		return player.TimingHookResult{}
-	}
-	target := rt.GetPlayers()[ctx.TargetID]
-	if target == nil || !player.IsCharacter(target, "plague_mage") {
-		return player.TimingHookResult{}
-	}
-	if ctx.PendingDamage.DamageType == model.AttackDamage {
+	if ctx.PendingDamage != nil && !ctx.PendingDamage.IgnoreHeal && healingRestriction(rt.GetPlayers(), ctx.PendingDamage) != "" {
 		ctx.PendingDamage.IgnoreHeal = true
 	}
 	return player.TimingHookResult{}

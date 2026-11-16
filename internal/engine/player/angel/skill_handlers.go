@@ -173,6 +173,9 @@ func (h *AngelBondHandler) CanUse(ctx *model.Context) bool {
 	return false
 }
 
+// The player chooses the treatment recipient after this reaction opens.
+func (*AngelBondHandler) PublicActivationTargets(*model.Context) []string { return nil }
+
 func (h *AngelBondHandler) Execute(ctx *model.Context) error {
 	if ctx == nil || ctx.User == nil || ctx.Game == nil {
 		return nil

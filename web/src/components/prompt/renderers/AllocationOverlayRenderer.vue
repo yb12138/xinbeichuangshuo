@@ -6,6 +6,7 @@ import { computed, inject } from 'vue'
 type AllocationRow = {
   id: string
   label: string
+  detail?: string
 }
 
 const props = withDefaults(defineProps<{
@@ -15,6 +16,8 @@ const props = withDefaults(defineProps<{
   values: number[]
   remaining: number
   total: number
+  minValue?: number
+  maxValue?: number
   canSubmit: boolean
   submitLabel?: string
   totalLabel?: string
@@ -38,7 +41,7 @@ function currentValue(index: number): number {
 }
 
 function isValueDisabled(index: number, value: number): boolean {
-  return value > currentValue(index) + props.remaining
+  return value < (props.minValue ?? 0) || value > (props.maxValue ?? props.total) || value > currentValue(index) + props.remaining
 }
 
 const docked = inject(DECISION_DOCKED, false)
@@ -66,13 +69,13 @@ const docked = inject(DECISION_DOCKED, false)
             </div>
             <div class="alloc-docked__rows">
               <div v-for="(row, index) in rows" :key="row.id" class="alloc-docked__row">
-                <span class="alloc-docked__label">{{ row.label }}</span>
+                <span class="alloc-docked__label">{{ row.label }}<small v-if="row.detail" style="display:block;font-size:11px;color:var(--bt-text-sub)">{{ row.detail }}</small></span>
                 <span class="dc-stepper alloc-docked__stepper" :class="{ 'dc-stepper--active': currentValue(index) > 0 }">
                   <button
                     type="button"
                     class="dc-step alloc-docked__step"
                     :data-testid="`allocation-dec-${index}`"
-                    :disabled="currentValue(index) <= 0"
+                    :disabled="currentValue(index) <= (minValue ?? 0)"
                     :aria-label="`${row.label} 减少`"
                     @click="emit('change', index, currentValue(index) - 1)"
                   >−</button>
@@ -81,7 +84,7 @@ const docked = inject(DECISION_DOCKED, false)
                     type="button"
                     class="dc-step alloc-docked__step"
                     :data-testid="`allocation-inc-${index}`"
-                    :disabled="remaining <= 0"
+                    :disabled="remaining <= 0 || currentValue(index) >= (maxValue ?? total)"
                     :aria-label="`${row.label} 增加`"
                     @click="emit('change', index, currentValue(index) + 1)"
                   >+</button>
@@ -104,7 +107,7 @@ const docked = inject(DECISION_DOCKED, false)
               :key="row.id"
               class="overlay-saint-heal-row"
             >
-              <div class="overlay-saint-heal-row-label">{{ row.label }}</div>
+              <div class="overlay-saint-heal-row-label">{{ row.label }}<small v-if="row.detail" style="display:block;font-size:11px;color:var(--bt-text-sub)">{{ row.detail }}</small></div>
               <div class="overlay-saint-heal-row-grid">
                 <button
                   v-for="value in selectableValues"
@@ -161,18 +164,11 @@ const docked = inject(DECISION_DOCKED, false)
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid rgba(180, 150, 90, 0.32);
-  box-shadow:
-    0 18px 34px rgba(2, 8, 18, 0.52),
-    inset 0 1px 0 rgba(255, 240, 200, 0.1);
-  background: linear-gradient(180deg, rgba(10, 18, 30, 0.94), rgba(6, 12, 22, 0.96));
 }
 
 .overlay-panel-header {
   flex-shrink: 0;
   padding: 20px 24px 16px;
-  border-bottom: 1px solid rgba(149, 186, 204, 0.26);
   text-align: center;
 }
 
@@ -181,18 +177,14 @@ const docked = inject(DECISION_DOCKED, false)
   font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.5;
-  color: #ffe2ad;
 }
 
 .overlay-panel-header--decision {
   padding: 18px 24px 14px;
-  background: linear-gradient(110deg, rgba(40, 56, 80, 0.9), rgba(80, 60, 30, 0.85));
-  border-bottom-color: rgba(180, 150, 90, 0.24);
 }
 
 .overlay-panel-header--decision h2 {
   font-size: 1rem;
-  color: #ffd98a;
 }
 
 .overlay-panel-body {
@@ -201,7 +193,6 @@ const docked = inject(DECISION_DOCKED, false)
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: rgba(6, 14, 24, 0.4);
 }
 
 .overlay-saint-heal {
@@ -214,7 +205,7 @@ const docked = inject(DECISION_DOCKED, false)
 .overlay-saint-heal-summary {
   text-align: center;
   font-size: 0.9rem;
-  color: rgba(255, 217, 138, 0.92);
+  color: var(--sc-gold);
 }
 
 .overlay-saint-heal-row {
@@ -222,15 +213,15 @@ const docked = inject(DECISION_DOCKED, false)
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(10, 22, 38, 0.55);
-  border: 1px solid rgba(118, 153, 173, 0.22);
+  border-radius: var(--sc-radius);
+  background: var(--sc-ink);
+  border: 1px solid var(--bt-hairline-soft);
 }
 
 .overlay-saint-heal-row-label {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #ffd98a;
+  color: var(--sc-gold);
 }
 
 .overlay-saint-heal-row-grid {
@@ -282,8 +273,8 @@ const docked = inject(DECISION_DOCKED, false)
   align-items: center;
   gap: 10px;
   padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(9, 14, 26, 0.75);
+  border-radius: var(--sc-radius);
+  background: var(--sc-ink);
   box-shadow: 0 0 0 1px var(--bt-hairline-soft, rgba(185, 193, 205, 0.22));
 }
 .alloc-docked__label {

@@ -3,8 +3,8 @@ import { optionPreview, sharedConsequence } from '../optionPreview'
 
 describe('optionPreview', () => {
   it('previews hand changes for draw / discard options', () => {
-    expect(optionPreview('摸1张牌', undefined, 4)).toMatchObject({ title: '摸1张牌', desc: '手牌 4 → 5', glyph: 'cards', tone: 'gain' })
-    expect(optionPreview('弃1张牌', undefined, 4)).toMatchObject({ desc: '手牌 4 → 3', glyph: 'trash', tone: 'loss' })
+    expect(optionPreview('摸1张牌', undefined, 4)).toMatchObject({ title: '摸1张牌', desc: '实际摸牌待结算', glyph: 'cards', tone: 'gain' })
+    expect(optionPreview('弃1张牌', undefined, 4)).toMatchObject({ desc: '按提示选弃，实际结果以结算为准', glyph: 'trash', tone: 'loss' })
   })
 
   it('splits "标题：说明" and "标题（说明）" labels', () => {

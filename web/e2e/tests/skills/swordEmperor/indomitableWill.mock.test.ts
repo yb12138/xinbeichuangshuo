@@ -12,8 +12,8 @@ test.describe('sword emperor indomitable will protocol harness', () => {
 
     // 1) 触发响应技能 choose_skill 弹框
     await protocolHarness.pushServerMessage(indomitableWillResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -24,9 +24,9 @@ test.describe('sword emperor indomitable will protocol harness', () => {
     await protocolHarness.bootGame(indomitableWillScenario({ sword_qi: 2, crystal: 1 }));
 
     await protocolHarness.pushServerMessage(indomitableWillResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     // "跳过" is choose_skill skip → prompt-option-skip
-    await page.getByTestId('skill-branch-overlay').getByTestId('prompt-option-skip').click();
+    await page.getByTestId('skill-choice-docked').getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],
@@ -38,6 +38,6 @@ test.describe('sword emperor indomitable will protocol harness', () => {
 
     // Should not trigger if no crystal/gem available to pay
     await expect(page.getByTestId('decision-overlay')).not.toBeVisible();
-    await expect(page.getByTestId('skill-branch-overlay')).not.toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).not.toBeVisible();
   });
 });

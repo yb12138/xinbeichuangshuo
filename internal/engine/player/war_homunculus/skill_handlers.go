@@ -32,7 +32,15 @@ type HomunculusRuneReforgeHandler struct{ engineplayer.BaseHandler }
 
 type HomunculusDualEchoHandler struct{ engineplayer.BaseHandler }
 
-func (h *HomunculusBattlePatternHandler) Execute(ctx *model.Context) error { return nil }
+func (*HomunculusBattlePatternHandler) CanUse(*model.Context) bool { return false }
+
+func (*HomunculusRageSuppressHandler) PublicActivationTargets(ctx *model.Context) []string {
+	return []string{ctx.User.ID}
+}
+
+func (*HomunculusRuneReforgeHandler) PublicActivationTargets(ctx *model.Context) []string {
+	return []string{ctx.User.ID}
+}
 
 func (h *HomunculusRageSuppressHandler) CanUse(ctx *model.Context) bool {
 	if ctx == nil || ctx.User == nil || ctx.EventCtx == nil {
@@ -237,6 +245,11 @@ func (h *HomunculusRuneReforgeHandler) Execute(ctx *model.Context) error {
 		},
 	})
 	ctx.Game.Log(fmt.Sprintf("%s 发动 [符文改造]，进入蓄势迸发形态并摸1张牌，请调整战纹/魔纹分配", ctx.User.Name))
+	return nil
+}
+
+// Its extra victim is chosen after accepting the trigger.
+func (*HomunculusDualEchoHandler) PublicActivationTargets(_ *model.Context) []string {
 	return nil
 }
 

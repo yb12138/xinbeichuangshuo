@@ -22,9 +22,12 @@ test.describe('blood priestess backflow protocol harness', () => {
 
     // Click skill button - frontend shows discard picker (cost_discards=2)
     await activateSkill(page, BP_BACKFLOW_SKILL_ID);
+    await page.getByTestId('hand-card-0').click();
+    await page.getByTestId('hand-card-1').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Skill',
       skill_id: BP_BACKFLOW_SKILL_ID,
+      option_indexes: [0, 1],
     });
   });
 });

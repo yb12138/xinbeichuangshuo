@@ -173,12 +173,26 @@ export function requireActionPayload(
   prompt: Prompt,
   overrides: Partial<RequireActionPayload> = {}
 ): RequireActionPayload {
+  // Current server prompts explicitly describe a legal decline. Legacy mock
+  // scenarios already name skip/cancel options; supply the matching metadata
+  // without inventing cancellation for mandatory prompts or overriding deny.
+  const declineIndex = prompt.options.findIndex(option => option.id === 'skip' || option.id === 'cancel');
+  const normalizedPrompt: Prompt = declineIndex >= 0 && !prompt.presentation.cancel_policy
+    ? {
+        ...prompt,
+        presentation: {
+          ...prompt.presentation,
+          cancel_policy: 'decline', has_decline: true, decline_index: declineIndex,
+          cancel_label: prompt.options[declineIndex]!.label,
+        },
+      }
+    : prompt;
   return {
     interrupt_type: 'prompt',
     target_user_id: prompt.player_id,
     timeout: 30,
     msg: prompt.message,
-    prompt,
+    prompt: normalizedPrompt,
     ...overrides,
   };
 }

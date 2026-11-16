@@ -1,0 +1,314 @@
+{
+  "role_id": "arbiter",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "arbiter_balance",
+      "flow": [
+        "确认消耗水晶并审判+1",
+        "选择弃掉全部手牌或强制补到真实上限",
+        "弃牌分支显示实际弃置；补牌分支再给团队宝石+1",
+        "各分支完成后恢复行动结束流程"
+      ],
+      "choice_types": [
+        "arbiter_balance_mode"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 812
+        },
+        {
+          "file": "internal/engine/player/arbiter/module.go",
+          "line": 55
+        },
+        {
+          "file": "internal/engine/player/arbiter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/arbiter/arbiter_law_regression_test.go",
+        "internal/engine/player/blade_master/crystal_substitute_regression_test.go",
+        "internal/server/elementalist_available_skills_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "arbiter_balance_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "arbiter_doomsday",
+      "flow": [
+        "检查当前审判与强制发动门槛",
+        "审判满时行动入口仅给强制末日审判合法路径",
+        "选择合法目标，确认移除全部审判",
+        "以移除量造成法术伤害并完整处理响应"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 803
+        },
+        {
+          "file": "internal/engine/player/arbiter/timing_hooks.go",
+          "line": 42,
+          "symbol": "starcup-engine/internal/engine/player/arbiter.turnStartForcedDoomsdayHook"
+        },
+        {
+          "file": "internal/engine/player/arbiter/module.go",
+          "line": 31
+        },
+        {
+          "file": "internal/engine/player/arbiter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/arbiter/arbiter_law_regression_test.go",
+        "internal/engine/test/action_selection_prompt_options_test.go",
+        "internal/server/bot/decision_engine_rules_test.go",
+        "internal/server/elementalist_available_skills_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "arbiter_judgment_tide",
+      "flow": [
+        "每次承受伤害到达对应时点",
+        "审判+1并按上限4截断",
+        "回到当前伤害或摸牌父流程"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 774
+        },
+        {
+          "file": "internal/engine/player/arbiter/module.go",
+          "line": 51
+        },
+        {
+          "file": "internal/engine/player/arbiter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "arbiter_law",
+      "flow": [
+        "开局自动获得个人2蓝水晶",
+        "更新个人能量；保留容量实际结果，不要求选目标"
+      ],
+      "choice_types": [
+        "arbiter_law_pick"
+      ],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 766
+        },
+        {
+          "file": "internal/engine/player/arbiter/module.go",
+          "line": 50
+        },
+        {
+          "file": "internal/engine/player/arbiter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "arbiter_law_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "arbiter_ritual",
+      "flow": [
+        "启动窗口确认耗1宝石",
+        "横置进入审判形态，手牌上限固定5",
+        "因此超限时本人先弃牌",
+        "后续自己回合开始自动审判+1"
+      ],
+      "choice_types": [
+        "arbiter_ritual_pick"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 784
+        },
+        {
+          "file": "internal/engine/player/arbiter/module.go",
+          "line": 52
+        },
+        {
+          "file": "internal/engine/player/arbiter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/arbiter/arbiter_law_regression_test.go",
+        "internal/engine/test/startup_skip_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "arbiter_ritual_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "arbiter_ritual_break",
+      "flow": [
+        "启动窗口检查审判形态",
+        "确认转正退出形态",
+        "团队战绩区实际增加1宝石并受容量限制"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 794
+        },
+        {
+          "file": "internal/engine/player/arbiter/module.go",
+          "line": 53
+        },
+        {
+          "file": "internal/engine/player/arbiter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/arbiter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/arbiter/arbiter_law_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {}
+}

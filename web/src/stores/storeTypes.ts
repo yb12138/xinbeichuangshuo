@@ -1,4 +1,9 @@
 export interface GameEndSnapshot {
+  winner?: 'Red' | 'Blue'
+  decisiveEventId?: number
+  decisiveActionId?: string
+  decisiveCombatId?: string
+  decisiveCauseId?: string
   message: string
   endReasonKind: 'cups' | 'morale' | 'unknown'
   finalRedMorale: number

@@ -262,6 +262,7 @@ func handleMagicLancerFullnessCostCardChoice(rt engineplayer.ChoiceRuntime, sele
 
 	// Build order: all players in reverse order from the user (excluding user themselves).
 	orderIDs := engineplayer.ReversePlayerIDsFromRuntime(rt, user.ID, engineplayer.ReverseOrderOption{})
+	rt.ConfirmSkillTargets(user.ID, "ml_fullness", orderIDs, true)
 	ctxData["order_ids"] = orderIDs
 	ctxData["order_index"] = 0
 	ctxData["bonus"] = 0

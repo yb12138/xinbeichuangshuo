@@ -11,8 +11,8 @@ test.describe('sword emperor angel soul protocol harness', () => {
     await protocolHarness.bootGame(angelSoulScenario());
 
     await protocolHarness.pushServerMessage(angelSoulResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
-    await page.getByTestId('skill-branch-overlay').getByTestId('branch-option-0').click();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
+    await page.getByTestId('skill-choice-docked').getByTestId('branch-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -23,7 +23,7 @@ test.describe('sword emperor angel soul protocol harness', () => {
     await protocolHarness.bootGame(angelSoulScenario());
 
     await protocolHarness.pushServerMessage(angelSoulResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page.getByTestId('prompt-option-skip').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',

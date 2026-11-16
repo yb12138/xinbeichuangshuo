@@ -1,30 +1,22 @@
-import type { Page } from '@playwright/test';
 import { test, expect } from '../../../fixtures/protocolHarness.fixture';
 import {
   ENEMY_PLAYER_ID,
   ML_PHANTOM_STARDUST_SKILL_ID,
   phantomStardustScenario,
+  magicLancerStartupPrompt,
   stardustTargetPrompt,
 } from '../../../scenarios/magicLancer';
 
-async function activatePanelSkill(page: Page, skillId: string) {
-  await page.getByTestId('action-magic').click();
-  await page.getByTestId('action-skill').click();
-  await page.getByTestId(`skill-${skillId}`).click();
-}
-
 test.describe('magic lancer phantom stardust protocol harness', () => {
-  test('activate sends Skill submit, then select stardust target', async ({ page, protocolHarness }) => {
+  test('startup activation sends Select, then select stardust target', async ({ page, protocolHarness }) => {
     await protocolHarness.bootGame(phantomStardustScenario());
 
-    // Step 1: activate skill (phantom stardust requires one enemy target)
-    // Since target_type=2 (enemy), the frontend may require target selection first.
-    // If min_targets=1, the frontend should enter target-selection mode.
-    await activatePanelSkill(page, ML_PHANTOM_STARDUST_SKILL_ID);
-    // For target_type=2 with max_targets=1, expect the skill submission
+    // Target choice follows the startup's self-damage resolution.
+    await protocolHarness.pushServerMessage(magicLancerStartupPrompt(ML_PHANTOM_STARDUST_SKILL_ID));
+    await page.getByTestId('decision-confirm-btn').click();
     await protocolHarness.expectSubmitAction({
-      action_type: 'Skill',
-      skill_id: ML_PHANTOM_STARDUST_SKILL_ID,
+      action_type: 'Select',
+      option_indexes: [0],
     });
 
     // Step 2: server returns stardust target prompt (after self-damage resolves, morale didn't drop)

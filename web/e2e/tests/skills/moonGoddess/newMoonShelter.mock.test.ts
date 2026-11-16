@@ -8,7 +8,7 @@ import {
 
 // ============================================================
 // 新月庇护 (mg_new_moon_shelter) - 后端通过 response_skills 自动触发
-// skill_choice with 1 skill + skip → skill-branch-overlay
+// skill_choice with 1 skill + skip → skill-choice-docked
 // ============================================================
 
 test.describe('moon goddess new moon shelter protocol harness', () => {
@@ -16,7 +16,7 @@ test.describe('moon goddess new moon shelter protocol harness', () => {
     await protocolHarness.bootGame(newMoonShelterScenario());
 
     await protocolHarness.pushServerMessage(newMoonShelterResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page.getByTestId(`prompt-option-${MG_NEW_MOON_SHelter_SKILL_ID}`).click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
@@ -28,7 +28,7 @@ test.describe('moon goddess new moon shelter protocol harness', () => {
     await protocolHarness.bootGame(newMoonShelterTransformScenario({ discarded_cards: 2 }));
 
     await protocolHarness.pushServerMessage(newMoonShelterResponsePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page.getByTestId(`prompt-option-${MG_NEW_MOON_SHelter_SKILL_ID}`).click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',

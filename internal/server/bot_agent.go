@@ -114,8 +114,9 @@ func (r *Room) runBotTurn(playerID string, promptSnapshot *model.Prompt, expecte
 	r.mu.RLock()
 	c := r.Clients[playerID]
 	currentEpoch := r.botPromptEpoch
+	offline := r.tutorialLearnerOfflineLocked()
 	r.mu.RUnlock()
-	if c == nil || !c.IsBot {
+	if offline || c == nil || !c.IsBot {
 		return nil
 	}
 	if expectedEpoch > 0 && currentEpoch != expectedEpoch {
@@ -125,7 +126,7 @@ func (r *Room) runBotTurn(playerID string, promptSnapshot *model.Prompt, expecte
 	r.engineMu.Lock()
 	defer r.engineMu.Unlock()
 
-	if !r.Started || r.Engine == nil {
+	if !r.Started || r.Engine == nil || r.tutorialBotsPaused() {
 		return nil
 	}
 	r.mu.RLock()
@@ -156,7 +157,14 @@ func (r *Room) runBotTurn(playerID string, promptSnapshot *model.Prompt, expecte
 
 	state := r.buildBotStateSnapshot(playerID)
 	availableSkills := buildBotAvailableSkills(r.buildUsableActionSkills(playerID))
-	action, ok := r.decideBotAction(playerID, state, prompt, availableSkills)
+	var action model.PlayerAction
+	var ok bool
+	if r.tutorial != nil {
+		action, ok = r.tutorialBotAction(prompt)
+	}
+	if !ok {
+		action, ok = r.decideBotAction(playerID, state, prompt, availableSkills)
+	}
 	if !ok {
 		return nil
 	}
@@ -193,7 +201,7 @@ func (r *Room) isPromptActionableLocked(playerID string, prompt *model.Prompt) b
 func (r *Room) shouldRetryBotTurn(playerID string, expectedEpoch uint64) bool {
 	r.mu.RLock()
 	c := r.Clients[playerID]
-	if c == nil || !c.IsBot {
+	if c == nil || !c.IsBot || r.tutorialLearnerOfflineLocked() {
 		r.mu.RUnlock()
 		return false
 	}
@@ -210,6 +218,9 @@ func (r *Room) shouldRetryBotTurn(playerID string, expectedEpoch uint64) bool {
 	r.engineMu.Lock()
 	defer r.engineMu.Unlock()
 	if !r.Started || r.Engine == nil {
+		return false
+	}
+	if r.tutorialBotsPaused() {
 		return false
 	}
 	prompt := prompting.ClonePrompt(cached)

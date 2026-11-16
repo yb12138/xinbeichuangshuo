@@ -2,6 +2,7 @@ import type { PlayerAction } from '../types/game'
 import { useBattleFxStore } from '../stores/battlefx.store'
 import { useBattleReviewStore } from '../stores/battleReview.store'
 import { useInterruptStore } from '../stores/interrupt.store'
+import { useSnapshotStore } from '../stores/snapshot.store'
 import { useSessionStore } from '../stores/session.store'
 import { buildClientActionRequest } from './actionRequestAdapter'
 import type { RoomActionRequest, RoomActionType, WsOutboundMessage } from './protocol'
@@ -35,7 +36,24 @@ export function createWsCommandClient(deps: WsCommandClientDeps) {
       return
     }
 
+    if (sessionStore.matchId && ['Attack','Magic','Buy','Synthesize','Extract'].includes(action.type)) {
+      const state = useSnapshotStore()
+      const prompt = interruptStore.currentPrompt
+      if (state.currentPlayer !== sessionStore.myPlayerId || state.turnStage !== 'ActionExecution' || state.combatStage || state.subflow || prompt?.presentation?.kind !== 'action_hub' || prompt.player_id !== sessionStore.myPlayerId) {
+        interruptStore.restoreSubmission()
+        interruptStore.showError('当前不在你的行动选择阶段，请等待当前提示')
+        return
+      }
+    }
+    if (interruptStore.pendingRequest) return
+    if (!interruptStore.isSubmitting && !interruptStore.beginSubmit()) return
     const payload = buildClientActionRequest(action)
+    if (sessionStore.matchId) {
+      payload.match_id = sessionStore.matchId
+      payload.prompt_id = interruptStore.currentPrompt?.prompt_id
+      payload.client_request_id = globalThis.crypto?.randomUUID?.() || `request-${Date.now()}-${Math.random().toString(36).slice(2)}`
+      interruptStore.pendingRequest = structuredClone(payload)
+    }
     const msg: WsOutboundMessage = {
       Cmd: 'SubmitAction',
       Data: payload,
@@ -49,7 +67,33 @@ export function createWsCommandClient(deps: WsCommandClientDeps) {
     }
 
     battleReviewStore.addLog(`[WS][TX] SubmitAction: ${safeStringify(payload)}`)
-    sendEnvelope(msg)
+    try { sendEnvelope(msg) } catch {
+      interruptStore.restoreSubmission()
+      interruptStore.showError('发送失败，请检查连接后重试')
+    }
+  }
+
+  function retryPendingAction() {
+    const payload = interruptStore.pendingRequest
+    if (!payload || interruptStore.isSubmitting) return false
+    if (!isTransportOpen()) {
+      interruptStore.showError('未连接到服务器，连接恢复后可重试同一操作', 0)
+      return false
+    }
+    if (payload.match_id !== sessionStore.matchId) {
+      interruptStore.endSubmit()
+      return false
+    }
+    interruptStore.resumeSubmission()
+    try {
+      sendEnvelope({ Cmd: 'SubmitAction', Data: payload })
+      return true
+    } catch {
+      // The original request may already have executed. Preserve its identity
+      // and draft until a receipt or a new authoritative prompt resolves it.
+      interruptStore.markSubmissionUncertain('重试发送失败，连接恢复后可安全重试同一操作。')
+      return false
+    }
   }
 
   function sendRoomEnvelope(payload: RoomActionRequest) {
@@ -92,6 +136,14 @@ export function createWsCommandClient(deps: WsCommandClientDeps) {
 
   function takeoverPlayer(targetId: string) {
     sendRoomAction('takeover_player', { target_id: targetId })
+  }
+
+  function quickStart(charRole: string) {
+    sendRoomAction('quick_start', { char_role: charRole })
+  }
+
+  function readyForGame() {
+    sendRoomAction('ready')
   }
 
   function startRoom() {
@@ -294,12 +346,17 @@ export function createWsCommandClient(deps: WsCommandClientDeps) {
 
   return {
     sendAction,
+    retryPendingAction,
     changeCamp,
     changeRole,
     addBot,
     removeBot,
     takeoverPlayer,
     startRoom,
+    quickStart,
+    continueTutorial: (promptId: string) => sendRoomAction('tutorial_continue', {match_id: sessionStore.matchId, prompt_id: promptId}),
+    startTutorial: () => sendRoomAction('tutorial', { lesson: 'basic' }),
+    readyForGame,
     dissolveRoom,
     sendChat,
     attack,

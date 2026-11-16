@@ -13,7 +13,7 @@ test.describe('bard descent concerto protocol harness', () => {
 
     // Step 1: confirm whether to activate
     await protocolHarness.pushServerMessage(descentConfirmPrompt());
-    await page.getByTestId('branch-option-0').click();
+    await page.getByTestId('prompt-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],
@@ -38,7 +38,7 @@ test.describe('bard descent concerto protocol harness', () => {
     await protocolHarness.bootGame(descentConcertoScenario());
 
     await protocolHarness.pushServerMessage(descentConfirmPrompt());
-    await page.getByTestId('branch-option-1').click();
+    await page.getByTestId('prompt-option-1').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [1],
@@ -49,7 +49,7 @@ test.describe('bard descent concerto protocol harness', () => {
     await protocolHarness.bootGame(descentConcertoScenario());
 
     await protocolHarness.pushServerMessage(descentConfirmPrompt());
-    await page.getByTestId('branch-option-0').click();
+    await page.getByTestId('prompt-option-0').click();
     await protocolHarness.expectSubmitAction({
       action_type: 'Select',
       option_indexes: [0],

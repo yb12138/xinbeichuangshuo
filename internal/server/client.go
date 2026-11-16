@@ -33,6 +33,7 @@ type Client struct {
 	Name     string
 	Camp     model.Camp
 	CharRole string // 角色ID
+	Ready    bool   // confirmed by this human for their current lobby seat
 	IsBot    bool   // 是否为机器人席位
 	BotMode  string // bot来源: "added" | "takeover"
 	// Disconnected 表示真人席位当前掉线（无活跃 websocket 连接）。
@@ -44,6 +45,10 @@ type Client struct {
 	ReconnectPlayerID string
 
 	mu sync.Mutex
+}
+
+func (c *Client) lobbyReady() bool {
+	return !c.Disconnected && c.Camp != "" && c.CharRole != "" && (c.IsBot || c.Ready)
 }
 
 // NewClient creates a new client

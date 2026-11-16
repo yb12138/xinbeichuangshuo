@@ -97,4 +97,17 @@ func TestOnmyojiYinYang_SameElementCounterCanActivateInOfficialOrder(t *testing.
 		}
 		last = idx
 	}
+	draws := 0
+	for _, event := range obs.Events {
+		if event.Cause == nil || event.Cause.SkillID != "onmyoji_shikigami_shift" || event.DrawCards == nil {
+			continue
+		}
+		if event.Cause.ID == "" || event.Cause.OwnerID != p2.ID || event.DrawCards.PlayerID != p2.ID || event.DrawCards.DrawCount != 1 {
+			t.Fatalf("wrong skill draw attribution: cause=%+v draw=%+v", event.Cause, event.DrawCards)
+		}
+		draws++
+	}
+	if draws != 1 || len(p2.Hand) != 1 {
+		t.Fatalf("shikigami shift must draw exactly once after playing the counter, got %d events and %d cards", draws, len(p2.Hand))
+	}
 }

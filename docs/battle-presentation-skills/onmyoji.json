@@ -1,0 +1,366 @@
+{
+  "role_id": "onmyoji",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "onmyoji_binding",
+      "timing": [
+        "attack.response"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "费用为阵营战绩区资源，不是阴阳师个人能量；仅最终应战目标提交时 PayBindingCost 真正扣除。选牌/选人阶段尚未支付；应战已执行后不返资源或返牌。"
+      },
+      "flow": [
+        "普通主动攻击的战斗响应准备阶段，原目标为己方另一角色、阴阳师在式神形态且战绩区能付1宝石+1星石时，由阴阳师选择是否代替应战。强制命中、不可应战、暗系或应战攻击都不进入此钩子。",
+        "确认后阴阳师从本人合法攻击牌中选牌，允许普通同元素/暗系应战或合法同命格转换，暂存未弃。",
+        "再从原攻击者以外的其队友中选应战目标；若返回，仅撤回这一步目标。",
+        "最终重新校验并支付阵营1宝石+1星石（星石优先水晶，否则再1宝石），移除并展示应战牌；若用同命格规则，同步进入阴阳/式神转换。",
+        "ResolveCounterAttack 以新应战替换原战斗响应，进入完整应战攻击链；拒绝代应战则恢复原目标正常响应。"
+      ],
+      "branches": [
+        "正向推进binding_card→binding_counter_target；共享Flow只存步骤，返回由角色HandleCancel恢复binding_card，已用真实引擎回归验证可重选后完成且仅扣一次资源。",
+        "资源不足或选牌变非法时拒绝该提交，保留当前合法提示，不提前演出应战。"
+      ],
+      "choice_types": [
+        "onmyoji_binding_card",
+        "onmyoji_binding_confirm",
+        "onmyoji_binding_counter_target",
+        "onmyoji_binding_pick",
+        "onmyoji_counter_card",
+        "onmyoji_counter_target"
+      ],
+      "payment_and_cancel": "费用为阵营战绩区资源，不是阴阳师个人能量；仅最终应战目标提交时 PayBindingCost 真正扣除。选牌/选人阶段尚未支付；应战已执行后不返资源或返牌。",
+      "cancel_policy": {
+        "deny": "最终付费/出牌后的应战不能撤回。",
+        "abort": "带Flow的card步骤为abort，终止本次代应战，未支付阵营资源。",
+        "decline": "binding_confirm 可拒绝，恢复原目标响应。",
+        "back": "target为back；角色处理器更新Flow历史并恢复binding_card，未消耗牌/阵营资源。"
+      },
+      "visibility": "阴阳师看到本人合法牌/同命格选项；原目标与其他人只见等待阴阳师响应，不知道候选UUID或牌面。最终应战牌、改由谁应战、资源和目标公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1551
+        },
+        {
+          "file": "internal/engine/player/onmyoji/timing_hooks.go",
+          "line": 109
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 29
+        },
+        {
+          "file": "internal/engine/player/onmyoji/runtime.go",
+          "line": 107
+        },
+        {
+          "file": "internal/engine/player/onmyoji/runtime.go",
+          "line": 121
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 22
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/onmyoji/counter_back_regression_test.go",
+        "internal/engine/player/onmyoji/onmyoji_cause_test.go",
+        "internal/server/action_flow_cause_test.go",
+        "internal/engine/player/onmyoji/counter_back_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "onmyoji_dark_ritual",
+      "timing": [
+        "TimingTurnEndPreExtra / turnEndDarkRitualHook"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无能量/弃牌；最终选人时清空当前鬼火。没有可选拒绝分支。"
+      },
+      "flow": [
+        "本人回合结束的真实 hook 检查鬼火≥3，自动为阴阳师打开强制目标选择；不是在每次普通法术行动结束都立刻重复结算。",
+        "本人从所有角色（含自己）选1目标，提交后清空鬼火，排入该目标2法术伤害。",
+        "先处理该段伤害及响应，再恢复 TurnEnd；黑暗祭礼 handler 的 CanUse=false 不是没有实现，真实入口是 hook/MaybeDarkRitual。"
+      ],
+      "branches": [
+        "onmyoji_dark_ritual_pick 是注册兼容名；运行时用 target。"
+      ],
+      "choice_types": [
+        "onmyoji_dark_ritual_pick",
+        "onmyoji_dark_ritual_target"
+      ],
+      "payment_and_cancel": "无能量/弃牌；最终选人时清空当前鬼火。没有可选拒绝分支。",
+      "cancel_policy": {
+        "deny": "鬼火满时产生的目标提示应完成。",
+        "abort": "没有角色专属终止处理。",
+        "decline": "不提供“不发动”。",
+        "back": "不能返回取消本回合结束；可在最终提交前本地更换目标。"
+      },
+      "visibility": "鬼火数量、所选目标与伤害结果公开，目标新牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1540
+        },
+        {
+          "file": "internal/engine/player/onmyoji/timing_hooks.go",
+          "line": 13
+        },
+        {
+          "file": "internal/engine/player/onmyoji/runtime.go",
+          "line": 24
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 739
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/onmyoji/onmyoji_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "onmyoji_life_barrier",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1
+        },
+        "runtime": "1水晶在模式前框架支付，鬼火也在模式前增加。模式②的2同命格牌在组合提交即支付，之后的队友选牌不返还；不是纯上下文选择，通用无变化退费不能被界面默认承诺。"
+      },
+      "flow": [
+        "阴阳师主动使用生命结界，框架先扣1水晶类资源；Execute 在询问模式之前立即鬼火+1（上限3），保存更新后鬼火量。",
+        "模式①：本人选其他队友（已提交目标则锁定不再询问）；该队友实际+1宝石、+1治疗，随后阴阳师承受保存鬼火量的法术伤害；鬼火≥3时本段 NoMoraleLoss=true。",
+        "模式②只在式神形态、自己有2张同命格手牌且有有手牌队友时提供；本人选牌对，立即公开弃2并退出式神，再选/沿用其他队友目标。",
+        "模式②由所选队友本人通过 system_discard_cards 弃1，不给阴阳师查看其手牌；无手牌时跳过。",
+        "两种分支结算完恢复 ActionEnd；模式①自伤先完整结算，不把角色当前回合直接推进到下位玩家。"
+      ],
+      "branches": [
+        "模式①“无士气损失”取真实 NoMoraleLoss 标记，不是所有生命结界自伤均免。",
+        "模式②先本人付牌退形态，再受影响队友决定弃哪张；不能合成一人连选3张。"
+      ],
+      "choice_types": [
+        "onmyoji_life_barrier_mode",
+        "onmyoji_life_barrier_release_combo",
+        "onmyoji_life_barrier_release_target",
+        "onmyoji_life_barrier_support_target",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "1水晶在模式前框架支付，鬼火也在模式前增加。模式②的2同命格牌在组合提交即支付，之后的队友选牌不返还；不是纯上下文选择，通用无变化退费不能被界面默认承诺。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "本技能没有多步专属终止/退费处理；模式前鬼火已经变化，不能承诺取消返资源。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "阴阳师只见自己同命格组合；目标队友只见自己的弃牌候选，其他人仅见公开等待。实际公开弃牌、形态/鬼火、宝石/治疗/自伤公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1560
+        },
+        {
+          "file": "internal/engine/player/onmyoji/skill_handlers.go",
+          "line": 111
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 101
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 667
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 704
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "onmyoji_shikigami_descend",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 2
+        },
+        "runtime": "2张同命格牌由技能框架一次消费；无额外能量费，不消耗一次已经完成的原攻击。公开弃牌后不退。"
+      },
+      "flow": [
+        "阴阳师非式神形态时提交式神降临，通用代价选择本人2张同命格手牌；两张须真实同命格且非空命格。",
+        "合法提交后公开弃掉2张，Execute 进入式神形态并鬼火+1（上限3）。",
+        "为阴阳师追加1次攻击额外行动，进入行动结束/额外行动调度，由玩家自己另选攻击牌和目标。"
+      ],
+      "branches": [
+        "onmyoji_shikigami_pick 是注册兼容项，真实代价可由 system_discard_cards 承载。"
+      ],
+      "choice_types": [
+        "onmyoji_shikigami_pick",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "2张同命格牌由技能框架一次消费；无额外能量费，不消耗一次已经完成的原攻击。公开弃牌后不退。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "仅尚未执行的通用代价选择可取消；弃牌后进形态与额外攻击不可撤销。",
+        "decline": "发动前的可选响应可跳过，恢复原窗口；主动技能不据此生成跳过选项。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "选牌组合私有，最终代价牌、形态/鬼火及额外攻击公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1514
+        },
+        {
+          "file": "internal/engine/player/onmyoji/skill_handlers.go",
+          "line": 16
+        },
+        {
+          "file": "internal/engine/player/onmyoji/skill_handlers.go",
+          "line": 39
+        },
+        {
+          "file": "internal/engine/player/onmyoji/module.go",
+          "line": 29
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/onmyoji/onmyoji_rules_regression_test.go",
+        "internal/server/same_element_available_skills_test.go"
+      ]
+    },
+    {
+      "skill_id": "onmyoji_shikigami_shift",
+      "timing": [
+        "attack.play_card",
+        "attack.modify_card"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无独立资源或牌费用，不另确认；该摸牌不是伤害摸牌，治疗不能抵消。"
+      },
+      "flow": [
+        "只有阴阳转换实际生效时，runtime 构造带 yinyang_counter_active 的 Context 自动调用式神转换 handler；不是普通打牌就提示。",
+        "handler 先强制普通摸1，再鬼火+1至3；摸牌可插入通用摸牌响应与超限弃牌。",
+        "返回阴阳转换后续，再退出式神形态并用最终鬼火设置应战伤害，继续原应战链。"
+      ],
+      "branches": [
+        "onmyoji_shikigami_shift_pick 是兼容路由，当前自动路径不产生独立选项。"
+      ],
+      "choice_types": [
+        "onmyoji_shikigami_shift_pick",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "无独立资源或牌费用，不另确认；该摸牌不是伤害摸牌，治疗不能抵消。",
+      "cancel_policy": {
+        "deny": "没有本技能专属选择，已提交效果不可撤销。",
+        "abort": "不适用：无独立多步技能选择。",
+        "decline": "不适用：自动规则或最终主动提交，不单开可选响应。",
+        "back": "仅允许最终提交前的本地选牌/选人返回；提交后无回退步骤。"
+      },
+      "visibility": "摸1张的数量与鬼火变化公开，新牌身份仅阴阳师见；他人不看到超限候选。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1531
+        },
+        {
+          "file": "internal/engine/player/onmyoji/runtime.go",
+          "line": 88
+        },
+        {
+          "file": "internal/engine/player/onmyoji/skill_handlers.go",
+          "line": 61
+        },
+        {
+          "file": "internal/engine/player/onmyoji/skill_handlers.go",
+          "line": 69
+        },
+        {
+          "file": "internal/engine/player/onmyoji/runtime.go",
+          "line": 50
+        }
+      ],
+      "tested_by": []
+    },
+    {
+      "skill_id": "onmyoji_yinyang_shift",
+      "timing": [
+        "attack.play_card",
+        "attack.modify_card"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无独立能量费用；应战牌在最后目标提交时消耗。转换前可跳过或取消，转换已触发摸牌/鬼火后不能退回应战选牌。"
+      },
+      "flow": [
+        "阴阳师作为普通主动攻击目标时，战斗 hook 可对其同命格非暗系攻击牌开阴阳转换可选确认；同元素牌也可选择转换而非普通应战。",
+        "确认后选本人合法牌，再选原攻击者以外其队友为应战目标；普通应战若采用“异元素同命格”选项，也调用同一加成函数。",
+        "最终移除选中牌，ApplyFactionCounterBonuses 先鬼火+1，再自动式神转换摸1与鬼火+1；若原为式神则退出。",
+        "将应战牌 Damage 改为当时鬼火数（代码对本次转换统一设置，不只在式神形态设置），展示并弃牌，ResolveCounterAttack 替换原攻击。"
+      ],
+      "branches": [
+        "对同元素同命格牌可以不转换，仍普通应战；不应强迫多摸1。",
+        "正向使用yinyang_card→yinyang_counter_target；返回由角色HandleCancel恢复yinyang_card，真实引擎回归验证重选后只转换一次、不误扣咒束资源。"
+      ],
+      "choice_types": [
+        "onmyoji_yinyang_card",
+        "onmyoji_yinyang_confirm",
+        "onmyoji_yinyang_counter_target",
+        "onmyoji_yinyang_shift_pick",
+        "onmyoji_counter_card",
+        "onmyoji_counter_target"
+      ],
+      "payment_and_cancel": "无独立能量费用；应战牌在最后目标提交时消耗。转换前可跳过或取消，转换已触发摸牌/鬼火后不能退回应战选牌。",
+      "cancel_policy": {
+        "deny": "出牌与转换效果实际发生后不回滚。",
+        "abort": "带Flow的card步骤为abort，终止当前转换选择。",
+        "decline": "yinyang_confirm 可拒绝，恢复普通响应集合。",
+        "back": "target为back；角色处理器更新Flow历史并恢复yinyang_card，不提前触发鬼火或摸牌。"
+      },
+      "visibility": "未选应战牌只本人可见；最终应战牌与鬼火/形态/伤害修正公开；自动摸牌内容私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1522
+        },
+        {
+          "file": "internal/engine/player/onmyoji/timing_hooks.go",
+          "line": 70
+        },
+        {
+          "file": "internal/engine/player/onmyoji/runtime.go",
+          "line": 155
+        },
+        {
+          "file": "internal/engine/player/onmyoji/runtime.go",
+          "line": 50
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 184
+        },
+        {
+          "file": "internal/engine/player/onmyoji/choices.go",
+          "line": 22
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/onmyoji/onmyoji_skill_activated_test.go",
+        "internal/engine/player/onmyoji/counter_back_regression_test.go"
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "onmyoji_counter_card": "两个应战技能共用PromptFlow的步骤标识；正常正向使用binding/yinyang专属选择，不是额外技能。",
+    "onmyoji_counter_target": "两个应战技能共用PromptFlow的步骤标识；返回映射须保持原技能专属目标分支，不改变命格规则。"
+  }
+}

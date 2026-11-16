@@ -261,6 +261,7 @@ func resolvePlagueDeathTouchFinal(rt engineplayer.ChoiceRuntime, ctxData map[str
 	user.TurnState.HasActed = true
 	user.TurnState.LastActionType = string(model.ActionMagic)
 	user.TurnState.LastActionCard = nil
+	rt.ConfirmSkillTargets(user.ID, "plague_death_touch", []string{targetID}, false)
 	rt.AddPendingDamage(model.PendingDamage{
 		SourceID:   user.ID,
 		TargetID:   targetID,

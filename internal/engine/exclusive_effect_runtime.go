@@ -20,7 +20,7 @@ func (e *GameEngine) RunFieldCardsForHook(p *model.Player, hook model.FieldHook,
 
 		switch fc.Effect {
 		case model.EffectPoison:
-			e.applyPoisonEffect(p, fc.SourceID, ctx)
+			e.applyPoisonEffect(p, fc, ctx)
 		case model.EffectWeak:
 			remain = append(remain, fc)
 			continue
@@ -37,7 +37,14 @@ func (e *GameEngine) RunFieldCardsForHook(p *model.Player, hook model.FieldHook,
 }
 
 // applyPoisonEffect 应用中毒效果。
-func (e *GameEngine) applyPoisonEffect(p *model.Player, sourceID string, ctx *model.Context) {
+func (e *GameEngine) applyPoisonEffect(p *model.Player, fc *model.FieldCard, ctx *model.Context) {
+	sourceID := fc.SourceID
+	e.publishTimelineMarker(model.TimelineMarkerPayload{
+		PlayerID: p.ID, PlayerName: p.Name, TargetIDs: []string{p.ID},
+		NarrativeKind: "field_effect_triggered", VisualKind: "effect_token",
+		EffectType: string(model.EffectPoison), FieldCard: fc,
+		EffectText: "回合开始 · 中毒触发 · 基础法术伤害 1", Timing: string(model.TimingActionBefore),
+	})
 	allowCrimsonFaithHeal := sourceID != "" && sourceID == p.ID
 	e.AddPendingDamage(model.PendingDamage{
 		SourceID:              sourceID,
@@ -48,7 +55,6 @@ func (e *GameEngine) applyPoisonEffect(p *model.Player, sourceID string, ctx *mo
 	})
 	e.Log(fmt.Sprintf("[Effect] %s 受到中毒伤害", p.Name))
 }
-
 
 func (e *GameEngine) findSourceEffectCard(source *model.Player, effect model.EffectType) (*model.Player, *model.FieldCard) {
 	if source == nil {

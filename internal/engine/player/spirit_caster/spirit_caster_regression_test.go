@@ -1,6 +1,7 @@
 package spirit_caster_test
 
 import (
+	"slices"
 	"starcup-engine/internal/engine"
 	"starcup-engine/internal/testutils"
 	"strings"
@@ -11,6 +12,24 @@ import (
 	"starcup-engine/internal/model"
 	"starcup-engine/internal/rules"
 )
+
+func requireHundredNightRecipients(t *testing.T, obs *testutils.CaptureObserver, group bool, ids []string) {
+	t.Helper()
+	var seen int
+	for _, event := range obs.Events {
+		mark := event.TimelineMarker
+		if mark == nil || mark.NarrativeKind != "skill_targets_confirmed" || mark.SkillID != "sc_hundred_night" {
+			continue
+		}
+		seen++
+		if mark.GroupTargets != group || !slices.Equal(mark.TargetIDs, ids) || event.Cause == nil || event.Cause.OwnerID != "p1" {
+			t.Fatalf("wrong public recipients for chosen branch: %+v", mark)
+		}
+	}
+	if seen != 1 {
+		t.Fatalf("wanted one recipient declaration, got %d", seen)
+	}
+}
 
 func countSpiritCasterDamageEvents(obs *testutils.CaptureObserver, sourceID, targetID string, damage int, damageType model.DamageType) int {
 	if obs == nil {
@@ -369,6 +388,15 @@ func TestSpiritCasterHundredNight_FireRevealAOEWithCollapseResolvesEachTargetOnc
 	if len(game.State.PendingDamageQueue) != 2 {
 		t.Fatalf("expected two pending AOE damages, got %+v", game.State.PendingDamageQueue)
 	}
+	orderedTargets := []string{}
+	for _, pd := range game.State.PendingDamageQueue {
+		orderedTargets = append(orderedTargets, pd.TargetID)
+		if pd.Cause == nil || pd.Cause.SkillID != "sc_hundred_night" {
+			t.Fatalf("the spell must remain the damage source: %+v", pd)
+		}
+	}
+	testutils.RequireSingleSkillActivation(t, obs, "sc_spiritual_collapse", "p1", orderedTargets...)
+	requireHundredNightRecipients(t, obs, true, orderedTargets)
 	game.Drive()
 
 	if got := countSpiritCasterDamageEvents(obs, "p1", "p3", 2, model.MagicAttack); got != 1 {
@@ -392,7 +420,8 @@ func TestSpiritCasterHundredNight_FireRevealAOEWithCollapseResolvesEachTargetOnc
 }
 
 func TestSpiritCasterHundredNight_NonFireSingleTarget(t *testing.T) {
-	game := engine.NewGameEngine(testutils.NoopObserver{})
+	obs := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(obs)
 	if err := game.AddPlayer("p1", "SpiritCaster", "spirit_caster", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -405,6 +434,7 @@ func TestSpiritCasterHundredNight_NonFireSingleTarget(t *testing.T) {
 
 	p1 := game.State.Players["p1"]
 	p2 := game.State.Players["p2"]
+	p1.Crystal = 1
 	addSpiritCasterPowerForTest(p1, spiritCasterTestCard("pow_w", "水妖力", model.CardTypeMagic, model.ElementWater))
 
 	ctx := game.BuildContext(p1, p2, model.TimingAttackHit, &model.EventContext{
@@ -431,11 +461,19 @@ func TestSpiritCasterHundredNight_NonFireSingleTarget(t *testing.T) {
 	if err := game.HandleInterruptAction(model.PlayerAction{Type: model.CmdSelect, PlayerID: "p1", Selections: []int{2}}); err != nil { // 目标选 p3
 		t.Fatalf("choose target failed: %v", err)
 	}
+	testutils.RequireChoicePrompt(t, game, "p1", "sc_spiritual_collapse_confirm")
+	if err := game.HandleInterruptAction(model.PlayerAction{Type: model.CmdSelect, PlayerID: "p1", Selections: []int{1}}); err != nil {
+		t.Fatal(err)
+	}
+	requireHundredNightRecipients(t, obs, false, []string{"p3"})
+	if len(obs.SkillActivated("sc_spiritual_collapse")) != 0 || p1.Crystal != 1 {
+		t.Fatal("declining the damage bonus cannot issue an activation or spend energy")
+	}
 	if len(game.State.PendingDamageQueue) != 1 {
 		t.Fatalf("expected one pending damage, got %d", len(game.State.PendingDamageQueue))
 	}
 	pd := game.State.PendingDamageQueue[0]
-	if pd.TargetID != "p3" || pd.Damage != 1 || pd.DamageType != "magic" {
+	if pd.Cause == nil || pd.Cause.SkillID != "sc_hundred_night" || pd.TargetID != "p3" || pd.Damage != 1 || pd.DamageType != "magic" {
 		t.Fatalf("unexpected pending damage: %+v", pd)
 	}
 }

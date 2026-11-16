@@ -275,6 +275,8 @@ describe('ActionPanel skill availability', () => {
     })
 
     await userEvent.click(screen.getByTestId('skill-sage_arcane_codex'))
+    expect(mocks.submitUseSkill).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('skill-activation-confirm'))
 
     expect(mocks.submitUseSkill).toHaveBeenCalledWith(
       'sage_arcane_codex',
@@ -331,6 +333,8 @@ describe('ActionPanel skill availability', () => {
     })
 
     await userEvent.click(screen.getByTestId('skill-adventurer_fraud'))
+    expect(mocks.submitUseSkill).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('skill-activation-confirm'))
 
     expect(mocks.submitUseSkill).toHaveBeenCalledWith(
       'adventurer_fraud',
@@ -459,7 +463,7 @@ describe('ActionPanel skill availability', () => {
     expect(useInterruptStore().selectedSkill?.id).toBe('prayer_power_blessing')
   })
 
-  it('keeps all elementalist exclusive prompt-flow skills on the exclusive-card confirmation panel before handing off to the backend prompt flow', async () => {
+  it('selects targets before submitting elementalist exclusive cards, with freeze using server target prompts', async () => {
     for (const skillDef of ELEMENTALIST_EXCLUSIVE_PROMPT_SKILLS) {
       const pinia = createPinia()
       setActivePinia(pinia)
@@ -498,6 +502,8 @@ describe('ActionPanel skill availability', () => {
               },
             ],
           }),
+          p2: buildPlayer({ id: 'p2', camp: 'Blue', role: 'sealer' }),
+          p3: buildPlayer({ id: 'p3', camp: 'Blue', role: 'hero' }),
         },
         available_skills: [skill],
         characters: [elementalistCharacter],
@@ -527,11 +533,17 @@ describe('ActionPanel skill availability', () => {
 
       await userEvent.click(screen.getByTestId('skill-exclusive-confirm-btn'))
 
-      expect(mocks.submitUseSkill).toHaveBeenCalledWith(
-        skill.id,
-        [],
-        [0]
-      )
+      if (skill.id === 'elementalist_freeze') {
+        expect(mocks.submitUseSkill).toHaveBeenCalledWith(skill.id, [], [0])
+      } else {
+        expect(mocks.submitUseSkill).not.toHaveBeenCalled()
+        expect(useInterruptStore().skillMode).toBe('choosing_target')
+        expect(useInterruptStore().skillDiscardHandIndexes).toEqual([0])
+        useInterruptStore().setSkillTargetIds(['p2', 'p3'])
+        await waitFor(() => expect(screen.getByRole('button', { name: '确认发动' })).toBeEnabled())
+        await userEvent.click(screen.getByRole('button', { name: '确认发动' }))
+        expect(mocks.submitUseSkill).toHaveBeenCalledWith(skill.id, ['p2', 'p3'], [0])
+      }
       unmount()
     }
   })

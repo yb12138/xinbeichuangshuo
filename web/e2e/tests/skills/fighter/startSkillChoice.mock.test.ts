@@ -9,9 +9,9 @@ test.describe('fighter start skill choice protocol harness', () => {
     await protocolHarness.bootGame(startSkillChoiceScenario({ qi: 3, crystals: 1 }));
 
     await protocolHarness.pushServerMessage(startSkillChoicePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -24,9 +24,9 @@ test.describe('fighter start skill choice protocol harness', () => {
     await protocolHarness.bootGame(startSkillChoiceScenario({ qi: 4, crystals: 2 }));
 
     await protocolHarness.pushServerMessage(startSkillChoicePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-1')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -39,9 +39,9 @@ test.describe('fighter start skill choice protocol harness', () => {
     await protocolHarness.bootGame(startSkillChoiceScenario({ qi: 3, crystals: 1 }));
 
     await protocolHarness.pushServerMessage(startSkillChoicePrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('prompt-option-skip')
       .click();
     await protocolHarness.expectSubmitAction({

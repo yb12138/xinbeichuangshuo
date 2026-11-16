@@ -1,0 +1,429 @@
+{
+  "role_id": "bard",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "bd_descent_concerto",
+      "flow": [
+        "本回合法伤已作用于至少2名不同对手且为普通形态时询问",
+        "确认后选2张同系牌并公开弃置",
+        "灵感+1；若其中有法术牌，再选1名对手造成1法术伤害",
+        "不发动不消耗卡牌；后续伤害完成后回到原恢复点"
+      ],
+      "choice_types": [
+        "bd_descent_cards",
+        "bd_descent_confirm",
+        "bd_descent_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1914
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 167,
+          "symbol": "starcup-engine/internal/engine/player/bard.turnEndDescentHook"
+        },
+        {
+          "file": "internal/engine/player/bard/module.go",
+          "line": 27
+        },
+        {
+          "file": "internal/engine/player/bard/choices.go",
+          "line": 457
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/bard/bard_regression_test.go",
+        "internal/engine/player/bard/bard_skill_activated_test.go",
+        "internal/server/action_flow_cause_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bd_descent_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_descent_confirm",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_descent_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bd_dissonance_chord",
+      "flow": [
+        "选择合法X>1，确认移除X灵感；必要时退出囚徒形态",
+        "选择双方各摸X-1或各弃X-1，再选目标",
+        "摸牌分支分别处理各自摸牌与爆牌",
+        "弃牌分支依次将当前决策人切换到实际弃牌者，各自选择自己的牌",
+        "完成双方步骤后恢复额外行动阶段"
+      ],
+      "choice_types": [
+        "bd_dissonance_discard_step",
+        "bd_dissonance_mode",
+        "bd_dissonance_target",
+        "bd_dissonance_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1925
+        },
+        {
+          "file": "internal/engine/player/bard/skill_usability.go",
+          "line": 12,
+          "symbol": "starcup-engine/internal/engine/player/bard.CheckDissonanceChordUsability"
+        },
+        {
+          "file": "internal/engine/player/bard/module.go",
+          "line": 30
+        },
+        {
+          "file": "internal/engine/player/bard/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/bard/bard_audit_1105_regression_test.go",
+        "internal/engine/player/bard/bard_regression_test.go",
+        "internal/engine/player/bard/bard_skill_fix_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bd_dissonance_discard_step",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_dissonance_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_dissonance_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_dissonance_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bd_forbidden_verse",
+      "flow": [
+        "激昂狂想曲或胜利交响诗结算后自动检查灵感",
+        "灵感未满：灵感+1并移除永恒乐章",
+        "灵感已满：对自己造成3法术伤害，普通形态进入永恒囚徒",
+        "先完成自伤与插入响应，再恢复父流程"
+      ],
+      "choice_types": [
+        "bd_forbidden_verse_pick"
+      ],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1934
+        },
+        {
+          "file": "internal/engine/player/bard/module.go",
+          "line": 86
+        },
+        {
+          "file": "internal/engine/player/bard/choices.go",
+          "line": 1328
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/bard/bard_skill_activated_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bd_forbidden_verse_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bd_hope_fugue",
+      "flow": [
+        "支付水晶后可先选择摸1或不摸",
+        "选择放置永恒乐章或转移现有永恒乐章",
+        "放置分支选合法队友；转移分支选另一我方角色并由本人选1牌弃置",
+        "转移后按选择取得治疗或灵感，保留状态来源和新宿主"
+      ],
+      "choice_types": [
+        "bd_hope_draw_confirm",
+        "bd_hope_mode",
+        "bd_hope_place_target",
+        "bd_hope_transfer_discard",
+        "bd_hope_transfer_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1957
+        },
+        {
+          "file": "internal/engine/player/bard/module.go",
+          "line": 90
+        },
+        {
+          "file": "internal/engine/player/bard/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/bard/bard_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bd_hope_draw_confirm",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_hope_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_hope_place_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_hope_transfer_discard",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_hope_transfer_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bd_rousing_rhapsody",
+      "flow": [
+        "回合开始确认我方永恒乐章与可用分支",
+        "选择对2名对手各造成1法术伤害，或本人弃2牌",
+        "伤害分支选2名合法目标后依引擎顺序结算；弃牌分支本人选牌",
+        "结算完成进入禁忌诗篇的后置判断"
+      ],
+      "choice_types": [
+        "bd_rousing_discard_cards",
+        "bd_rousing_mode",
+        "bd_rousing_targets"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1941
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 25,
+          "symbol": "starcup-engine/internal/engine/player/bard.turnStartRousingHook"
+        },
+        {
+          "file": "internal/engine/player/bard/module.go",
+          "line": 24
+        },
+        {
+          "file": "internal/engine/player/bard/choices.go",
+          "line": 818
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/bard/bard_regression_test.go",
+        "internal/engine/player/bard/bard_skill_activated_test.go",
+        "internal/engine/player/bard/bard_presentation_flow_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bd_rousing_discard_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_rousing_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_rousing_targets",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "bd_victory_symphony",
+      "flow": [
+        "回合结束有永恒乐章时可确认发动",
+        "选择提炼团队指定星石为个人能量，或团队宝石+1且自身治疗+1",
+        "提炼分支选择真实星石并保持种类；收益分支应用容量",
+        "然后进入禁忌诗篇判断并恢复回合结束"
+      ],
+      "choice_types": [
+        "bd_victory_confirm",
+        "bd_victory_extract_stone",
+        "bd_victory_mode"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1950
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 95,
+          "symbol": "starcup-engine/internal/engine/player/bard.turnEndVictoryHook"
+        },
+        {
+          "file": "internal/engine/player/bard/module.go",
+          "line": 25
+        },
+        {
+          "file": "internal/engine/player/bard/choices.go",
+          "line": 983
+        },
+        {
+          "file": "internal/engine/player/bard/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/bard/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/bard/bard_regression_test.go",
+        "internal/engine/player/bard/bard_skill_activated_test.go",
+        "internal/engine/player/bard/bard_presentation_flow_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "bd_victory_confirm",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_victory_extract_stone",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "bd_victory_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "bd_rousing_confirm": "旧振奋狂想曲确认标识仅保留注册；当前从bd_rousing_mode开始，未发现当前提示构造或处理器",
+    "bd_victory_mode": "兼容旧二段模式路由：当前自然turnEndVictoryHook推bd_victory_confirm三选一，由handleVictoryConfirm直接调用handleVictoryMode共用效果；旧responseContext函数未被调用，不能将旧case未执行等同胜利交响诗未测试"
+  }
+}

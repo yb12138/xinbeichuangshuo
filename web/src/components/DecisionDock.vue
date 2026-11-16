@@ -15,7 +15,7 @@ import { useInterruptStore } from '../stores/interrupt.store'
 import { useSessionStore } from '../stores/session.store'
 import { useSnapshotStore } from '../stores/snapshot.store'
 import { useUiStore } from '../stores/ui.store'
-import { characterArtSrc } from '../constants/characterArt'
+import { playerArtSrc } from '../constants/characterArt'
 
 provide(DECISION_DOCKED, true)
 
@@ -24,7 +24,7 @@ const sessionStore = useSessionStore()
 const snapshotStore = useSnapshotStore()
 const uiStore = useUiStore()
 
-const prompt = computed(() => interruptStore.currentPrompt)
+const prompt = computed(() => interruptStore.presentedPrompt)
 const myId = computed(() => sessionStore.myPlayerId)
 
 /** 行动选择枢纽与爆牌弃牌仍由右下角 ActionPanel 处理。 */
@@ -111,7 +111,7 @@ const header = computed(() => {
     title: title || KIND_TITLE[p.presentation?.kind || ''] || '请选择',
     message,
     description: skillDescription(skillId, skillId ? '' : bracketTitle.value),
-    avatar: characterArtSrc(snapshotStore.players[avatarOwner]?.role),
+    avatar: playerArtSrc(snapshotStore.players[avatarOwner]),
     who: fromOther ? `${seatName(fromOther)} → 你` : `${seatName(myId.value)}`,
     band: interrupted.value ? (fromOther ? `${seatName(fromOther)}${title ? `的【${title}】` : ''}要求你响应` : '对方回合中需要你做出选择') : '',
   }
@@ -136,12 +136,15 @@ onMounted(() => {
 })
 const waitedSeconds = computed(() => Math.max(0, Math.floor((now.value - waitStartedAt.value) / 1000)))
 /** 等待超过 20 秒才显示，避免每个决策一出现就带着数字。 */
-const waitLabel = computed(() => (waitedSeconds.value >= 20 ? `已等待 ${waitedSeconds.value} 秒` : ''))
+const waitLabel = computed(() => {
+  if (prompt.value?.presentation?.kind === 'response') return '等你选择'
+  return waitedSeconds.value >= 20 ? `已等待 ${waitedSeconds.value} 秒` : ''
+})
 
 // —— 收起：每次出现新的提示都重新展开；打断时强制展开 ——
 const promptKey = computed(() => {
   const p = prompt.value
-  return p ? `${p.choice_type || ''}|${p.skill_id || ''}|${p.message}|${(p.options || []).length}` : ''
+  return p?.prompt_id || (p ? `${p.choice_type || ''}|${p.skill_id || ''}|${p.message}|${(p.options || []).length}` : '')
 })
 watch(promptKey, () => {
   uiStore.setDecisionDockCollapsed(false)
@@ -373,14 +376,13 @@ const dockStyle = computed(() => {
   max-height: calc(100% - var(--decision-dock-hand-clearance, 196px) - 80px);
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, var(--bt-panel-raised), transparent 70%),
-    linear-gradient(180deg, var(--bt-bg-1, #0d1420), var(--bt-bg-0, #070b14));
+  border-radius: var(--bt-radius);
+  color: var(--bt-text);
+  background: linear-gradient(180deg, var(--bt-panel-raised), var(--bt-panel) 72%);
   box-shadow:
     0 0 0 1px var(--bt-chrome-mid),
-    0 0 0 3px rgba(0, 0, 0, 0.55),
-    0 18px 40px rgba(0, 0, 0, 0.6);
+    0 2px 0 1px var(--bt-bg-0),
+    0 12px 26px rgba(0, 0, 0, 0.5);
   pointer-events: auto;
   transition: box-shadow 0.2s ease;
 }
@@ -388,7 +390,7 @@ const dockStyle = computed(() => {
   content: '';
   position: absolute;
   inset: 4px;
-  border-radius: 7px;
+  border-radius: var(--bt-radius-sm);
   border: 1px solid var(--bt-hairline-soft);
   pointer-events: none;
 }
@@ -396,15 +398,13 @@ const dockStyle = computed(() => {
   box-shadow:
     0 0 0 1px var(--bt-select),
     0 0 0 3px rgba(0, 0, 0, 0.55),
-    0 0 24px var(--bt-select-glow),
-    0 24px 50px rgba(0, 0, 0, 0.65);
+    0 18px 32px rgba(0, 0, 0, 0.55);
 }
 .decision-dock--interrupt {
   box-shadow:
     0 0 0 1px var(--bt-danger),
     0 0 0 3px rgba(0, 0, 0, 0.55),
-    0 0 30px rgba(226, 82, 94, 0.35),
-    0 18px 40px rgba(0, 0, 0, 0.6);
+    0 12px 26px rgba(0, 0, 0, 0.5);
 }
 
 /* 窄条：贴近手牌上方，宽一些、矮一些 */
@@ -418,8 +418,8 @@ const dockStyle = computed(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 16px;
-  border-radius: 10px 10px 0 0;
-  background: linear-gradient(90deg, rgba(192, 48, 60, 0.85), rgba(192, 48, 60, 0));
+  border-radius: var(--bt-radius) var(--bt-radius) 0 0;
+  background: color-mix(in srgb, var(--bt-red) 55%, var(--bt-bg-0));
   font-size: 12px;
   font-weight: 700;
   color: var(--bt-text);
@@ -427,8 +427,8 @@ const dockStyle = computed(() => {
 .decision-dock__band-tag {
   padding: 0 8px;
   border-radius: 3px;
-  background: #fff;
-  color: var(--bt-red);
+  background: var(--bt-paper-light);
+  color: #733d31;
 }
 
 .decision-dock__head {
@@ -443,7 +443,7 @@ const dockStyle = computed(() => {
   border-bottom: 1px solid var(--bt-hairline-soft);
 }
 .decision-dock__head:hover {
-  background: rgba(185, 193, 205, 0.04);
+  background: rgba(221, 207, 170, 0.04);
 }
 /* 拖动把手：标题栏顶部居中的 2×3 点阵，悬停 / 聚焦时提亮 */
 .decision-dock__grip {
@@ -486,10 +486,10 @@ const dockStyle = computed(() => {
   border-radius: 50%;
   object-fit: cover;
   object-position: center 20%;
-  box-shadow: 0 0 0 2px var(--bt-active), 0 0 10px var(--bt-active-glow);
+  box-shadow: 0 0 0 1px var(--bt-active), 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 .decision-dock--interrupt .decision-dock__avatar {
-  box-shadow: 0 0 0 2px var(--bt-danger), 0 0 10px rgba(226, 82, 94, 0.45);
+  box-shadow: 0 0 0 1px var(--bt-danger), 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 .decision-dock--strip .decision-dock__avatar {
   width: 34px;
@@ -505,20 +505,21 @@ const dockStyle = computed(() => {
 }
 .decision-dock__title {
   font-size: 18px;
+  font-family: var(--font-ui-title);
   font-weight: 800;
-  letter-spacing: 3px;
+  letter-spacing: 1px;
   line-height: 1.2;
   color: var(--bt-text);
 }
 .decision-dock--strip .decision-dock__title {
   font-size: 16px;
-  letter-spacing: 2px;
+  letter-spacing: 1px;
 }
 .decision-dock__message {
   margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--bt-text-sub);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bt-text);
 }
 .decision-dock__meta {
   flex: none;
@@ -551,7 +552,7 @@ const dockStyle = computed(() => {
 }
 .decision-dock__dots i.is-current {
   background: var(--bt-select);
-  box-shadow: 0 0 5px var(--bt-select-glow);
+  box-shadow: 0 0 0 1px var(--bt-select);
 }
 .decision-dock__wait {
   white-space: nowrap;
@@ -576,13 +577,20 @@ const dockStyle = computed(() => {
   box-shadow: 0 0 0 1px var(--bt-chrome);
 }
 
+.decision-dock__tool:focus-visible,
+.decision-dock__desc-toggle:focus-visible,
+.decision-dock-pill:focus-visible {
+  outline: 2px solid var(--bt-active);
+  outline-offset: 3px;
+}
+
 .decision-dock__desc {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 6px 14px;
-  border-bottom: 1px solid var(--bt-hairline-soft);
-  background: rgba(0, 0, 0, 0.18);
+  border-bottom: 1px solid var(--bt-chrome-mid);
+  background: var(--bt-paper);
 }
 .decision-dock__desc-toggle {
   flex: none;
@@ -593,13 +601,13 @@ const dockStyle = computed(() => {
   border: none;
   border-radius: 4px;
   font-size: 11px;
-  color: var(--bt-chrome);
-  background: var(--bt-bg-0);
-  box-shadow: 0 0 0 1px var(--bt-chrome-mid);
+  color: var(--bt-ink);
+  background: rgba(121, 107, 80, 0.1);
+  box-shadow: 0 0 0 1px rgba(121, 107, 80, 0.6);
   cursor: pointer;
 }
 .decision-dock__desc-toggle:hover {
-  color: var(--bt-chrome-hi);
+  color: #624b26;
 }
 .decision-dock__desc-text {
   margin: 0;
@@ -607,7 +615,7 @@ const dockStyle = computed(() => {
   overflow-y: auto;
   font-size: 12px;
   line-height: 1.55;
-  color: var(--bt-text-sub);
+  color: var(--bt-ink);
 }
 
 .decision-dock__body {
@@ -649,10 +657,9 @@ const dockStyle = computed(() => {
   border-radius: 999px;
   color: var(--bt-text);
   background: var(--bt-panel-raised);
-  box-shadow: 0 0 0 1px var(--bt-active), 0 0 0 3px rgba(0, 0, 0, 0.55), 0 0 18px var(--bt-active-glow);
+  box-shadow: 0 0 0 1px var(--bt-active), 0 2px 0 1px var(--bt-bg-0), 0 6px 12px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
   cursor: pointer;
-  animation: decision-pill-breathe 1.4s ease-in-out infinite;
 }
 .decision-dock-pill__avatar {
   width: 30px;
@@ -680,10 +687,11 @@ const dockStyle = computed(() => {
   margin-left: 4px;
   color: var(--bt-active);
   font-size: 14px;
+  animation: decision-pill-prompt 2.6s ease-in-out infinite;
 }
-@keyframes decision-pill-breathe {
+@keyframes decision-pill-prompt {
   50% {
-    box-shadow: 0 0 0 1px var(--bt-active), 0 0 0 3px rgba(0, 0, 0, 0.55), 0 0 6px transparent;
+    transform: translateY(-2px);
   }
 }
 
@@ -697,8 +705,18 @@ const dockStyle = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .decision-dock-pill {
+  .decision-dock-pill__open {
     animation: none;
+  }
+
+  .decision-dock,
+  .decision-dock__grip i,
+  .decision-dock__tool,
+  .decision-dock__desc-toggle,
+  .decision-dock-pill,
+  .decision-dock-pop-enter-active,
+  .decision-dock-pop-leave-active {
+    transition: none !important;
   }
 }
 

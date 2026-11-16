@@ -20,12 +20,6 @@ func (e *GameEngine) NextTurn() {
 		e.Log("[Debug] NextTurn 被阻止：存在 PendingInterrupt")
 		return // Silently prevent turn progression during interrupts
 	}
-	if e.actionSummaryTurn <= 0 {
-		e.actionSummaryTurn = 1
-	} else {
-		e.actionSummaryTurn++
-	}
-
 	currentPid := e.State.PlayerOrder[e.State.CurrentTurn]
 	player := e.State.Players[currentPid]
 
@@ -58,6 +52,13 @@ func (e *GameEngine) NextTurn() {
 		e.State.CurrentTurn = (e.State.CurrentTurn + 1) % len(e.State.PlayerOrder)
 		nextPid = e.State.PlayerOrder[e.State.CurrentTurn]
 	}
+	if e.actionSummaryTurn <= 0 {
+		e.actionSummaryTurn = 1
+	} else {
+		e.actionSummaryTurn++
+	}
+
+	e.ensureNarrativeWindow(nextPid)
 	e.Log(fmt.Sprintf("[Debug] NextTurn 切换结果: from=%s to=%s", currentPid, nextPid))
 
 	e.prepareNextTurnRuntime(e.State.Players[nextPid])

@@ -24,7 +24,13 @@ func (h *HolyLancerRevelationHandler) Execute(ctx *model.Context) error {
 type HolyLancerRadianceHandler struct{ engineplayer.BaseHandler }
 
 func (h *HolyLancerRadianceHandler) Execute(ctx *model.Context) error {
-	for _, p := range ctx.Game.GetAllPlayers() {
+	players := ctx.Game.GetAllPlayers()
+	targets := make([]string, 0, len(players))
+	for _, p := range players {
+		targets = append(targets, p.ID)
+	}
+	ctx.Game.ConfirmSkillTargets(ctx.User.ID, "holy_lancer_radiance", targets, true)
+	for _, p := range players {
 		ctx.Game.Heal(p.ID, 1)
 	}
 	model.AppendAttackAction(ctx.User, "辉耀")

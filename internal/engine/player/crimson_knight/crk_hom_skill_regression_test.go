@@ -215,7 +215,8 @@ func TestCrimsonKnightHotForm_DamageOverflowNoMoraleLoss(t *testing.T) {
 }
 
 func TestHomRuneReforge_ReallocateAndOverflowCheckOnTurnEnd(t *testing.T) {
-	g := engine.NewGameEngine(testutils.NoopObserver{})
+	obs := &testutils.CaptureObserver{}
+	g := engine.NewGameEngine(obs)
 	if err := g.AddPlayer("p1", "Hom", "war_homunculus", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -243,6 +244,7 @@ func TestHomRuneReforge_ReallocateAndOverflowCheckOnTurnEnd(t *testing.T) {
 	if err := g.ConfirmStartupSkill("p1", "hom_rune_reforge"); err != nil {
 		t.Fatalf("confirm rune reforge failed: %v", err)
 	}
+	testutils.RequireSingleSkillActivation(t, obs, "hom_rune_reforge", "p1", "p1")
 	if got := p1.Gem; got != 0 {
 		t.Fatalf("expected gem consumed to 0, got %d", got)
 	}
@@ -453,7 +455,8 @@ func TestHomGlyphFusion_CanTriggerWithSameElementAsAttack(t *testing.T) {
 }
 
 func TestHomAttackMissResponseGroup_ChooseOneOnly(t *testing.T) {
-	g := engine.NewGameEngine(testutils.NoopObserver{})
+	obs := &testutils.CaptureObserver{}
+	g := engine.NewGameEngine(obs)
 	if err := g.AddPlayer("p1", "Hom", "war_homunculus", model.RedCamp); err != nil {
 		t.Fatal(err)
 	}
@@ -497,6 +500,10 @@ func TestHomAttackMissResponseGroup_ChooseOneOnly(t *testing.T) {
 
 	if err := g.ConfirmResponseSkill("p1", "hom_rage_suppress"); err != nil {
 		t.Fatalf("confirm rage suppress failed: %v", err)
+	}
+	testutils.RequireSingleSkillActivation(t, obs, "hom_rage_suppress", "p1", "p1")
+	if p1.Tokens["hom_war_rune"] != 0 || p1.Tokens["hom_magic_rune"] != 2 {
+		t.Fatalf("expected one rune to flip on the attacker, got %+v", p1.Tokens)
 	}
 	if g.State.PendingInterrupt != nil && testutils.InterruptHasSkillID(g.State.PendingInterrupt, "hom_glyph_fusion") {
 		t.Fatalf("expected glyph fusion to be removed after choosing rage suppress, got %+v", g.State.PendingInterrupt)

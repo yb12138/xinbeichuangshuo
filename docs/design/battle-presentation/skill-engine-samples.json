@@ -1,0 +1,2386 @@
+{
+  "matches": 764,
+  "production_startups": 1,
+  "skills": {
+    "adventurer_fraud": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "adventurer_lucky_fortune": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "adventurer_paradise": {
+      "actor": "p1",
+      "targets": [
+        "p2"
+      ],
+      "lineup": [
+        "adventurer",
+        "sealer",
+        "valkyrie",
+        "berserker",
+        "archer",
+        "angel"
+      ],
+      "evidence": "S3_adventurer_economy/S3_adventurer_economy_run_00",
+      "kind": "skill_activated"
+    },
+    "adventurer_steal_sky": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "angel_blessing": {
+      "actor": "p2",
+      "targets": [
+        "p1",
+        "p2"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "angel_bond": {
+      "actor": "p2",
+      "targets": [],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "angel_cleanse": {
+      "actor": "p3",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "war_homunculus",
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "angel_song": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "angel",
+        "sealer",
+        "adventurer",
+        "arbiter",
+        "saintess",
+        "assassin"
+      ],
+      "evidence": "S1_startup_chain/S1_startup_chain_run_07",
+      "kind": "skill_activated"
+    },
+    "angel_wall": {
+      "actor": "p2",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "arbiter_balance": {
+      "actor": "p3",
+      "targets": [],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "arbiter_doomsday": {
+      "actor": "p3",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "arbiter_judgment_tide": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "war_homunculus",
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "arbiter_law": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "arbiter",
+        "hero",
+        "war_homunculus",
+        "holy_bow",
+        "archer",
+        "sealer"
+      ],
+      "evidence": "opening-resources/StartGame",
+      "kind": "skill_activated"
+    },
+    "arbiter_ritual": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "arbiter",
+        "saintess",
+        "assassin",
+        "angel",
+        "sealer",
+        "adventurer"
+      ],
+      "evidence": "S1_startup_chain/S1_startup_chain_run_00",
+      "kind": "skill_activated"
+    },
+    "arbiter_ritual_break": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "arbiter",
+        "saintess",
+        "assassin",
+        "angel",
+        "sealer",
+        "adventurer"
+      ],
+      "evidence": "S1_startup_chain/S1_startup_chain_run_00",
+      "kind": "skill_activated"
+    },
+    "backlash": {
+      "actor": "p4",
+      "targets": [
+        "p3"
+      ],
+      "lineup": [
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard",
+        "beast_samurai"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bd_descent_concerto": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "bard",
+        "adventurer",
+        "angel",
+        "sealer",
+        "holy_lancer",
+        "saintess"
+      ],
+      "evidence": "S20_bard_hope_fugue/S20_bard_hope_fugue_run_00",
+      "kind": "skill_activated"
+    },
+    "bd_forbidden_verse": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "bard",
+        "adventurer",
+        "angel",
+        "sealer",
+        "holy_lancer",
+        "saintess"
+      ],
+      "evidence": "S20_bard_hope_fugue/S20_bard_hope_fugue_run_00",
+      "kind": "skill_activated"
+    },
+    "bd_hope_fugue": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "bard",
+        "adventurer",
+        "angel",
+        "sealer",
+        "holy_lancer",
+        "saintess"
+      ],
+      "evidence": "S20_bard_hope_fugue/S20_bard_hope_fugue_run_00",
+      "kind": "skill_activated"
+    },
+    "bd_rousing_rhapsody": {
+      "actor": "p1",
+      "activated_by": "p2",
+      "targets": [
+        "p4",
+        "p5"
+      ],
+      "lineup": [
+        "bard",
+        "adventurer",
+        "angel",
+        "sealer",
+        "holy_lancer",
+        "saintess"
+      ],
+      "evidence": "S20_bard_hope_fugue/S20_bard_hope_fugue_run_00",
+      "kind": "skill_activated"
+    },
+    "berserker_frenzy": {
+      "actor": "p2",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "berserker_tear": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "berserker",
+        "saintess",
+        "angel",
+        "holy_lancer",
+        "adventurer",
+        "valkyrie"
+      ],
+      "evidence": "S4_berserker_damage/S4_berserker_damage_run_04",
+      "kind": "skill_activated"
+    },
+    "blood_blade": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "holy_lancer",
+        "adventurer",
+        "valkyrie",
+        "berserker",
+        "saintess",
+        "angel"
+      ],
+      "evidence": "S4_berserker_damage/S4_berserker_damage_run_03",
+      "kind": "skill_activated"
+    },
+    "blood_roar": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "sealer",
+        "valkyrie",
+        "berserker",
+        "archer",
+        "angel"
+      ],
+      "evidence": "S3_adventurer_economy/S3_adventurer_economy_run_00",
+      "kind": "skill_activated"
+    },
+    "bp_backflow": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bp_bleeding": {
+      "actor": "p5",
+      "targets": [
+        "p5"
+      ],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bp_blood_sorrow": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bp_blood_wail": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "bard",
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess"
+      ],
+      "evidence": "bd_dissonance_chord/focus-1",
+      "kind": "skill_activated"
+    },
+    "bp_shared_life": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bs_beast_return": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bs_beast_soul_alert": {
+      "actor": "p2",
+      "targets": [
+        "p5"
+      ],
+      "lineup": [
+        "bard",
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess"
+      ],
+      "evidence": "bd_dissonance_chord/focus-0",
+      "kind": "skill_activated"
+    },
+    "bs_beast_soul_will": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bs_one_strike_no_thought": {
+      "actor": "p2",
+      "targets": [],
+      "lineup": [
+        "bard",
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess"
+      ],
+      "evidence": "bd_victory_symphony/focus-2",
+      "kind": "skill_activated"
+    },
+    "bs_warrior_zanshin": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bt_dance": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bw_blazing_codex": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bw_rebirth_clock": {
+      "actor": "p4",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bw_substitute_doll": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "bw_witch_wrath": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "bard",
+        "beast_samurai",
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess"
+      ],
+      "evidence": "bd_dissonance_chord/focus-0",
+      "kind": "skill_activated"
+    },
+    "crk_bloody_prayer": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer",
+        "crimson_knight"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "crk_crimson_pact": {
+      "actor": "p4",
+      "targets": [
+        "p3"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "crk_hot_blood": {
+      "actor": "p4",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "crk_killing_feast": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer",
+        "crimson_knight"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "css_blood_thorns": {
+      "actor": "p2",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist",
+        "elf_archer",
+        "fighter",
+        "hero"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "css_crimson_flash": {
+      "actor": "p2",
+      "targets": [],
+      "lineup": [
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist",
+        "elf_archer",
+        "fighter",
+        "hero"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "destruction_storm": {
+      "actor": "p1",
+      "targets": [
+        "p4",
+        "p5"
+      ],
+      "lineup": [
+        "magical_girl",
+        "elementalist",
+        "sealer",
+        "adventurer",
+        "angel",
+        "arbiter"
+      ],
+      "evidence": "S8_magic_bullet_chain/S8_magic_bullet_chain_run_00",
+      "kind": "skill_activated"
+    },
+    "earth_seal": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie",
+        "war_homunculus"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "elementalist_absorb": {
+      "actor": "p6",
+      "targets": [
+        "p6"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "elementalist_fireball": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "angel",
+        "saintess",
+        "arbiter",
+        "magical_girl",
+        "elementalist",
+        "sealer"
+      ],
+      "evidence": "S9_angel_guard/S9_angel_guard_run_02",
+      "kind": "skill_activated"
+    },
+    "elementalist_freeze": {
+      "actor": "p5",
+      "targets": [
+        "p1",
+        "p2"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "magical_girl",
+        "elementalist",
+        "sealer"
+      ],
+      "evidence": "S8_magic_bullet_chain/S8_magic_bullet_chain_run_01",
+      "kind": "skill_activated"
+    },
+    "elementalist_ignite": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "angel",
+        "saintess",
+        "arbiter",
+        "magical_girl",
+        "elementalist",
+        "sealer"
+      ],
+      "evidence": "S9_angel_guard/S9_angel_guard_run_00",
+      "kind": "skill_activated"
+    },
+    "elementalist_meteor": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "magical_girl",
+        "elementalist",
+        "sealer"
+      ],
+      "evidence": "S8_magic_bullet_chain/S8_magic_bullet_chain_run_01",
+      "kind": "skill_activated"
+    },
+    "elementalist_moonlight": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "angel",
+        "saintess",
+        "arbiter",
+        "magical_girl",
+        "elementalist",
+        "sealer"
+      ],
+      "evidence": "S9_angel_guard/S9_angel_guard_run_00",
+      "kind": "skill_activated"
+    },
+    "elementalist_thunder_strike": {
+      "actor": "p2",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "magical_girl",
+        "elementalist",
+        "sealer",
+        "adventurer",
+        "angel",
+        "arbiter"
+      ],
+      "evidence": "S8_magic_bullet_chain/S8_magic_bullet_chain_run_04",
+      "kind": "skill_activated"
+    },
+    "elementalist_wind_blade": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "elf_animal_companion": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "elf_elemental_shot": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "fighter_burst_crash": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "fighter",
+        "hero",
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer"
+      ],
+      "evidence": "fighter_burst_crash/focus-0",
+      "kind": "skill_activated"
+    },
+    "fighter_charge_strike": {
+      "actor": "p2",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "fire_seal": {
+      "actor": "p2",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "five_elements_bind": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "sealer",
+        "angel",
+        "holy_lancer",
+        "archer",
+        "magical_girl",
+        "adventurer"
+      ],
+      "evidence": "S2_seal_chain/S2_seal_chain_run_00",
+      "kind": "skill_activated"
+    },
+    "flash_trap": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "frost_prayer": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "gale_skill": {
+      "actor": "p2",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "berserker",
+        "blade_master",
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer",
+        "crimson_knight"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "gale_slash": {
+      "actor": "p1",
+      "targets": [
+        "p5"
+      ],
+      "lineup": [
+        "blade_master",
+        "saintess",
+        "sealer",
+        "angel",
+        "magical_girl",
+        "adventurer"
+      ],
+      "evidence": "S6_blademaster_break_shield/S6_blademaster_break_shield_run_00",
+      "kind": "skill_activated"
+    },
+    "god_protection": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "angel",
+        "sealer",
+        "adventurer",
+        "arbiter",
+        "saintess",
+        "assassin"
+      ],
+      "evidence": "S1_startup_chain/S1_startup_chain_run_01",
+      "kind": "skill_activated"
+    },
+    "hb_heavenly_bow": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "hb_holy_shard_storm": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "hb_light_burst": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "hb_meteor_bullet": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "hb_meteor_bullet/focus-0",
+      "kind": "skill_activated"
+    },
+    "hb_radiant_descent": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "heal": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "healing_light": {
+      "actor": "p1",
+      "targets": [
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "hero_exhaustion": {
+      "actor": "p4",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elementalist",
+        "elf_archer",
+        "fighter",
+        "hero",
+        "holy_bow",
+        "holy_lancer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "hero_forbidden_power": {
+      "actor": "p3",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "hero_heart": {
+      "actor": "p2",
+      "targets": [
+        "p2"
+      ],
+      "lineup": [
+        "arbiter",
+        "hero",
+        "war_homunculus",
+        "holy_bow",
+        "archer",
+        "sealer"
+      ],
+      "evidence": "opening-resources/StartGame",
+      "kind": "skill_activated"
+    },
+    "hero_roar": {
+      "actor": "p3",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "holy_lancer_earth_spear": {
+      "actor": "p2",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "holy_lancer_holy_strike": {
+      "actor": "p2",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "holy_lancer_prayer": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "holy_lancer",
+        "saintess",
+        "valkyrie",
+        "berserker",
+        "assassin",
+        "archer"
+      ],
+      "evidence": "S7_holy_lancer_saintess/S7_holy_lancer_saintess_run_00",
+      "kind": "skill_activated"
+    },
+    "holy_lancer_punishment": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl",
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "holy_lancer_radiance": {
+      "actor": "p2",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "holy_lancer_sky_spear": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "holy_lancer",
+        "adventurer",
+        "valkyrie",
+        "berserker",
+        "saintess",
+        "angel"
+      ],
+      "evidence": "S4_berserker_damage/S4_berserker_damage_run_01",
+      "kind": "skill_activated"
+    },
+    "holy_sword": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "angel",
+        "holy_lancer",
+        "assassin",
+        "archer",
+        "sealer",
+        "blade_master"
+      ],
+      "evidence": "S5_archer_miss/S5_archer_miss_run_05",
+      "kind": "skill_activated"
+    },
+    "hom_battle_pattern": {
+      "actor": "p3",
+      "targets": [
+        "p3"
+      ],
+      "lineup": [
+        "arbiter",
+        "hero",
+        "war_homunculus",
+        "holy_bow",
+        "archer",
+        "sealer"
+      ],
+      "evidence": "opening-resources/StartGame",
+      "kind": "skill_activated"
+    },
+    "hom_glyph_fusion": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "war_homunculus",
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "hom_rune_smash": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "war_homunculus",
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "lightning_arrow": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "magic_blast": {
+      "actor": "p6",
+      "targets": [
+        "p1",
+        "p2"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "magic_bullet_control": {
+      "actor": "p1",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "magical_girl",
+        "elementalist",
+        "sealer",
+        "adventurer",
+        "angel",
+        "arbiter"
+      ],
+      "evidence": "S8_magic_bullet_chain/S8_magic_bullet_chain_run_00",
+      "kind": "skill_activated"
+    },
+    "magic_bullet_fusion": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "magic_surge": {
+      "actor": "p2",
+      "targets": [],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "mercy": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "angel",
+        "sealer",
+        "adventurer",
+        "arbiter",
+        "saintess",
+        "assassin"
+      ],
+      "evidence": "S1_startup_chain/S1_startup_chain_run_01",
+      "kind": "skill_activated"
+    },
+    "mg_blasphemy": {
+      "actor": "p1",
+      "targets": [
+        "p6"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "mg_dark_moon_curse": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "mg_medusa_eye": {
+      "actor": "p1",
+      "targets": [
+        "p6"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "mg_new_moon_shelter": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ml_dark_barrier": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ml_dark_release": {
+      "actor": "p4",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ml_fullness": {
+      "actor": "p3",
+      "targets": [],
+      "lineup": [
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl",
+        "moon_goddess"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ml_phantom_stardust": {
+      "actor": "p4",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ms_asura_combo": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ms_shadow_gather": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ms_shadow_meteor": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ms_shadow_power": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ms_yellow_spring": {
+      "actor": "p3",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl",
+        "moon_goddess",
+        "onmyoji"
+      ],
+      "evidence": "mb_magic_pierce/focus-1",
+      "kind": "skill_activated"
+    },
+    "onmyoji_dark_ritual": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "onmyoji_life_barrier": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "onmyoji_shikigami_descend": {
+      "actor": "p2",
+      "targets": [],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "onmyoji_yinyang_shift": {
+      "actor": "p2",
+      "targets": [
+        "p5"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "plague_death_touch": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "magical_girl",
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest"
+      ],
+      "evidence": "magic_bullet_fusion_chain/focus-0",
+      "kind": "skill_activated"
+    },
+    "plague_immortal": {
+      "actor": "p3",
+      "targets": [],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "plague_outbreak": {
+      "actor": "p3",
+      "targets": [],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "plague_toxic_nova": {
+      "actor": "p2",
+      "targets": [],
+      "lineup": [
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "prayer_power_blessing": {
+      "actor": "p1",
+      "targets": [
+        "p2"
+      ],
+      "lineup": [
+        "prayer_master",
+        "priest",
+        "sage",
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "prayer_swift_blessing": {
+      "actor": "p4",
+      "targets": [
+        "p5"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "precise_shot": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "priest_divine_bless": {
+      "actor": "p3",
+      "targets": [],
+      "lineup": [
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess",
+        "sealer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "priest_divine_revelation": {
+      "actor": "p5",
+      "targets": [],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "priest_water_power": {
+      "actor": "p5",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "sage_magic_rebound": {
+      "actor": "p6",
+      "targets": [
+        "p1",
+        "p6"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "saint_heal": {
+      "actor": "p5",
+      "targets": [
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "lineup": [
+        "angel",
+        "sealer",
+        "adventurer",
+        "arbiter",
+        "saintess",
+        "assassin"
+      ],
+      "evidence": "S1_startup_chain/S1_startup_chain_run_01",
+      "kind": "skill_activated"
+    },
+    "sc_hundred_night": {
+      "actor": "p3",
+      "targets": [],
+      "lineup": [
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie",
+        "war_homunculus"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "sc_incantation": {
+      "actor": "p4",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "sc_talisman_thunder": {
+      "actor": "p1",
+      "targets": [
+        "p1",
+        "p2"
+      ],
+      "lineup": [
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie",
+        "saintess",
+        "sealer",
+        "soul_sorcerer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "sc_talisman_wind": {
+      "actor": "p4",
+      "targets": [
+        "p1",
+        "p2"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "seal_break": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "archer",
+        "magical_girl",
+        "adventurer",
+        "sealer",
+        "angel",
+        "holy_lancer"
+      ],
+      "evidence": "S2_seal_chain/S2_seal_chain_run_09",
+      "kind": "skill_activated"
+    },
+    "snipe": {
+      "actor": "p1",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "archer",
+        "sealer",
+        "adventurer",
+        "angel",
+        "holy_lancer",
+        "assassin"
+      ],
+      "evidence": "S12_archer_snipe_focus/S12_archer_snipe_focus_run_00",
+      "kind": "skill_activated"
+    },
+    "ss_soul_blast": {
+      "actor": "p3",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ss_soul_convert": {
+      "actor": "p6",
+      "targets": [
+        "p6"
+      ],
+      "lineup": [
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie",
+        "saintess",
+        "sealer",
+        "soul_sorcerer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ss_soul_devour": {
+      "actor": "p3",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ss_soul_link": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess",
+        "sealer",
+        "soul_sorcerer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ss_soul_mirror": {
+      "actor": "p3",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "ss_soul_recall": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess",
+        "sealer",
+        "soul_sorcerer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "stealth": {
+      "actor": "p3",
+      "targets": [],
+      "lineup": [
+        "arbiter",
+        "saintess",
+        "assassin",
+        "angel",
+        "sealer",
+        "adventurer"
+      ],
+      "evidence": "S1_startup_chain/S1_startup_chain_run_00",
+      "kind": "skill_activated"
+    },
+    "sword_shadow": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "blade_master",
+        "saintess",
+        "sealer",
+        "angel",
+        "magical_girl",
+        "adventurer"
+      ],
+      "evidence": "S6_blademaster_break_shield/S6_blademaster_break_shield_run_00",
+      "kind": "skill_activated"
+    },
+    "thunder_seal": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess",
+        "sealer",
+        "soul_sorcerer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "valkyrie_divine_pursuit": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "valkyrie_heroic_summon": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "valkyrie_military_glory": {
+      "actor": "p6",
+      "targets": [
+        "p6"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "valkyrie_order_seal": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "valkyrie_peace_walker": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "saintess",
+        "sealer",
+        "soul_sorcerer",
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "water_seal": {
+      "actor": "p5",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie",
+        "saintess",
+        "sealer",
+        "soul_sorcerer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    },
+    "wind_fury": {
+      "actor": "p6",
+      "targets": [],
+      "lineup": [
+        "angel",
+        "holy_lancer",
+        "assassin",
+        "archer",
+        "sealer",
+        "blade_master"
+      ],
+      "evidence": "S5_archer_miss/S5_archer_miss_run_03",
+      "kind": "skill_activated"
+    },
+    "wind_seal": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage",
+        "saintess",
+        "sealer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_activated"
+    }
+  },
+  "other_public_results": {
+    "bd_dissonance_chord": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "adventurer",
+        "angel",
+        "arbiter",
+        "archer",
+        "assassin",
+        "bard"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    },
+    "bw_heavenfire_cleave": {
+      "actor": "p1",
+      "targets": [
+        "p2"
+      ],
+      "lineup": [
+        "blaze_witch",
+        "blood_priestess",
+        "butterfly_dancer",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "bw_pain_link/focus-1",
+      "kind": "skill_declared"
+    },
+    "css_blood_rose": {
+      "actor": "p2",
+      "targets": [
+        "p1",
+        "p2"
+      ],
+      "lineup": [
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist",
+        "elf_archer",
+        "fighter",
+        "hero"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    },
+    "hb_radiant_cannon": {
+      "actor": "p1",
+      "targets": [],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    },
+    "hero_taunt": {
+      "actor": "p3",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "elf_archer",
+        "fighter",
+        "hero",
+        "crimson_knight",
+        "crimson_sword_spirit",
+        "elementalist"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    },
+    "mb_thunder_scatter": {
+      "actor": "p3",
+      "targets": [
+        "p4"
+      ],
+      "lineup": [
+        "holy_bow",
+        "holy_lancer",
+        "magic_bow",
+        "magic_lancer",
+        "magic_swordsman",
+        "magical_girl"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    },
+    "prayer_dark_curse": {
+      "actor": "p4",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    },
+    "prayer_radiant_faith": {
+      "actor": "p4",
+      "targets": [
+        "p5"
+      ],
+      "lineup": [
+        "moon_goddess",
+        "onmyoji",
+        "plague_mage",
+        "prayer_master",
+        "priest",
+        "sage"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    },
+    "ss_soul_grant": {
+      "actor": "p6",
+      "targets": [
+        "p1"
+      ],
+      "lineup": [
+        "spirit_caster",
+        "sword_emperor",
+        "valkyrie",
+        "saintess",
+        "sealer",
+        "soul_sorcerer"
+      ],
+      "evidence": "/baseline",
+      "kind": "skill_declared"
+    }
+  }
+}

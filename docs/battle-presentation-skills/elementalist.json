@@ -1,0 +1,403 @@
+{
+  "role_id": "elementalist",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "elementalist_absorb",
+      "flow": [
+        "自身造成允许吸收的法术伤害后自动检查",
+        "元素+1至3；元素点燃的特殊伤害不吸收",
+        "仅显示实际资源差值"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 665
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 26
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "elementalist_fireball",
+      "flow": [
+        "先选独有技牌与敌方目标",
+        "可选额外弃火牌增强伤害",
+        "造成基础2加确认增量法术伤害",
+        "无额外弃牌不会取消整张独有技"
+      ],
+      "choice_types": [
+        "elementalist_bonus_card"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 732
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 42
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elementalist/elementalist_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "elementalist_bonus_card",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "elementalist_freeze",
+      "flow": [
+        "先选独有技牌，按步骤选择伤害目标与治疗目标",
+        "若有水牌可选额外弃1；不追加仍保留基础效果",
+        "按真实结果对伤害目标结算法术伤害，并为所选治疗目标（可为同一人）治疗",
+        "返回／取消遵守已记录独有技费用回退规则"
+      ],
+      "choice_types": [
+        "elementalist_bonus_card",
+        "elementalist_freeze_damage_target",
+        "elementalist_freeze_heal_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 696
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 30
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 113
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elementalist/elementalist_regression_test.go",
+        "internal/engine/player/elementalist/freeze_cancel_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "elementalist_bonus_card",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "elementalist_freeze_damage_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "elementalist_freeze_heal_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "elementalist_ignite",
+      "flow": [
+        "选择敌方目标，确认移除3元素",
+        "产生2点不触发元素吸收的法术伤害",
+        "完整结算后增加额外法术行动"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 675
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_usability.go",
+          "line": 12,
+          "symbol": "starcup-engine/internal/engine/player/elementalist.CheckIgniteUsability"
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 18
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elementalist/elementalist_regression_test.go",
+        "internal/engine/test/action_selection_prompt_options_test.go",
+        "internal/server/elementalist_available_skills_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "elementalist_meteor",
+      "flow": [
+        "先选独有技牌与敌方目标",
+        "可选额外弃地牌增强伤害",
+        "造成基础1加确认增量法术伤害",
+        "完成后给额外法术行动"
+      ],
+      "choice_types": [
+        "elementalist_bonus_card"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 720
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 41
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elementalist/elementalist_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "elementalist_bonus_card",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "elementalist_moonlight",
+      "flow": [
+        "选择目标并确认宝石费用",
+        "在付款后读取剩余个人能量X",
+        "造成X+1法术伤害，展示的是付款后的数值"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 744
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 43
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elementalist/elementalist_regression_test.go",
+        "internal/server/elementalist_available_skills_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "elementalist_thunder_strike",
+      "flow": [
+        "先选独有技牌，再选敌方目标",
+        "有额外雷系牌时可选弃1增强；没有或放弃则保留基础效果",
+        "对目标造成1+已确认增量法术伤害，并给团队1宝石",
+        "追加弃牌用共享elementalist_bonus_card，不能当成第二次施法"
+      ],
+      "choice_types": [
+        "elementalist_bonus_card"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 684
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 28
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elementalist/elementalist_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "elementalist_bonus_card",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "elementalist_wind_blade",
+      "flow": [
+        "先选独有技牌与敌方目标",
+        "可选额外弃风牌增强伤害",
+        "造成基础1加确认增量法术伤害",
+        "完成后给额外攻击行动，不能误给额外法术"
+      ],
+      "choice_types": [
+        "elementalist_bonus_card"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 708
+        },
+        {
+          "file": "internal/engine/player/elementalist/module.go",
+          "line": 40
+        },
+        {
+          "file": "internal/engine/player/elementalist/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/elementalist/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elementalist/elementalist_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "elementalist_bonus_card",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "elementalist_primordial_pick": "仅保留角色路由注册；当前BuildPrompt/HandleChoice和技能处理器未生成此选择，作为未连接入口保留，不归为月光实战分支。"
+  }
+}

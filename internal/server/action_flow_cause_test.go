@@ -199,6 +199,14 @@ func TestActionFlowCause_UndergroundLawCampGemsAttributed(t *testing.T) {
 				if ev.Cause == nil || ev.Cause.SkillID != "adventurer_underground_law" || ev.Cause.OwnerID != "p1" {
 					t.Fatalf("expected team gem +2 under 地下法则 owned by p1, got %+v", ev.Cause)
 				}
+				requireScenarioFlow(t, room, "adventurer_underground_law", "HandleAction", func(node ActionFlowNodeDTO) bool {
+					for _, delta := range node.Deltas {
+						if delta.Type == "team_gem" && delta.Value == 2 {
+							return true
+						}
+					}
+					return false
+				})
 				return
 			}
 		}
@@ -416,6 +424,9 @@ func TestActionFlowCause_SkillRevealedCardsAttachedToSkillNode(t *testing.T) {
 	var revealed []model.Card
 	for _, flow := range replayFlows(room) {
 		for _, node := range skillNodes(flow, "hb_holy_shard_storm") {
+			if len(node.PublicCards) != 2 || node.PublicCards[0].Reason != "discard" || node.PublicCards[1].Reason != "discard" || node.PublicCards[0].Card.ID != "a2" || node.PublicCards[1].Card.ID != "a1" {
+				t.Fatalf("real discard must display the two actual payments in order: %+v", node.PublicCards)
+			}
 			revealed = append(revealed, node.Cards...)
 		}
 	}
@@ -557,4 +568,74 @@ func TestActionFlow_SelfTargetSkillsKeepEdgeIDsStable(t *testing.T) {
 	check("after counter")
 	must(model.PlayerAction{PlayerID: "p3", Type: model.CmdRespond, ExtraArgs: []string{"take"}})
 	check("after take")
+}
+
+func TestMissileFlowPairsEachHopWithItsPublicPlay(t *testing.T) {
+	red := model.Card{ID: "first", Name: "魔弹", Type: model.CardTypeMagic}
+	blue := model.Card{ID: "second", Name: "火焰斩", Type: model.CardTypeAttack}
+	events := []TimelineEvent{
+		{EventID: 1, ActionID: "magic", ActorUserID: "p1", VisualKind: "card", CardRole: "magic", Cards: []model.Card{red}},
+		{EventID: 2, ActionID: "magic", ActorUserID: "p1", TargetUserIDs: []string{"p2"}, NarrativeKind: "combat_response", CardRole: "missile"},
+		{EventID: 3, ActionID: "magic", ActorUserID: "p2", VisualKind: "card", CardRole: "missile", Cards: []model.Card{blue}},
+		{EventID: 4, ActionID: "magic", ActorUserID: "p2", TargetUserIDs: []string{"p1"}, NarrativeKind: "combat_response", CardRole: "missile"},
+		// This skill-generated hop has no public card data and revisits the first seat pair.
+		{EventID: 5, ActionID: "magic", ActorUserID: "p1", TargetUserIDs: []string{"p2"}, NarrativeKind: "combat_response", CardRole: "missile"},
+	}
+	flow := buildActionFlow(events, nil)
+	if flow == nil || len(flow.Edges) != 3 {
+		t.Fatalf("expected exactly one edge per hop, got %+v", flow)
+	}
+	for i, expected := range []struct{ from, to, card string }{{"p1", "p2", "first"}, {"p2", "p1", "second"}, {"p1", "p2", ""}} {
+		edge := flow.Edges[i]
+		if edge.FromUserID != expected.from || edge.ToUserID != expected.to || edge.Phase != "missile" {
+			t.Fatalf("hop %d has wrong seats %+v", i, edge)
+		}
+		if expected.card == "" && len(edge.Cards) != 0 || expected.card != "" && (len(edge.Cards) != 1 || edge.Cards[0].ID != expected.card) {
+			t.Fatalf("hop %d has wrong public face %+v", i, edge.Cards)
+		}
+	}
+}
+
+func TestLegacyCounterReplayUsesReflectedCombatInsteadOfSkillTargets(t *testing.T) {
+	card := model.Card{ID: "proxy-card", Type: model.CardTypeAttack, Name: "火焰斩"}
+	events := []TimelineEvent{
+		{EventID: 1, ActionID: "a", CombatID: "c1", NarrativeKind: "combat_declared", CardRole: "attack", ActorUserID: "attacker", TargetUserIDs: []string{"defender"}},
+		{EventID: 2, ActionID: "a", CombatID: "c1", NarrativeKind: "skill_triggered", SkillID: "onmyoji_yinyang_shift", ActorUserID: "proxy", TargetUserIDs: []string{"attacker"}},
+		{EventID: 3, ActionID: "a", CombatID: "c1", VisualKind: "card", CardRole: "counter", ActorUserID: "proxy", Cards: []model.Card{card}},
+		{EventID: 4, ActionID: "a", CombatID: "c1", NarrativeKind: "combat_response", CardRole: "counter", ActorUserID: "attacker", TargetUserIDs: []string{"defender"}},
+		{EventID: 5, ActionID: "a", CombatID: "c2", NarrativeKind: "combat_declared", CardRole: "attack", ActorUserID: "proxy", TargetUserIDs: []string{"recipient"}},
+	}
+	name := func(id, _ string) string { return id }
+	early := buildLiveActionFlows(events[:2], events[2], name)
+	for _, edge := range early[0].Edges {
+		if edge.CardEventID == 3 {
+			t.Fatalf("unconfirmed old counter borrowed a target before declaration: %+v", edge)
+		}
+	}
+	flows := buildReplayActionFlows(events, name)
+	var found int
+	for _, edge := range flows[0].Edges {
+		if edge.Phase != "counter" {
+			continue
+		}
+		found++
+		if edge.FromUserID != "proxy" || edge.ToUserID != "recipient" || edge.CardEventID != 3 || len(edge.Cards) != 1 || edge.Cards[0].ID != card.ID {
+			t.Fatalf("incorrect replayed proxy counter: %+v", edge)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("expected one reconstructed counter, got %+v", flows[0].Edges)
+	}
+}
+
+func TestLaterReflectedAttackBetweenTheSameSeatsKeepsItsOwnEdge(t *testing.T) {
+	events := []TimelineEvent{
+		{EventID: 1, ActionID: "a", VisualKind: "card", CardRole: "attack", ActorUserID: "p1", TargetUserIDs: []string{"p2"}, Cards: []model.Card{{ID: "opening", Name: "雷光斩", Type: model.CardTypeAttack}}},
+		{EventID: 2, ActionID: "a", CombatID: "c1", NarrativeKind: "combat_declared", CardRole: "attack", ActorUserID: "p1", TargetUserIDs: []string{"p2"}},
+		{EventID: 3, ActionID: "a", CombatID: "c5", NarrativeKind: "combat_declared", CardRole: "attack", ActorUserID: "p1", TargetUserIDs: []string{"p2"}},
+	}
+	flow := buildReplayActionFlows(events, func(id, _ string) string { return id })[0]
+	if len(flow.Edges) != 2 || flow.Edges[0].CardEventID != 1 || len(flow.Edges[1].Cards) != 0 {
+		t.Fatalf("repeated seats must not reuse the opening card for a later reflection: %+v", flow.Edges)
+	}
 }

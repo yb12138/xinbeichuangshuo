@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { reactive } from 'vue'
 import { createWsCommandClient } from '../wsCommandClient'
 import { useBattleFxStore } from '../../stores/battlefx.store'
 import { useBattleReviewStore } from '../../stores/battleReview.store'
@@ -186,4 +187,48 @@ describe('createWsCommandClient', () => {
       },
     })
   })
+  it('serializes reactive extraction selections and retries a timed-out request with the same identity', () => {
+    vi.useFakeTimers()
+    try {
+      const { client, interruptStore, sendEnvelope } = buildClient()
+      useSessionStore().matchId = 'match-1'
+      interruptStore.setPrompt({ type: 'choose_extract', player_id: 'p1', prompt_id: 'extract-1', match_id: 'match-1', message: '', min: 1, max: 2, options: [], presentation: { kind: 'numeric', numeric_base: 0 } })
+      expect(() => client.sendAction({ player_id: 'p1', type: 'Select', selections: reactive([0, 1]) })).not.toThrow()
+      const first = sendEnvelope.mock.calls[0]![0]
+      expect(first.Cmd).toBe('SubmitAction')
+      expect(first.Data).toMatchObject({ option_indexes: [0, 1], prompt_id: 'extract-1', match_id: 'match-1' })
+      client.sendAction({ player_id: 'p1', type: 'Select', selections: [0, 1] })
+      expect(sendEnvelope).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(12000)
+      expect(interruptStore.submissionTimedOut).toBe(true)
+      expect(client.retryPendingAction()).toBe(true)
+      expect(sendEnvelope.mock.calls[1]![0]).toEqual(first)
+    } finally {
+      useInterruptStore().reset()
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the original request retryable if the transport throws during retry', () => {
+    vi.useFakeTimers()
+    try {
+      const { client, interruptStore, sendEnvelope } = buildClient()
+      useSessionStore().matchId = 'match-1'
+      interruptStore.setPrompt({ type: 'choose_extract', player_id: 'p1', prompt_id: 'extract-1', match_id: 'match-1', message: '', min: 1, max: 2, options: [], presentation: { kind: 'numeric', numeric_base: 0 } })
+      client.sendAction({ player_id: 'p1', type: 'Select', selections: [0] })
+      const original = sendEnvelope.mock.calls[0]![0]
+      vi.advanceTimersByTime(12000)
+      sendEnvelope.mockImplementationOnce(() => { throw new Error('closed during send') })
+      expect(() => client.retryPendingAction()).not.toThrow()
+      expect(interruptStore.isSubmitting).toBe(false)
+      expect(interruptStore.submissionTimedOut).toBe(true)
+      expect(interruptStore.pendingRequest).toEqual(original.Data)
+      expect(client.retryPendingAction()).toBe(true)
+      expect(sendEnvelope.mock.calls[2]![0]).toEqual(original)
+    } finally {
+      useInterruptStore().reset()
+      vi.useRealTimers()
+    }
+  })
+
 })

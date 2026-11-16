@@ -338,6 +338,11 @@ func (h *HolyBowMeteorBulletHandler) CanUse(ctx *model.Context) bool {
 	return len(skillAllies(ctx.Game, ctx.User, true)) > 0
 }
 
+// The attack defender triggered the timing window. The recipient is chosen later.
+func (*HolyBowMeteorBulletHandler) PublicActivationTargets(*model.Context) []string {
+	return nil
+}
+
 func (h *HolyBowMeteorBulletHandler) Execute(ctx *model.Context) error {
 	if ctx == nil || ctx.User == nil || ctx.Game == nil {
 		return fmt.Errorf("流星圣弹上下文无效")

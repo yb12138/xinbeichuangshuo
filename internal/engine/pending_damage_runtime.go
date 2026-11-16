@@ -90,6 +90,7 @@ func (e *GameEngine) checkAndProcessAttackHolyShield(pd *model.PendingDamage, at
 	e.Log(fmt.Sprintf("[Shield] %s 的【圣盾】自动触发，抵消了攻击！", victim.Name))
 	e.NotifyActionStep(fmt.Sprintf("%s 的【圣盾】触发，抵消了攻击", victim.Name))
 	e.NotifyCombatCue(pd.TargetID, pd.SourceID, "shield")
+	e.publishAttackMissMarker(pd.SourceID, pd.TargetID, "shield")
 	e.NotifyActionStep(fmt.Sprintf("%s 的【圣盾】抵消了本次攻击，判定为未命中", victim.Name))
 
 	e.resolveMagicBowPierceMissWithOverride(
@@ -139,6 +140,21 @@ func (e *GameEngine) processPendingAttackHit(pd *model.PendingDamage) bool {
 	}
 	pd.Damage = e.ApplyAttackDamageModifiers(attacker, victim, pd.Damage, action)
 
+	// Adjudication precedes healing and damage replacement. Even a fully
+	// resisted or replaced hit must keep its original result.
+	const verdictPublished model.PendingDamageCheckKey = "presentation_attack_hit"
+	if !pd.HasCheck(verdictPublished) {
+		pd.SetCheck(verdictPublished, true)
+		reason := ""
+		if pd.HasInterceptTag(model.CombatInterceptForceHit) {
+			reason = "forced"
+		}
+		e.publishTimelineMarker(model.TimelineMarkerPayload{
+			PlayerID: pd.SourceID, PlayerName: attacker.Name, TargetIDs: []string{pd.TargetID},
+			NarrativeKind: "combat_verdict", EffectType: "attack_hit", Reason: reason,
+			Timing: string(model.TimingAttackHit), Summary: "命中",
+		})
+	}
 	resourceType := "gem"
 	if pd.IsCounter {
 		resourceType = "crystal"
@@ -199,6 +215,10 @@ func (e *GameEngine) resolvePendingDamageHealChoice(pd *model.PendingDamage) boo
 		return false
 	}
 
+	if pd.PresentationDamageBeforeHeal == nil {
+		pd.PresentationDamageBeforeHeal = presentationInt(pd.Damage)
+		pd.PresentationHealUsed = presentationInt(0)
+	}
 	target := e.State.Players[pd.TargetID]
 	if target != nil && pd.Damage > 0 && e.canUseHealToResist(target, pd.SourceID, pd.DamageType, pd.IgnoreHeal, pd.AllowCrimsonFaithHeal) {
 		maxHeal := target.Heal

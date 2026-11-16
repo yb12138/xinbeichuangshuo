@@ -26,9 +26,9 @@ const emit = defineEmits<{
 }>()
 
 const DEFAULT_TITLE: Record<ResponseActionKind, string> = {
-  take: '命中',
+  take: '承受伤害',
   counter: '应战 / 传递',
-  defend: '防御',
+  defend: '圣光抵挡',
 }
 
 const PILL_CLASS: Record<ResponseActionKind, string> = {
@@ -59,13 +59,16 @@ function pillClass(option: ResponsePromptOption): string {
         :title="option.consequence || (option.disabled && option.disabledReason ? option.disabledReason : undefined)"
         @click="emit('select', option.id)"
       >
-        {{ titleOf(option) }}
+        <span>{{ titleOf(option) }}</span>
+        <span v-if="option.consequence" class="response-consequence">{{ option.consequence }}</span>
+        <span v-if="option.disabled && option.disabledReason" class="response-disabled-reason">{{ option.disabledReason }}</span>
       </button>
     </div>
   </div>
 </template>
 
 <style scoped>
+.response-actions button{display:flex;flex-direction:column;gap:4px;white-space:normal;min-height:44px}.response-consequence,.response-disabled-reason{font-size:11px;line-height:1.45;font-weight:400}.response-disabled-reason{color:var(--bt-danger)}
 .prompt-response-root {
   display: flex;
   flex-direction: column;

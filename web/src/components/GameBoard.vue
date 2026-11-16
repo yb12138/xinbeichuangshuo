@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { onClickOutside } from '@vueuse/core'
+import FormPortraitGlow from './FormPortraitGlow.vue'
 import { toStagePx } from '../composables/useStageScale'
 import { campPersistentEffects, seatPersistentEffects } from '../constants/persistentEffects'
-import { FORM_DISPLAY } from '../constants/forms'
+import { FORM_DISPLAY, portraitForm } from '../constants/forms'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBattleFxStore } from '../stores/battlefx.store'
@@ -19,7 +21,6 @@ import ExpansionTypeTile from './card/ExpansionTypeTile.vue'
 import { EXCLUSIVE_GROUP_KEY, expansionGroupView } from '../constants/expansionZone'
 import SkillDetailModal from './SkillDetailModal.vue'
 import BattleZone from './BattleZone.vue'
-import VfxLayer from './VfxLayer.vue'
 import StatusEffectIcon from './StatusIcons/StatusEffectIcon.vue'
 import BattleMarkIcon from './marks/BattleMarkIcon.vue'
 import { seatCoverMarks, seatStatusMarks, seatTokenMarks } from '../constants/seatMarks'
@@ -29,20 +30,39 @@ import { canPlayAsActiveMagic, useBattleInteractionState } from '../composables/
 import StageOverlay from './StageOverlay.vue'
 import DecisionDock from './DecisionDock.vue'
 import SoundToggle from './SoundToggle.vue'
-import { characterArtSrc } from '../constants/characterArt'
+import PublicCardReader from './PublicCardReader.vue'
+import { useBattleRecordStore } from '../stores/battleRecord.store'
+import BattleTurnRecord from './BattleTurnRecord.vue'
+import BattlePreferences from './BattlePreferences.vue'
+import ConfirmRoomDissolve from './ConfirmRoomDissolve.vue'
+import { usePresentationSettingsStore } from '../stores/presentationSettings.store'
+import TutorialCoach from './TutorialCoach.vue'
+import { useStageQueueStore } from '../stores/stageQueue.store'
+import { characterArtSrc, playerArtSrc } from '../constants/characterArt'
 import { useInteractionController } from '../composables/useInteractionController'
 import {
   nextSkillTargets,
   requiredSkillDiscardCount,
   requiresExclusiveCardSelectionBeforeTarget,
   skillTargetBounds,
-  targetToBeReplaced,
 } from '../constants/skillFlowRules'
 import {
   hasBlazeWitchFlameElementOverride,
   skillDiscardEffectiveElement,
 } from '../constants/skillDisplayRules'
 
+const turnBook = ref<InstanceType<typeof BattleTurnRecord>>()
+const toolsNav = ref<HTMLElement>()
+const toolsToggle = ref<HTMLButtonElement>()
+const toolsOpen = ref(false)
+onClickOutside(toolsNav, () => { toolsOpen.value = false }, { ignore: ['#stage-portal'] })
+function closeBoardTools() {
+  if (!toolsOpen.value) return
+  toolsOpen.value = false
+  toolsToggle.value?.focus()
+}
+const dissolveConfirmOpen = ref(false)
+const sceneRecord = useBattleRecordStore()
 const battleFxStore = useBattleFxStore()
 const battleReviewStore = useBattleReviewStore()
 const sessionStore = useSessionStore()
@@ -50,6 +70,8 @@ const snapshotStore = useSnapshotStore()
 const interruptStore = useInterruptStore()
 const uiStore = useUiStore()
 const actions = useSubmitAction()
+const presentation = usePresentationSettingsStore()
+const stageQueue = useStageQueueStore()
 const interaction = useInteractionController()
 const {
   myPlayer: myAreaPlayer,
@@ -72,8 +94,8 @@ const {
 const { drawBursts, initiatorFocus, turnBannerRequest } = storeToRefs(battleFxStore)
 
 // 回合徽章（方案A，outimage/暗黑奇幻卡牌回合提示方案板.png）：行动者切换时从顶部牌堆下方滑出，
-// 头像 + "狂战士 的回合" + "红阵营 · 第 12 回合"；只占顶部一窄条，不遮挡中央战斗链。
-const TURN_BANNER_DURATION_MS = 2200
+// 头像 + "狂战士 的回合" + "红阵营 · 全场第 12 回合"；只占顶部一窄条，不遮挡中央战斗链。
+const TURN_BANNER_DURATION_MS = 800
 const turnBanner = ref<{
   text: string
   subtitle: string
@@ -108,7 +130,7 @@ watch(turnBannerTrigger, (request) => {
   turnBanner.value = {
     text: request.text,
     subtitle: request.subtitle || '',
-    portrait: characterArtSrc(request.roleId),
+    portrait: characterArtSrc(request.roleId, request.form),
     isMine: !!request.isMine,
     visible: true,
     camp: request.camp,
@@ -149,8 +171,8 @@ const dockedTurnBadge = computed(() => {
   return {
     camp: player.camp as 'Red' | 'Blue',
     text: isMine ? '你的回合' : roleName,
-    sub: turnNumber.value > 0 ? `第 ${turnNumber.value} 回合` : '',
-    portrait: characterArtSrc(roleId),
+    sub: turnNumber.value > 0 ? `全场第 ${turnNumber.value} 回合` : '',
+    portrait: playerArtSrc(player),
     isMine,
   }
 })
@@ -159,7 +181,7 @@ watch(() => dockedTurnBadge.value?.portrait, () => {
   dockedTurnBadgePortraitFailed.value = false
 })
 const {
-  currentPrompt,
+  presentedPrompt: currentPrompt,
   selectedHandIndexes,
   selectedFieldOptionIndexes,
   selectedTargets,
@@ -192,6 +214,9 @@ const {
 
 // 我的手牌
 const myHandEntries = computed(() => myPlayableCards.value.filter(item => item.source === 'hand'))
+function isHandSelected(index: number) {
+  return selectedHandIndexes.value.includes(index) || selectedHandIndexForAction.value === index || skillDiscardHandIndexes.value.includes(index)
+}
 const skillModalCharacter = computed(() => {
   const id = skillModalCharacterId.value
   return id ? (characters.value[id] ?? null) : null
@@ -229,15 +254,15 @@ const myCoverGroups = computed<CoverGroup[]>(() => {
   }
   return [...groups.values()]
 })
+const activeTeaching = computed(() => {
+  const guide = sessionStore.tutorial
+  if (!guide?.prompt_id || guide.prompt_id !== interruptStore.currentPrompt?.prompt_id ||
+      interruptStore.promptGated || interruptStore.isSubmitting || !sessionStore.isConnected) return null
+  return guide
+})
 const boardRootRef = ref<HTMLElement | null>(null)
 const stageOverlayEnabled = computed(() => uiStore.stageOverlayEnabled)
 
-function stageSeatLabel(playerId: string) {
-  const player = players.value?.[playerId]
-  if (!player) return ''
-  const roleName = characters.value?.[player.role || '']?.name || ''
-  return roleName ? `${roleName} · ${player.name}` : player.name
-}
 const deckCounterRef = ref<HTMLElement | null>(null)
 const showExpansionCards = ref(false)
 const ELF_BLESSING_EFFECT = 'ElfBlessing'
@@ -394,6 +419,13 @@ const orderedBoardPlayers = computed(() =>
 )
 
 const battleSeatPlayers = computed(() => orderedBoardPlayers.value.slice(0, 6))
+// Prepare only the skins of seated roles so the first transformation can swap immediately.
+const seatedFormArt = computed(() => {
+  const roles = new Set(battleSeatPlayers.value.map(player => player.role))
+  return Object.entries(FORM_DISPLAY)
+    .filter(([, display]) => roles.has(display.role))
+    .map(([form, display]) => characterArtSrc(display.role, form))
+})
 const battleSeatPositionByPlayerId = computed<Record<string, number>>(() => {
   const positions: Record<string, number> = {}
   battleSeatPlayers.value.forEach((player, index) => {
@@ -653,19 +685,28 @@ const myStatusRoleName = computed(() => {
   return characters.value[roleId]?.name || roleId
 })
 
-const myStatusPortraitSrc = computed(() => characterArtSrc(myAreaPlayer.value?.role || sessionStore.myCharRole))
+const myStatusPortraitSrc = computed(() => characterArtSrc(myAreaPlayer.value?.role || sessionStore.myCharRole, myAreaPlayer.value?.form))
 
 /** 自己的形态 / 持续效果 / 指示物：与座位卡同源，放在自己的立绘区里（盖牌由旁边的扩展区展示）。 */
-const myStatusForm = computed(() => {
-  const form = myAreaPlayer.value?.form
-  if (!form) return null
-  const cfg = FORM_DISPLAY[form]
-  return { label: cfg?.label || '形态', accent: cfg?.accent || '#ffb15c' }
-})
+const myStatusForm = computed(() => portraitForm(myAreaPlayer.value?.role, myAreaPlayer.value?.form))
 const myStatusPersistentEffects = computed(() => (myAreaPlayer.value ? seatPersistentEffects(myAreaPlayer.value) : []))
 const myStatusTokens = computed(() => (myAreaPlayer.value ? seatTokenMarks(myAreaPlayer.value) : []))
 const myStatusRoleId = computed(() => String(myAreaPlayer.value?.role || sessionStore.myCharRole || '').trim())
 const myStatusHasSkills = computed(() => !!characters.value[myStatusRoleId.value]?.skills?.length)
+
+const skillIntro = computed(() => {
+  const guide = sessionStore.tutorial
+  return guide?.step === 'review' && guide.skill_id && guide.prompt_id ? guide : null
+})
+
+// Dismissing one's own details (including toggling the portrait button) finishes
+// the reading pause. Looking up another player leaves the same decision pending.
+watch(skillModalCharacterId, (role, previous) => {
+  const guide = skillIntro.value
+  if (!role && previous === myStatusRoleId.value && guide?.prompt_id && sessionStore.isConnected) {
+    actions.continueTutorial(guide.prompt_id)
+  }
+})
 
 function openMySkillModal(event: MouseEvent) {
   const roleId = myStatusRoleId.value
@@ -681,11 +722,6 @@ function openMySkillModal(event: MouseEvent) {
     width: toStagePx(rect.width),
     height: toStagePx(rect.height),
   })
-}
-
-function portraitSrcForPlayer(player: PlayerView): string {
-  const roleId = String(player.role || '').trim()
-  return roleId ? `/characters/${roleId}.png` : ''
 }
 
 function roleNameForPlayer(player: PlayerView): string {
@@ -791,6 +827,9 @@ const roseCourtyardActive = computed(() =>
 
 // 行动选择 prompt 不触发 blur（已在 ActionPanel 内联展示）
 const gameEndTitle = computed(() => {
+  const winner = uiGameEndSnapshot.value?.winner
+  if (winner === 'Red') return '红方胜利'
+  if (winner === 'Blue') return '蓝方胜利'
   const msg = gameEndMessage.value || ''
   if (msg.includes('红方胜利')) return '红方胜利'
   if (msg.includes('蓝方胜利')) return '蓝方胜利'
@@ -1483,8 +1522,7 @@ function promptOptionIndexForPlayer(playerId: string, debugTrace: boolean = fals
 }
 
 function promptRequiresManualTargetConfirm(prompt: Prompt | null): boolean {
-  if (!prompt || prompt.presentation?.kind !== 'target_picker') return false
-  return !!prompt.presentation?.multi_target
+  return !!prompt && prompt.presentation?.kind === 'target_picker'
 }
 
 function togglePromptTargetSelection(playerId: string) {
@@ -1496,6 +1534,7 @@ function togglePromptTargetSelection(playerId: string) {
     return
   }
   const max = Math.max(1, prompt.max || 1)
+  if (max === 1) { interruptStore.setSelectedTargets([playerId]); return }
   if (selected.length >= max) {
     interruptStore.showError(`最多选择${max}名目标`)
     return
@@ -1510,6 +1549,7 @@ type PlayerSelectState = {
 
 function playerSelectState(playerId: string): PlayerSelectState {
   if (isGameEnded.value) return { selectable: false, reason: 'game_ended' }
+  if (interruptStore.isSubmitting || !!interruptStore.pendingRequest || interruptStore.promptGated) return { selectable: false, reason: 'input_pending' }
 
   const prompt = currentPrompt.value
   const promptIsActionHub = isActionSelectionPrompt(prompt)
@@ -1582,14 +1622,10 @@ function isPromptCounterTargetSelectable(playerId: string): boolean {
 }
 
 /** 多目标技能已选满时，下一次点新目标会被替换掉的那个座位（加虚线提示）。 */
-const skillTargetReplaceNextId = computed(() => {
-  if (skillMode.value !== 'choosing_target' || !selectedSkill.value) return ''
-  const { max } = skillTargetBounds(selectedSkill.value)
-  if (max <= 1) return ''
-  return targetToBeReplaced(skillTargetIds.value, max)
-})
+const skillTargetReplaceNextId = computed(() => '')
 
 function isPlayerSelected(playerId: string): boolean {
+  if (interruptStore.selectedActionTarget === playerId && actionMode.value !== 'none') return true
   if (skillMode.value === 'choosing_target' && skillTargetIds.value.includes(playerId)) return true
   if (currentPrompt.value?.presentation?.kind === 'target_picker' && selectedTargets.value.includes(playerId)) return true
   if (promptRequiresManualTargetConfirm(currentPrompt.value) && selectedTargets.value.includes(playerId)) return true
@@ -1606,6 +1642,7 @@ function playerSelectReason(playerId: string): string {
 }
 
 function onTargetClick(playerId: string) {
+  if (interruptStore.isSubmitting || !!interruptStore.pendingRequest || interruptStore.promptGated) return
   if (isGameEnded.value) {
     logTargetDebug('click_blocked_game_ended', { playerId })
     return
@@ -1684,11 +1721,15 @@ function onTargetClick(playerId: string) {
 
     // 已提交、等回包时锁住目标，避免改了选择却和实际发出的不一致
     if (interruptStore.isSubmitting) return
-    // 点头像只负责选择：点已选目标 = 取消；选满后点新目标 = 替换最早选择的那个。
+    // 单目标可切换；多目标点已选项取消，选满时先取消再选新目标。
     // 发动统一走选目标面板的「确认发动」按钮，避免误触直接发动。
     const skill = selectedSkill.value
     const { min: minTargets, max: maxTargets } = skillTargetBounds(skill)
     const currentTargets = [...skillTargetIds.value]
+    if (maxTargets > 1 && currentTargets.length >= maxTargets && !currentTargets.includes(playerId)) {
+      interruptStore.showError(`最多选择 ${maxTargets} 个目标，请先取消一个`)
+      return
+    }
     const nextTargets = nextSkillTargets(currentTargets, playerId, maxTargets)
     interruptStore.setSkillTargetIds(nextTargets)
     logTargetDebug(currentTargets.includes(playerId) ? 'skill_target_unselected' : 'skill_target_selected', {
@@ -1725,7 +1766,8 @@ function onTargetClick(playerId: string) {
       return
     }
     logTargetDebug('action_attack_send', { playerId, cardIdx, cardName: selectedItem.card.name })
-    actions.submitAttack(playerId, selectedItem.card.id)
+    interruptStore.setSelectedActionTarget(playerId)
+    if (presentation.quickPlay) actions.submitAttack(playerId, selectedItem.card.id)
   } else if (actionMode.value === 'magic') {
     if (!canPlayAsActiveMagic(selectedItem.card)) {
       interruptStore.setSelectedHandIndexForAction(null)
@@ -1735,10 +1777,11 @@ function onTargetClick(playerId: string) {
     }
     if (isMagicBulletCard(cardIdx)) {
       logTargetDebug('action_magic_missile_send', { playerId, cardIdx, cardName: selectedItem.card.name })
-      actions.submitMagic(undefined, selectedItem.card.id)
+      if (presentation.quickPlay) actions.submitMagic(undefined, selectedItem.card.id)
     } else {
       logTargetDebug('action_magic_send', { playerId, cardIdx, cardName: selectedItem.card.name })
-      actions.submitMagic(playerId, selectedItem.card.id)
+      interruptStore.setSelectedActionTarget(playerId)
+      if (presentation.quickPlay) actions.submitMagic(playerId, selectedItem.card.id)
     }
   }
 }
@@ -2221,7 +2264,8 @@ const isHandChoosing = computed(() =>
 )
 
 function isCardSelectableForAction(idx: number): boolean {
-  if (isGameEnded.value) return false
+  if (isGameEnded.value || interruptStore.isSubmitting || !!interruptStore.pendingRequest || interruptStore.promptGated) return false
+  if (skillMode.value === 'confirming_skill' || skillMode.value === 'choosing_target') return false
   if (skillMode.value === 'choosing_discard') return isCardSelectableForSkillDiscard(idx)
   if (skillMode.value === 'choosing_exclusive') return isCardSelectableForExclusiveSkillCard(idx)
   if (actionMode.value === 'attack') {
@@ -2267,7 +2311,7 @@ function toggleExclusiveSkillHandCard(idx: number) {
 }
 
 function onCardClick(idx: number) {
-  if (isGameEnded.value) return
+  if (isGameEnded.value || interruptStore.isSubmitting || !!interruptStore.pendingRequest || interruptStore.promptGated) return
   // 优先级：actionMode > skillMode(选牌/弃牌) > prompt 选牌 > 默认
   if (actionMode.value !== 'none') {
     const card = myPlayableCards.value.find(item => item.index === idx)?.card
@@ -2285,7 +2329,8 @@ function onCardClick(idx: number) {
     }
     if (actionMode.value === 'magic' && card && isMagicBulletCard(idx)) {
       // 魔弹按固定传递顺序自动结算，不需要手动点目标。
-      actions.submitMagic(undefined, card.id)
+      interruptStore.setSelectedHandIndexForAction(idx)
+      if (presentation.quickPlay) actions.submitMagic(undefined, card.id)
       return
     }
     interruptStore.setSelectedHandIndexForAction(selectedHandIndexForAction.value === idx ? null : idx)
@@ -2465,10 +2510,10 @@ function takeoverOfflinePlayer(playerId: string) {
 }
 
 function dissolveRoomByHost() {
+  dissolveConfirmOpen.value = false
   if (!isHostInRoom.value) return
-  const confirmed = window.confirm('确认解散房间吗？所有玩家将被退出到大厅。')
-  if (!confirmed) return
-  actions.dissolveRoom()
+  if (sessionStore.tutorialLesson) actions.leaveTutorial('lobby')
+  else actions.dissolveRoom()
 }
 
 const bloodSharedLifeByPlayer = computed(() => {
@@ -2550,13 +2595,99 @@ const fighterHundredDragonByPlayer = computed(() => {
 
   return result
 })
+
+// Touch positions are physical pixels, while the scaled hand scrolls in stage pixels.
+let handSwipe: { x: number; y: number; scrollLeft: number } | null = null
+
+function startHandSwipe(event: TouchEvent) {
+  const list = event.currentTarget as HTMLElement
+  const touch = event.touches[0]
+  handSwipe = touch && event.touches.length === 1 && list.scrollWidth > list.clientWidth && getComputedStyle(list).overflowX === 'auto'
+    ? { x: touch.clientX, y: touch.clientY, scrollLeft: list.scrollLeft }
+    : null
+}
+
+function moveHandSwipe(event: TouchEvent) {
+  const touch = event.touches[0]
+  if (!handSwipe || !touch || event.touches.length !== 1) return
+  const dx = handSwipe.x - touch.clientX
+  if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(handSwipe.y - touch.clientY)) return
+  if (event.cancelable) event.preventDefault()
+  const list = event.currentTarget as HTMLElement
+  list.scrollLeft = handSwipe.scrollLeft + toStagePx(dx)
+}
+
+const draggedCardIndex = ref<number | null>(null)
+function onCardDragStart(event: DragEvent, index: number) {
+  if (!isCardSelectableForAction(index)) { event.preventDefault(); return }
+  const item = myPlayableCards.value.find(card => card.index === index)
+  if (!item) { event.preventDefault(); return }
+  if (actionMode.value === 'none' && skillMode.value === 'none' && (!currentPrompt.value || isActionSelectionPrompt(currentPrompt.value))) {
+    interruptStore.setActionMode(item.card.type === 'Attack' ? 'attack' : 'magic')
+    if (item.card.type === 'Magic') interruptStore.setMagicSubChoice('card')
+  }
+  if (currentPrompt.value?.presentation?.kind === 'response' && currentPrompt.value.counter_card_ids?.includes(item.card.id)) {
+    interruptStore.setSelectedHandIndexes([index])
+    interruptStore.setCounterFlowStage('target')
+  } else if (actionMode.value === 'none') { event.preventDefault(); return }
+  draggedCardIndex.value = index
+  interruptStore.setSelectedHandIndexForAction(index)
+  event.dataTransfer?.setData('application/x-starcup-card', item.card.id)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+}
+function onCardDrop(event: DragEvent, playerId: string) {
+  const index = draggedCardIndex.value
+  draggedCardIndex.value = null
+  if (index === null) return
+  const item = myPlayableCards.value.find(card => card.index === index)
+  if (!item || event.dataTransfer?.getData('application/x-starcup-card') !== item.card.id) return
+  if (!isPlayerSelectable(playerId)) return
+  onTargetClick(playerId)
+}
+function onBattleKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || interruptStore.isSubmitting || interruptStore.pendingRequest) return
+  if ((event.target as HTMLElement)?.closest('input,textarea,select')) return
+  if (isPromptForMe.value && currentPrompt.value?.presentation?.kind !== 'action_hub') {
+    if (['abort','decline','back'].includes(currentPrompt.value?.presentation?.cancel_policy || '')) interaction.cancelPrompt()
+  } else {
+    interruptStore.clearActionMode()
+    interruptStore.clearSkillMode()
+  }
+  event.preventDefault()
+}
+const endPresentationReady = ref(false)
+let endPresentationTimer: ReturnType<typeof setTimeout> | null = null
+watch([isGameEnded, () => stageQueue.isPlaying], ([ended, playing]) => {
+  if (!ended) {
+    endPresentationReady.value = false
+    if (endPresentationTimer) clearTimeout(endPresentationTimer)
+    endPresentationTimer = null
+  } else if (!playing) {
+    endPresentationReady.value = true
+  } else if (!endPresentationTimer) {
+    endPresentationTimer = setTimeout(() => {
+      stageQueue.flushStatic()
+      endPresentationReady.value = true
+      endPresentationTimer = null
+    }, 2000)
+  }
+}, { immediate: true })
+onBeforeUnmount(() => { if (endPresentationTimer) clearTimeout(endPresentationTimer) })
+
 </script>
 
 <template>
   <div ref="boardRootRef" class="h-full w-full flex flex-col board-shell p-2 sm:p-3 md:p-4 min-h-0 relative"
-    :class="{ 'board-shell--xp-choosing': expansionOpen && expansionChoosing }"
+    :class="{ 'board-shell--xp-choosing': expansionOpen && expansionChoosing, 'board-shell--reduced-motion': presentation.effectiveReducedMotion, 'form-changes-live': snapshotStore.animateFormChanges && !presentation.effectiveReducedMotion }"
+    :data-reduced-motion="presentation.effectiveReducedMotion"
+    :style="{ '--motion-scale': stageQueue.activeMotionScale, '--form-motion-scale': 1 / presentation.speed }"
+    @keydown="onBattleKeydown"
     data-testid="game-board"
   >
+    <TutorialCoach v-if="sessionStore.tutorial" :can-act="!!activeTeaching" />
+    <Teleport to="head">
+      <link v-for="src in seatedFormArt" :key="src" rel="preload" as="image" :href="src" fetchpriority="low" />
+    </Teleport>
     <div class="board-ambient board-ambient-left" />
     <div class="board-ambient board-ambient-right" />
     <div v-if="roseCourtyardActive" class="rose-courtyard-vfx" data-testid="rose-courtyard-vfx" aria-hidden="true">
@@ -2577,21 +2708,22 @@ const fighterHundredDragonByPlayer = computed(() => {
         :class="`rose-courtyard-vfx__petal--${idx}`"
       />
     </div>
-    <div class="board-corner-tools" :class="{ 'board-corner-tools--host': isHostInRoom }">
-      <SoundToggle />
-    </div>
-    <button
-      v-if="isHostInRoom"
-      type="button"
-      class="host-dissolve-btn"
-      @click="dissolveRoomByHost"
-    >
-      解散房间
-    </button>
+    <ConfirmRoomDissolve
+      v-if="isHostInRoom && dissolveConfirmOpen"
+      @cancel="dissolveConfirmOpen = false"
+      @confirm="dissolveRoomByHost"
+    />
 
     <div class="top-hud">
       <!-- 资源图标（银色镀铬风格），以 symbol 定义一次，两侧阵营条复用 -->
       <svg class="top-hud-defs" aria-hidden="true" focusable="false">
+        <symbol id="bt-hud-heal" viewBox="0 0 16 16">
+          <path fill="currentColor" d="M8 14S1.5 10.2 1.5 5.7a3.6 3.6 0 0 1 6.5-2 3.6 3.6 0 0 1 6.5 2C14.5 10.2 8 14 8 14Z" />
+        </symbol>
+        <symbol id="bt-hud-hand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="6" y="2" width="8" height="11" rx="1.2" />
+          <path d="m4 4-2 .6 2.3 10 6.7-1.3" />
+        </symbol>
         <symbol id="bt-hud-icon-cup" viewBox="0 0 16 16">
           <path d="M4.2 3.4H2.4v1.2a2.6 2.6 0 0 0 2.4 2.6M11.8 3.4h1.8v1.2a2.6 2.6 0 0 1-2.4 2.6" style="fill: none; stroke: var(--bt-chrome); stroke-width: 1.1" />
           <path d="M4 1.6h8v3.6a4 4 0 0 1-8 0z" style="fill: var(--bt-chrome)" />
@@ -2619,6 +2751,10 @@ const fighterHundredDragonByPlayer = computed(() => {
         </symbol>
       </svg>
 
+      <div class="mobile-round" aria-label="当前回合">
+        <img src="/assets/ui/star-emblem.svg" alt="" />
+        <span>{{ turnNumber ? '回合' : '开场' }}</span><strong v-if="turnNumber">{{ String(turnNumber).padStart(2, '0') }}</strong>
+      </div>
       <div class="camp-bar camp-blue-bar">
         <span class="camp-side-label camp-side-label-left">蓝阵营</span>
         <Transition name="turn-dock">
@@ -2648,7 +2784,7 @@ const fighterHundredDragonByPlayer = computed(() => {
 
         <div class="camp-center-metrics">
           <!-- :key 绑定数值，数值变化时重新挂载以触发 bump 动画 -->
-          <span :key="'blue-morale-' + blueMorale" class="camp-score" title="士气">{{ blueMorale }}</span>
+          <span :key="'blue-morale-' + blueMorale" class="camp-score" data-camp-anchor="Blue:morale" title="士气">{{ blueMorale }}</span>
           <span
             v-for="effect in blueCampEffects"
             :key="effect.key + effect.sourceId"
@@ -2742,7 +2878,7 @@ const fighterHundredDragonByPlayer = computed(() => {
         </Transition>
 
         <div class="camp-center-metrics">
-          <span :key="'red-morale-' + redMorale" class="camp-score" title="士气">{{ redMorale }}</span>
+          <span :key="'red-morale-' + redMorale" class="camp-score" data-camp-anchor="Red:morale" title="士气">{{ redMorale }}</span>
           <span
             v-for="effect in redCampEffects"
             :key="effect.key + effect.sourceId"
@@ -2765,6 +2901,25 @@ const fighterHundredDragonByPlayer = computed(() => {
           </span>
         </div>
       </div>
+      <nav ref="toolsNav" class="board-corner-tools" aria-label="对局菜单" @keydown.esc="closeBoardTools">
+        <button ref="toolsToggle" class="mobile-tools-toggle" type="button"
+          aria-label="对局菜单" aria-controls="board-tools" :aria-expanded="toolsOpen" @click="toolsOpen = !toolsOpen">
+          <span aria-hidden="true">•••</span>
+        </button>
+        <div id="board-tools" class="board-tools-list" :class="{ 'board-tools-list--open': toolsOpen }">
+          <SoundToggle />
+          <BattleTurnRecord ref="turnBook" @read-turn="actions.readBattleTurn" />
+          <BattlePreferences />
+          <button
+            v-if="isHostInRoom"
+            type="button"
+            class="host-dissolve-btn"
+            @click="dissolveConfirmOpen = true"
+          >
+            解散房间
+          </button>
+        </div>
+      </nav>
     </div>
 
     <div v-if="offlinePlayers.length > 0" class="disconnect-panel" :class="{ 'disconnect-panel-host': canHostTakeover }">
@@ -2820,12 +2975,15 @@ const fighterHundredDragonByPlayer = computed(() => {
                     'battle-table-seat--replace-next': skillTargetReplaceNextId === p.id
                   }
                 ]"
+                @dragover.prevent
+                @drop.prevent="onCardDrop($event, p.id)"
                 :data-player-anchor="p.id"
                 :data-testid="`battle-table-seat-${idx}`"
                 @mouseenter="hoveredBattleSeatPlayerId = p.id"
                 @mouseleave="hoveredBattleSeatPlayerId = null"
               >
                 <PlayerArea
+                  :animate-form="snapshotStore.animateFormChanges && !presentation.effectiveReducedMotion"
                   :player="p"
                   :isMe="p.id === myPlayerId"
                   :isOpponent="p.camp !== myCamp"
@@ -2869,7 +3027,7 @@ const fighterHundredDragonByPlayer = computed(() => {
                   </div>
                 </div>
                 <div
-                  v-if="hoveredBattleSeatPlayerId === p.id && hoveredStatusRailPlayerId !== p.id && portraitSrcForPlayer(p)"
+                  v-if="hoveredBattleSeatPlayerId === p.id && hoveredStatusRailPlayerId !== p.id && playerArtSrc(p)"
                   class="character-inspect-popout"
                   :class="[
                     idx <= 2 ? 'character-inspect-popout--from-left' : 'character-inspect-popout--from-right',
@@ -2891,15 +3049,16 @@ const fighterHundredDragonByPlayer = computed(() => {
                     ></span>
                   </div>
 
-                  <div class="active-character-preview" :class="p.camp === 'Red' ? 'preview-camp-red' : 'preview-camp-blue'">
+                  <div class="active-character-preview" :style="{ '--form-accent': portraitForm(p.role, p.form)?.accent }" :class="p.camp === 'Red' ? 'preview-camp-red' : 'preview-camp-blue'">
+                    <FormPortraitGlow :accent="portraitForm(p.role, p.form)?.accent" />
                     <span v-if="p.id === myPlayerId" class="my-status-self-badge active-popout-self-badge">你</span>
                     <span v-if="p.is_active" class="my-status-state-badge active-popout-state-badge">当前行动</span>
 
                     <div class="my-status-portrait-column active-popout-portrait-column">
                       <img
-                        v-if="portraitSrcForPlayer(p)"
+                        v-if="playerArtSrc(p)"
                         class="my-status-portrait active-popout-portrait"
-                        :src="portraitSrcForPlayer(p)"
+                        :src="playerArtSrc(p)"
                         :alt="roleNameForPlayer(p)"
                       >
                       <span v-else class="my-status-portrait my-status-portrait--placeholder active-popout-portrait-placeholder">
@@ -2990,6 +3149,7 @@ const fighterHundredDragonByPlayer = computed(() => {
               data-testid="my-status-strip"
             >
               <template v-if="myAreaPlayer">
+                <FormPortraitGlow :accent="myStatusForm?.accent" :animate="snapshotStore.animateFormChanges && !presentation.effectiveReducedMotion" />
                 <span class="my-status-self-badge">你</span>
                 <span v-if="isMyTurn || isPromptForMe" class="my-status-state-badge">
                   {{ isMyTurn ? '当前行动' : '等待响应' }}
@@ -3068,11 +3228,11 @@ const fighterHundredDragonByPlayer = computed(() => {
 
                   <div class="player-overlay-stats">
                     <div class="player-overlay-stat">
-                      <span aria-hidden="true">💖</span>
+                      <svg class="my-status-icon" aria-hidden="true"><use href="#bt-hud-heal" /></svg>
                       <span>{{ myAreaPlayer.heal }}/{{ myAreaPlayer.max_heal }}</span>
                     </div>
                     <div class="player-overlay-stat" :title="`手牌 ${myStatusHandCount}/${myStatusMaxHand}`">
-                      <span aria-hidden="true">🃏</span>
+                      <svg class="my-status-icon" aria-hidden="true"><use href="#bt-hud-hand" /></svg>
                       <span>{{ myStatusHandCount }}/{{ myStatusMaxHand }}</span>
                     </div>
                     <div v-if="(myAreaPlayer.gem || 0) + (myAreaPlayer.crystal || 0) > 0" class="player-overlay-resource">
@@ -3278,7 +3438,11 @@ const fighterHundredDragonByPlayer = computed(() => {
                   点击下方手牌完成选择
                 </div>
               </Transition>
-              <div class="overflow-x-auto hand-list">
+              <div
+                class="overflow-x-auto hand-list" data-hand-anchor
+                @touchstart.passive="startHandSwipe" @touchmove="moveHandSwipe"
+                @touchend="handSwipe = null" @touchcancel="handSwipe = null"
+              >
                 <div
                   class="hand-card-row hand-fan"
                   :class="{ 'hand-fan--crowded': myHandEntries.length >= 8, 'hand-fan--choosing': isHandChoosing }"
@@ -3286,18 +3450,24 @@ const fighterHundredDragonByPlayer = computed(() => {
                 >
                   <div
                     v-for="(entry, fanIdx) in myHandEntries"
-                    :key="entry.index"
+                    :key="entry.card.id"
+                    :draggable="isCardSelectableForAction(entry.index)"
+                    @dragstart="onCardDragStart($event, entry.index)"
+                    @dragend="draggedCardIndex = null"
                     class="hand-fan-slot"
+                    :class="{ 'hand-fan-slot--available': isHandChoosing && isCardSelectableForAction(entry.index), 'hand-fan-slot--unavailable': isHandChoosing && !isCardSelectableForAction(entry.index) }"
                     :style="{ '--fan-t': fanIdx - (myHandEntries.length - 1) / 2 }"
                   >
+                  <span v-if="isHandChoosing && skillMode === 'choosing_exclusive' && isCardSelectableForAction(entry.index)" class="hand-choice-label">{{ selectedSkill?.title }} · 可选</span>
                   <CardComponent
                     :card="entry.card"
                     :index="entry.index"
                     :effective-element="effectiveHandCardElement(entry.card)"
                     :effective-element-hint="effectiveHandCardHint(entry.card)"
                     medium
+                    hand-card
                     :selectable="isCardSelectableForAction(entry.index)"
-                    :selected="selectedHandIndexes.includes(entry.index) || selectedHandIndexForAction === entry.index || skillDiscardHandIndexes.includes(entry.index)"
+                    :selected="isHandSelected(entry.index)"
                     @click="onCardClick(entry.index)"
                   />
                   </div>
@@ -3307,6 +3477,7 @@ const fighterHundredDragonByPlayer = computed(() => {
               <div class="hand-cradle" aria-hidden="true" />
       </div>
             <div
+              v-if="!skillIntro"
               class="right-action-dock"
               :class="{
                 'right-action-dock--active': isMyTurn || isPromptForMe,
@@ -3314,6 +3485,10 @@ const fighterHundredDragonByPlayer = computed(() => {
                 'right-action-dock--confirm-ready': promptNeedsOverflowDiscardGuide && overflowDiscardCount !== null && selectedHandIndexes.length === overflowDiscardCount
               }"
             >
+              <div v-if="interruptStore.submissionTimedOut" class="submission-retry" role="status">
+                尚未收到操作回执
+                <button type="button" class="dc-pill" data-testid="retry-submission" @click="actions.retrySubmission()">重试同一操作</button>
+              </div>
               <ActionPanel />
             </div>
       </div>
@@ -3321,7 +3496,7 @@ const fighterHundredDragonByPlayer = computed(() => {
       </section>
     </div>
 
-    <div v-if="drawFlightCards.length > 0" class="draw-flight-layer">
+    <div v-if="!stageOverlayEnabled && drawFlightCards.length > 0" class="draw-flight-layer">
       <div
         v-for="card in drawFlightCards"
         :key="card.id"
@@ -3334,9 +3509,10 @@ const fighterHundredDragonByPlayer = computed(() => {
 
     <!-- Toast 通知（参考 noname） -->
     <Transition name="toast">
-      <div 
-        v-if="errorMessage" 
+      <div
+        v-if="errorMessage"
         class="toast error"
+        role="alert"
       >
         {{ errorMessage }}
       </div>
@@ -3348,12 +3524,14 @@ const fighterHundredDragonByPlayer = computed(() => {
       :character="skillModalCharacter"
       :visible="!!skillModalCharacterId"
       :anchor="skillModalAnchor"
+      :guided-skill-id="skillModalCharacterId === myStatusRoleId ? skillIntro?.skill_id : undefined"
       @close="uiStore.openSkillModal(null)"
     />
 
     <Transition name="game-end">
-      <div v-if="isGameEnded" class="game-end-overlay">
+      <div v-if="isGameEnded && endPresentationReady" class="game-end-overlay">
         <div class="game-end-card">
+          <BattleTurnRecord @read-turn="actions.readBattleTurn" />
           <div class="game-end-title">{{ gameEndTitle }}</div>
           <div class="game-end-message">{{ gameEndMessage || '游戏结束' }}</div>
 
@@ -3448,15 +3626,32 @@ const fighterHundredDragonByPlayer = computed(() => {
       />
     </svg>
 
-    <StageOverlay v-if="stageOverlayEnabled" :root-el="boardRootRef" :player-label="stageSeatLabel" />
+    <StageOverlay v-if="stageOverlayEnabled" :root-el="boardRootRef" @review-turn="turnBook?.show($event)" />
+    <PublicCardReader v-if="sceneRecord.reader" :readings="sceneRecord.reader.readings" :start-key="sceneRecord.reader.key" @close="sceneRecord.closeReader" />
     <DecisionDock />
     <!-- 技能发动流程的选牌 / 选目标步骤由 ActionPanel 传送到这里（手牌上方） -->
     <div id="decision-skill-slot" class="decision-skill-slot" />
-    <VfxLayer />
   </div>
 </template>
 
 <style scoped>
+.board-shell--reduced-motion *, .board-shell--reduced-motion *::before, .board-shell--reduced-motion *::after { animation:none!important; transition:none!important; }
+.submission-retry {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  color: var(--sc-paper);
+  background: var(--sc-surface);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  border: 1px solid var(--sc-line);
+  border-left: 3px solid var(--sc-gold);
+  border-radius: var(--sc-radius);
+  box-shadow: var(--sc-frame-shadow);
+}
+
 .game-end-enter-active,
 .game-end-leave-active {
   transition: opacity 0.24s ease;
@@ -3489,9 +3684,7 @@ const fighterHundredDragonByPlayer = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(460px 210px at 50% 45%, rgba(209, 165, 98, 0.22), transparent 72%),
-    rgba(2, 8, 18, 0.72);
+  background: var(--sc-scrim);
   backdrop-filter: blur(4px);
 }
 
@@ -3499,26 +3692,23 @@ const fighterHundredDragonByPlayer = computed(() => {
   width: min(calc(96 * var(--vw, 1vw)), 920px);
   max-height: calc(84 * var(--vh, 1vh));
   overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid rgba(181, 145, 90, 0.56);
-  background:
-    linear-gradient(180deg, rgba(19, 26, 41, 0.96), rgba(12, 18, 30, 0.98)),
-    url('/assets/ui/modal-aura.svg') center/cover no-repeat;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 242, 205, 0.12),
-    0 22px 40px rgba(0, 0, 0, 0.52);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-line);
+  background: var(--sc-surface);
+  box-shadow: var(--sc-frame-shadow);
   padding: 22px 20px 18px;
   text-align: center;
   display: flex;
   flex-direction: column;
+  color: var(--sc-paper);
 }
 
 .game-end-title {
-  font-family: var(--font-ui-title);
+  font-family: var(--sc-font-title);
   font-size: 28px;
   line-height: 1.1;
   font-weight: 700;
-  color: #ffe2ad;
+  color: var(--sc-gold);
   letter-spacing: 0.06em;
   text-shadow: 0 2px 10px rgba(12, 6, 2, 0.58);
 }
@@ -3526,7 +3716,7 @@ const fighterHundredDragonByPlayer = computed(() => {
 .game-end-message {
   margin-top: 10px;
   font-size: 14px;
-  color: rgba(225, 238, 251, 0.9);
+  color: var(--sc-muted);
   line-height: 1.5;
 }
 
@@ -3541,9 +3731,9 @@ const fighterHundredDragonByPlayer = computed(() => {
 
 .game-end-summary,
 .game-end-review {
-  border-radius: 12px;
-  border: 1px solid rgba(141, 172, 192, 0.3);
-  background: rgba(6, 17, 30, 0.62);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  background: var(--sc-panel);
   text-align: left;
   padding: 12px;
 }
@@ -3553,12 +3743,12 @@ const fighterHundredDragonByPlayer = computed(() => {
   font-size: 12px;
   letter-spacing: 0.08em;
   font-weight: 700;
-  color: #bfd7e8;
+  color: var(--sc-gold);
   margin-bottom: 6px;
 }
 
 .summary-end-reason {
-  color: #f6dfb1;
+  color: var(--sc-paper);
   font-size: 15px;
   font-weight: 700;
   line-height: 1.35;
@@ -3567,7 +3757,7 @@ const fighterHundredDragonByPlayer = computed(() => {
 .summary-source {
   margin-top: 6px;
   font-size: 12px;
-  color: #afc7d8;
+  color: var(--sc-muted);
   line-height: 1.4;
 }
 
@@ -3579,19 +3769,19 @@ const fighterHundredDragonByPlayer = computed(() => {
 }
 
 .metric-item {
-  border-radius: 10px;
-  border: 1px solid rgba(126, 161, 183, 0.3);
-  background: rgba(8, 20, 34, 0.72);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  background: var(--sc-ink);
   padding: 8px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #c5d8e6;
+  color: var(--sc-muted);
   font-size: 12px;
 }
 
 .metric-item strong {
-  color: #f5d7a0;
+  color: var(--sc-paper);
   font-size: 16px;
   font-weight: 800;
 }
@@ -3607,10 +3797,10 @@ const fighterHundredDragonByPlayer = computed(() => {
 }
 
 .review-empty {
-  border-radius: 10px;
-  border: 1px dashed rgba(130, 162, 182, 0.32);
-  color: #9fb8cb;
-  background: rgba(7, 18, 32, 0.56);
+  border-radius: var(--sc-radius);
+  border: 1px dashed var(--sc-line);
+  color: var(--sc-muted);
+  background: var(--sc-ink);
   padding: 10px;
   font-size: 12px;
 }
@@ -3629,16 +3819,16 @@ const fighterHundredDragonByPlayer = computed(() => {
 }
 
 .review-row {
-  border-radius: 9px;
-  border: 1px solid rgba(120, 155, 176, 0.28);
-  background: rgba(9, 21, 35, 0.68);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-hairline-soft);
+  background: var(--sc-ink);
   padding: 7px 8px;
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   font-size: 12px;
-  color: #d7e6f1;
+  color: var(--sc-paper);
 }
 
 .review-row-history {
@@ -3646,27 +3836,27 @@ const fighterHundredDragonByPlayer = computed(() => {
 }
 
 .review-rank {
-  color: #ffdfab;
+  color: var(--sc-gold);
   font-weight: 700;
 }
 
 .review-camp {
-  color: #b9d1e3;
+  color: var(--sc-muted);
   font-weight: 600;
 }
 
 .review-delta {
-  color: #ffb4a5;
+  color: var(--bt-danger);
   font-weight: 700;
 }
 
 .review-flow {
-  color: #d5e6f3;
+  color: var(--sc-paper);
   font-weight: 600;
 }
 
 .review-source {
-  color: #a9c1d2;
+  color: var(--sc-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3676,10 +3866,10 @@ const fighterHundredDragonByPlayer = computed(() => {
   margin-top: 18px;
   width: 100%;
   height: 40px;
-  border-radius: 10px;
-  border: 1px solid rgba(212, 163, 90, 0.52);
-  background: linear-gradient(140deg, rgba(157, 106, 44, 0.92), rgba(116, 73, 28, 0.96));
-  color: #fff4de;
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-line);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -3718,7 +3908,7 @@ const fighterHundredDragonByPlayer = computed(() => {
 /* 放在顶部 HUD 内、居中压在牌堆上：落在两侧阵营分数之间的空白段，不遮挡下方的战斗链 */
 .turn-banner {
   /* 阵营色只做点缀：细线、头像光圈、菱形 */
-  --turn-banner-camp: #c9a45c;
+  --turn-banner-camp: var(--sc-brass);
   --turn-banner-camp-glow: rgba(201, 164, 92, 0.35);
   position: absolute;
   left: 50%;
@@ -3740,23 +3930,23 @@ const fighterHundredDragonByPlayer = computed(() => {
     linear-gradient(90deg, transparent, var(--turn-banner-camp) 18%, var(--turn-banner-camp) 82%, transparent) top / 100% 1px no-repeat,
     linear-gradient(90deg, transparent, var(--turn-banner-camp) 18%, var(--turn-banner-camp) 82%, transparent) bottom / 100% 1px no-repeat,
     radial-gradient(120% 140% at 22% 50%, var(--turn-banner-camp-glow), transparent 60%),
-    linear-gradient(180deg, rgba(20, 27, 39, 0.94), rgba(11, 15, 22, 0.94));
+    var(--sc-surface);
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
 }
 
 .turn-banner--red {
-  --turn-banner-camp: #c0303c;
+  --turn-banner-camp: var(--sc-red);
   --turn-banner-camp-glow: rgba(192, 48, 60, 0.32);
 }
 
 .turn-banner--blue {
-  --turn-banner-camp: #3b6fd8;
+  --turn-banner-camp: var(--sc-blue);
   --turn-banner-camp-glow: rgba(59, 111, 216, 0.32);
 }
 
 /* 轮到我：金色描边加强 + 一次光扫 */
 .turn-banner--mine {
-  --turn-banner-camp: #ffd98a;
+  --turn-banner-camp: var(--sc-gold);
   --turn-banner-camp-glow: rgba(255, 217, 138, 0.3);
 }
 .turn-banner--mine::after {
@@ -3959,13 +4149,34 @@ const fighterHundredDragonByPlayer = computed(() => {
   }
 }
 
+.toast {
+  position: absolute;
+  z-index: 90;
+  top: calc(var(--safe-top) + 64px);
+  left: 50%;
+  width: max-content;
+  max-width: min(64%, 520px);
+  padding: 8px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--sc-line);
+  border-left: 3px solid var(--bt-danger);
+  border-radius: var(--sc-radius);
+  background: var(--sc-panel);
+  box-shadow: var(--sc-frame-shadow);
+  color: var(--sc-paper);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  pointer-events: none;
+}
+
 .toast-enter-active,
 .toast-leave-active {
   transition: transform 0.28s ease, opacity 0.28s ease;
 }
 .toast-enter-from,
 .toast-leave-to {
-  transform: translate(-50%, 38px);
+  transform: translate(-50%, -4px);
   opacity: 0;
 }
 
@@ -4035,7 +4246,7 @@ const fighterHundredDragonByPlayer = computed(() => {
   z-index: 0;
 }
 
-.board-shell > *:not(.link-lines-layer):not(.stage-overlay):not(.board-ambient):not(.rose-courtyard-vfx):not(.draw-flight-layer):not(.host-dissolve-btn):not(.board-corner-tools):not(.right-action-dock):not(.decision-dock-layer):not(.decision-skill-slot) {
+.board-shell > *:not(.top-hud):not(dialog):not(.toast):not(.game-end-overlay):not(.tutorial-coach):not(.link-lines-layer):not(.stage-overlay):not(.board-ambient):not(.rose-courtyard-vfx):not(.draw-flight-layer):not(.right-action-dock):not(.decision-dock-layer):not(.decision-skill-slot) {
   position: relative;
   z-index: 2;
 }
@@ -4241,32 +4452,28 @@ const fighterHundredDragonByPlayer = computed(() => {
 }
 
 .host-dissolve-btn {
-  position: absolute;
-  top: max(8px, var(--safe-top));
-  right: 10px;
-  z-index: 9;
-  height: 30px;
+  min-height: 30px;
   padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(226, 136, 136, 0.52);
-  background: linear-gradient(135deg, rgba(138, 51, 51, 0.92), rgba(92, 29, 29, 0.95));
-  color: #ffe7e7;
+  border: 1px solid var(--bt-red);
+  border-radius: var(--sc-radius);
+  color: var(--sc-paper);
+  background: color-mix(in srgb, var(--bt-red) 35%, var(--bt-bg-0));
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  box-shadow: 0 8px 18px rgba(12, 3, 3, 0.45);
+  white-space: nowrap;
+  cursor: pointer;
 }
+
+.my-status-icon { width: 1em; height: 1em; color: var(--bt-chrome); }
+.mobile-round, .mobile-tools-toggle { display: none; }
+.board-tools-list { display: flex; align-items: flex-start; gap: 6px; }
 
 .board-corner-tools {
-  position: absolute;
-  top: max(8px, var(--safe-top));
-  right: 10px;
-  z-index: 9;
-}
-
-/* 房主的「解散房间」占着右上角，音效按钮让到它左边 */
-.board-corner-tools--host {
-  right: 100px;
+  grid-column: 1 / -1;
+  justify-self: end;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .host-dissolve-btn:hover {
@@ -4275,11 +4482,12 @@ const fighterHundredDragonByPlayer = computed(() => {
 
 .top-hud {
   position: relative;
+  z-index: 9;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
-  margin-bottom: 10px;
+  gap: 2px 18px;
+  margin-bottom: 2px;
   padding: 0 var(--battle-seat-edge-inset);
 }
 
@@ -4292,16 +4500,16 @@ const fighterHundredDragonByPlayer = computed(() => {
 }
 
 .disconnect-panel {
-  border-radius: 10px;
-  border: 1px solid rgba(186, 132, 121, 0.38);
-  background: rgba(42, 18, 18, 0.54);
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--bt-danger);
+  background: var(--sc-panel);
   padding: 6px 10px;
   margin: 0 0 8px;
 }
 
 .disconnect-panel-host {
-  border-color: rgba(196, 158, 108, 0.46);
-  background: rgba(44, 30, 16, 0.56);
+  border-color: var(--sc-gold);
+  background: var(--sc-panel);
 }
 
 .disconnect-title {
@@ -4334,9 +4542,9 @@ const fighterHundredDragonByPlayer = computed(() => {
 
 .disconnect-takeover-btn {
   border-radius: 999px;
-  border: 1px solid rgba(127, 177, 208, 0.5);
-  background: rgba(17, 52, 76, 0.8);
-  color: #d7ecfa;
+  border: 1px solid var(--sc-line);
+  background: var(--sc-control);
+  color: var(--sc-paper);
   font-size: 10px;
   font-weight: 700;
   padding: 1px 7px;
@@ -5664,7 +5872,7 @@ const fighterHundredDragonByPlayer = computed(() => {
   min-width: 0;
   max-width: calc(100% - 22px);
   overflow: hidden;
-  color: rgba(241, 247, 255, 0.96);
+  color: var(--portrait-name-color, var(--bt-text));
   font-size: 12px;
   font-weight: 700;
   line-height: 1.15;
@@ -5721,16 +5929,6 @@ const fighterHundredDragonByPlayer = computed(() => {
   color: #b7ddf4;
 }
 
-.my-status-strip--in-form {
-  border-color: var(--form-accent);
-  box-shadow:
-    inset 0 0 0 1px var(--bt-bg-0),
-    inset 0 0 14px color-mix(in srgb, var(--form-accent) 50%, transparent),
-    0 0 0 1px var(--bt-bg-0),
-    0 0 0 2px var(--form-accent),
-    0 0 14px color-mix(in srgb, var(--form-accent) 45%, transparent);
-}
-
 .my-status-chips {
   display: flex;
   flex-wrap: wrap;
@@ -5775,7 +5973,7 @@ const fighterHundredDragonByPlayer = computed(() => {
 .my-status-chip--effect {
   color: #fff3d0;
   border-color: rgba(227, 196, 106, 0.7);
-  background: linear-gradient(180deg, rgba(92, 70, 24, 0.85), rgba(40, 30, 10, 0.9));
+  background: var(--sc-raised);
 }
 
 .my-status-skill-btn {
@@ -5823,14 +6021,14 @@ const fighterHundredDragonByPlayer = computed(() => {
   width: fit-content;
   margin: 0 auto 8px;
   padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(215, 179, 116, 0.58);
-  background: linear-gradient(180deg, rgba(88, 61, 28, 0.9), rgba(66, 45, 19, 0.92));
-  color: #ffe4b8;
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-line);
+  background: var(--sc-ink);
+  color: var(--sc-gold);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  box-shadow: 0 8px 16px rgba(13, 7, 2, 0.34);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 28%);
   animation: guideChipFloat 1.25s ease-in-out infinite;
 }
 
@@ -5842,9 +6040,7 @@ const fighterHundredDragonByPlayer = computed(() => {
   border-radius: var(--bt-radius-sm);
   background: var(--bt-panel);
   box-shadow:
-    0 0 0 1px var(--bt-danger),
-    0 0 0 3px var(--bt-bg-0),
-    0 0 14px var(--bt-red-soft);
+    inset 0 0 0 1px var(--bt-danger), 0 2px 5px rgb(0 0 0 / 28%);
 }
 
 .overflow-discard-guide__head {
@@ -6049,20 +6245,36 @@ const fighterHundredDragonByPlayer = computed(() => {
   margin-left: 0;
 }
 
+/* 当前步骤的合法牌持续亮边，触屏也可辨识。 */
+.hand-fan--choosing .hand-fan-slot--available :deep(.card-shell.selectable:not(.selected)) {
+  box-shadow: 0 0 0 2px var(--sc-focus), 0 0 14px color-mix(in srgb, var(--sc-focus) 35%, transparent);
+}
+.hand-fan--choosing .hand-fan-slot--unavailable :deep(.card-shell) {
+  filter: brightness(.55) saturate(.5);
+}
+.hand-choice-label {
+  position: absolute;
+  z-index: 41;
+  inset: -22px 4px auto;
+  padding: 2px 5px;
+  text-align: center;
+  color: var(--sc-on-primary);
+  background: var(--sc-primary);
+  border: 1px solid var(--sc-brass);
+  border-radius: var(--sc-radius);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
 /* 不在挑牌时，取消 CardComponent 对不可选牌的压暗 */
 .hand-fan:not(.hand-fan--choosing) .hand-fan-slot :deep(.card-shell:not(.selectable):not(.selected)) {
   opacity: 1;
   filter: none;
 }
 
-/* 牌多重叠时，只有悬停/聚焦的那张显示底部信息条，避免标签互相压住 */
+/* Keep printed unique skills visible even when the hand is crowded. */
 .hand-fan--crowded .hand-fan-slot :deep(.card-text-panel) {
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.hand-fan--crowded .hand-fan-slot:hover :deep(.card-text-panel),
-.hand-fan--crowded .hand-fan-slot:focus-within :deep(.card-text-panel) {
   opacity: 1;
 }
 
@@ -6465,8 +6677,8 @@ const fighterHundredDragonByPlayer = computed(() => {
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--xp-gold);
-  background: linear-gradient(180deg, rgba(90, 66, 30, 0.9), rgba(40, 28, 12, 0.95));
-  color: rgba(255, 234, 186, 0.98);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -6512,9 +6724,9 @@ const fighterHundredDragonByPlayer = computed(() => {
   transform: translateX(-50%);
   padding: 1px 10px;
   border-radius: 3px;
-  background: linear-gradient(180deg, #4a3518, #22180b);
+  background: var(--sc-control);
   box-shadow: 0 0 0 1px rgba(232, 196, 120, 0.6);
-  color: rgba(255, 232, 178, 0.75);
+  color: var(--sc-muted);
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
@@ -6604,7 +6816,7 @@ const fighterHundredDragonByPlayer = computed(() => {
 /* 选牌类提示进行中：坞内确认按钮呼吸闪烁，指引玩家选完牌后到这里确认 */
 .right-action-dock--confirm-pulse :deep([data-testid="prompt-confirm-btn"]:not(:disabled)),
 .right-action-dock--confirm-pulse :deep([data-testid="prompt-option-confirm"]:not(:disabled)) {
-  border-radius: 999px;
+  border-radius: var(--sc-radius);
   animation: dockConfirmPulse 1.4s ease-in-out infinite;
 }
 
@@ -7172,7 +7384,7 @@ const fighterHundredDragonByPlayer = computed(() => {
     /* 座位：一列三个，每个占环高的 32%；宽度固定，名牌放得下 14px 角色名 */
     --battle-player-card-max-height: 120px;
     --battle-player-card-fit-height: min(32cqh, var(--battle-player-card-max-height));
-    --battle-player-card-height: clamp(80px, var(--battle-player-card-fit-height), var(--battle-player-card-max-height));
+    --battle-player-card-height: clamp(60px, var(--battle-player-card-fit-height), var(--battle-player-card-max-height));
     --battle-player-card-width: 156px;
     --battle-seat-edge-inset: max(8px, var(--safe-left));
     --battle-seat-vertical-inset: 4px;
@@ -7190,8 +7402,8 @@ const fighterHundredDragonByPlayer = computed(() => {
   }
 
   .top-hud {
-    margin-bottom: 4px;
-    gap: 10px;
+    margin-bottom: 2px;
+    gap: 2px 10px;
     padding: 0 var(--battle-seat-edge-inset);
   }
 
@@ -7369,3 +7581,5 @@ const fighterHundredDragonByPlayer = computed(() => {
   }
 }
 </style>
+
+<style src="../styles/mobile-battle.css"></style>

@@ -1,4 +1,5 @@
 import type {
+  ActionResult,
   ProtocolErrorPayload,
   RequireActionPayload,
   RoomEventPayload,
@@ -8,6 +9,8 @@ import type {
 } from './protocol'
 
 export interface MessageRouterHandlers {
+  onBattleTurn?: (payload: import('../types/generated').BattleTurnPage) => void
+  onActionResult?: (payload: ActionResult) => void
   onRoomEvent: (payload: RoomEventPayload) => void
   onSyncState: (payload: SyncStatePayload) => void
   onRequireAction: (payload: RequireActionPayload) => void
@@ -24,6 +27,9 @@ export function routeWsMessage(msg: RoutedWsMessage, handlers: MessageRouterHand
   }
 
   switch (msg.Cmd) {
+    case 'BattleTurn':
+      handlers.onBattleTurn?.(msg.Data)
+      break
     case 'RoomEvent':
       handlers.onRoomEvent(msg.Data)
       break
@@ -38,6 +44,9 @@ export function routeWsMessage(msg: RoutedWsMessage, handlers: MessageRouterHand
       break
     case 'ChatMessage':
       handlers.onChatMessage?.(msg.Data)
+      break
+    case 'ActionResult':
+      handlers.onActionResult?.(msg.Data)
       break
     case 'ProtocolError':
       handlers.onProtocolError(msg.Data)

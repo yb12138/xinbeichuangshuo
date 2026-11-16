@@ -1,5 +1,7 @@
 # 技能动画模板映射
 
+本页保留早期六类效果模板的静态审查记录。当前版本的施法笔触、持续规则和逐项验证结果见[技能演出核对表](design/battle-presentation/skill-animation-audit.md)。
+
 > 对应 `web/src/constants/skillAnimationMap.ts`。覆盖 37 个已实现角色的全部 219 个技能（`internal/data/characters.go`）。
 > 开场：主动 = 金色法阵 + 技能横匾；触发 = 座位旁小胶囊。效果按顺序播放，模板为 打击/治疗/状态/资源/形态/全局。
 > 自动推断：是 = skill_activated 带目标且效果有对应事件；部分 = 有技能事件但缺目标/效果，或效果在后续选择中结算；否 = 无技能事件，只有状态差值。

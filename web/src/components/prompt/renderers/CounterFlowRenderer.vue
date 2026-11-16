@@ -15,10 +15,13 @@ const props = defineProps<{
   cardName: string
   /** 可应战牌的规则说明，如「打出风系攻击或暗灭」 */
   rule: string
+  manualConfirm?: boolean
+  canConfirm?: boolean
 }>()
 
 const emit = defineEmits<{
   back: []
+  confirm: []
 }>()
 
 function verb(): string {
@@ -59,10 +62,11 @@ function verb(): string {
 
     <div class="counter-flow-hint" data-testid="counter-flow-hint">
       <template v-if="stage === 'card'">先在下方手牌选一张{{ isMagicMissile ? '【魔弹】' : '应战牌' }}<span v-if="rule" class="counter-flow-rule">（{{ rule }}）</span></template>
-      <template v-else>已选{{ cardName ? `【${cardName}】` : '牌' }}，请直接点击战场角色立绘完成{{ verb() }}。</template>
+      <template v-else>已选{{ cardName ? `【${cardName}】` : '牌' }}，请选择目标{{ manualConfirm ? '后确认' : '完成' }}{{ verb() }}。</template>
     </div>
 
     <footer class="counter-flow-ft">
+      <button v-if="manualConfirm && stage === 'target'" type="button" class="dc-pill dc-pill--gold" data-testid="counter-flow-confirm" :disabled="!canConfirm" @click="emit('confirm')">确认{{ verb() }}</button>
       <button type="button" class="dc-pill" data-testid="counter-flow-back" @click="emit('back')">
         {{ stage === 'target' ? '重新选牌' : '返回' }}
       </button>

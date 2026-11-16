@@ -164,8 +164,8 @@ func TestBuildTimelineNotify_DamageEvent(t *testing.T) {
 	}
 
 	event := payload.Events[0]
-	if event.TurnID != 3 {
-		t.Fatalf("expected turn id 3, got %d", event.TurnID)
+	if event.TurnID != 1 {
+		t.Fatalf("seat 3 in the first turn must have turn id 1, got %d", event.TurnID)
 	}
 	if event.CombatStage != string(model.CombatStageApply) {
 		t.Fatalf("expected combat stage %s, got %s", model.CombatStageApply, event.CombatStage)
@@ -715,8 +715,8 @@ func TestBuildTimelineNotify_ActionFlowAnchorsEarlySkillAndMergesExtraAction(t *
 			if node.AnchorEdgeID != attackEdgeID {
 				t.Fatalf("expected gale skill anchored to attack edge %s, got %+v", attackEdgeID, node)
 			}
-			if !stringSliceContains(node.TargetUserIDs, "p2") {
-				t.Fatalf("expected gale skill target inferred from attack edge, got %+v", node)
+			if len(node.TargetUserIDs) != 0 {
+				t.Fatalf("extra attack opening must not borrow the triggering attack's target, got %+v", node)
 			}
 			if !strings.Contains(node.EffectText, "额外+1攻击行动") {
 				t.Fatalf("expected extra action detail merged into skill node, got %+v", node)

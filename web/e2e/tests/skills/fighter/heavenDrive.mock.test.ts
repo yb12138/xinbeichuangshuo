@@ -21,9 +21,9 @@ test.describe('fighter heaven drive protocol harness', () => {
     await protocolHarness.bootGame(heavenDriveScenario({ crystals: 1 }));
 
     await protocolHarness.pushServerMessage(heavenDriveConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -37,7 +37,7 @@ test.describe('fighter heaven drive protocol harness', () => {
 
     await protocolHarness.pushServerMessage(heavenDriveConfirmPrompt());
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -51,7 +51,7 @@ test.describe('fighter heaven drive protocol harness', () => {
 
     await protocolHarness.pushServerMessage(heavenDriveConfirmPrompt());
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('prompt-option-skip')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -66,9 +66,9 @@ test.describe('fighter heaven drive protocol harness', () => {
 
     // 1. 发动确认
     await protocolHarness.pushServerMessage(heavenDriveConfirmPrompt());
-    await expect(page.getByTestId('skill-branch-overlay')).toBeVisible();
+    await expect(page.getByTestId('skill-choice-docked')).toBeVisible();
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({
@@ -94,7 +94,7 @@ test.describe('fighter heaven drive protocol harness', () => {
     // 1. 发动确认
     await protocolHarness.pushServerMessage(heavenDriveConfirmPrompt());
     await page
-      .getByTestId('skill-branch-overlay')
+      .getByTestId('skill-choice-docked')
       .getByTestId('branch-option-0')
       .click();
     await protocolHarness.expectSubmitAction({

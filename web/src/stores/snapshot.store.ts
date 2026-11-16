@@ -10,6 +10,7 @@ export const useSnapshotStore = defineStore('snapshot', () => {
   const hasPerformedStartup = ref(false)
   /** 当前回合序号（每换一名行动者 +1），用于回合徽章"第 N 回合"。 */
   const turnNumber = ref(0)
+  const animateFormChanges = ref(false)
   const players = ref<Record<string, PlayerView>>({})
   const redMorale = ref(15)
   const blueMorale = ref(15)
@@ -63,6 +64,7 @@ export const useSnapshotStore = defineStore('snapshot', () => {
     currentPlayer.value = ''
     hasPerformedStartup.value = false
     turnNumber.value = 0
+    animateFormChanges.value = false
     players.value = {}
     redMorale.value = 15
     blueMorale.value = 15
@@ -85,6 +87,7 @@ export const useSnapshotStore = defineStore('snapshot', () => {
     currentPlayer,
     hasPerformedStartup,
     turnNumber,
+    animateFormChanges,
     players,
     redMorale,
     blueMorale,

@@ -1,0 +1,329 @@
+{
+  "role_id": "crimson_sword_spirit",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "css_blood_barrier",
+      "flow": [
+        "他人造成法术伤害时可响应",
+        "确认移除1鲜血令当前伤害-1",
+        "选一名合法对手，插入1法术伤害",
+        "子伤害后恢复被削减的原伤害"
+      ],
+      "choice_types": [
+        "css_blood_barrier_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1170
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/module.go",
+          "line": 77
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_sword_spirit/blood_barrier_target_regression_test.go",
+        "internal/engine/player/magic_swordsman/magic_swordsman_prayer_css_bugfix_regression_test.go"
+      ],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "css_blood_barrier_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "css_blood_rose",
+      "flow": [
+        "选择要移除治疗的角色；有其他队友时再选获得治疗的队友，两次可选同一名队友",
+        "两步完成（无队友则第一步完成）后确认公开对象并移除2鲜血，目标至多失去2治疗",
+        "我方有水晶时转换1水晶为宝石，已选择的队友获得1治疗",
+        "若庭院在场，公开全场实际角色为群体并按引擎顺序对全场各造成1法术伤害"
+      ],
+      "choice_types": [
+        "css_blood_rose_gain_heal_target",
+        "css_blood_rose_remove_heal_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1161
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/module.go",
+          "line": 67
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_sword_spirit/crimson_sword_spirit_config_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "css_blood_rose_gain_heal_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "css_blood_rose_remove_heal_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "css_blood_thorns",
+      "flow": [
+        "攻击命中时自动触发",
+        "鲜血+1至实际上限3，更新座位计数"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1141
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/module.go",
+          "line": 64
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "css_crimson_flash",
+      "flow": [
+        "攻击行动结束且有鲜血时可发动",
+        "确认移除1鲜血并对自己造成2法术伤害",
+        "完整处理自伤、治疗、摸牌与超限后进入额外攻击"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1151
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/module.go",
+          "line": 65
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_sword_spirit/crimson_sword_spirit_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "css_dance",
+      "flow": [
+        "启动阶段选择蓝水晶分支或红宝石分支",
+        "确认付款并把专属庭院放置在自身场区",
+        "增加2鲜血；红宝石分支这次增量可达4",
+        "红宝石分支手牌>4时本人强制弃至4；不能用取消回滚已放置庭院"
+      ],
+      "choice_types": [
+        "css_dance_mode",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1188
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/module.go",
+          "line": 79
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sealer/exclusive_skill_card_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "css_dance_mode",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "system_discard_cards",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "css_rose_courtyard",
+      "flow": [
+        "庭院在场时全局禁治疗抵伤",
+        "持续显示禁用来源；角色回合结束将专属卡移回角色专属区",
+        "移除后再开放符合其余规则的治疗选项"
+      ],
+      "choice_types": [
+        "css_rose_courtyard_pick"
+      ],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1181
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/timing_hooks.go",
+          "line": 43,
+          "symbol": "starcup-engine/internal/engine/player/crimson_sword_spirit.turnEndHook"
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/module.go",
+          "line": 25
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/timing_hooks.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/crimson_sword_spirit/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/crimson_sword_spirit/crimson_sword_spirit_regression_test.go",
+        "internal/engine/player/sealer/exclusive_skill_card_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "css_rose_courtyard_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    }
+  ],
+  "non_skill_choice_types": {}
+}

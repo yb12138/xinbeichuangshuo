@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
 import { createGameplayMessageHandlers } from '../gameplayMessageHandlers'
 import { useBattleFxStore } from '../../stores/battlefx.store'
 import { useBattleReviewStore } from '../../stores/battleReview.store'
@@ -118,6 +119,46 @@ describe('createGameplayMessageHandlers', () => {
     handlers.handleGameplayEvent({ event_type: 'game_end', message: '蓝方胜利！星杯达到 5' })
 
     expect(vi.mocked(playSfx)).toHaveBeenCalledWith('defeat')
+  })
+
+  it('restores the authoritative terminal result from SyncState without replay sound', () => {
+    const { handlers, sessionStore, uiStore, interruptStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    handlers.handleSyncState(endState({ match_id: 'match-1', room_state: 'GameOver', morale_red: 0, morale_blue: 0,
+      game_result: { winner: 'Blue', reason: 'morale', morale_red: 0, morale_blue: 0, cups_red: 2, cups_blue: 1 } }))
+    expect(uiStore.isGameEnded).toBe(true)
+    expect(uiStore.gameEndSnapshot).toMatchObject({ winner: 'Blue', finalRedCups: 2, finalBlueCups: 1, endReasonKind: 'morale' })
+    expect(uiStore.gameEndMessage).toBe('蓝方胜利！红方士气归零')
+    expect(interruptStore.currentPrompt).toBeNull()
+    expect(vi.mocked(playSfx)).not.toHaveBeenCalled()
+  })
+
+  it('waits for an authoritative result in identified matches and restores non-threshold endings', () => {
+    const { handlers, sessionStore, uiStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    handlers.handleSyncState(endState({ match_id: 'match-1', morale_red: 0 }))
+    expect(uiStore.isGameEnded).toBe(false)
+    handlers.handleSyncState(endState({ match_id: 'match-1', game_result: {
+      winner: 'Red', reason: 'resolved', morale_red: 4, morale_blue: 5, cups_red: 1, cups_blue: 2,
+    } }))
+    expect(uiStore.isGameEnded).toBe(true)
+    expect(uiStore.gameEndSnapshot?.winner).toBe('Red')
+    expect(uiStore.gameEndMessage).toBe('红方胜利！')
+    expect(vi.mocked(playSfx)).not.toHaveBeenCalled()
+  })
+
+  it('replaces an earlier end summary when the authoritative replay arrives', () => {
+    const { handlers, sessionStore, uiStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    handlers.handleSyncState(endState({ match_id: 'match-1' }))
+    handlers.handleGameplayEvent({ event_type: 'game_end', message: '游戏结束' })
+    vi.mocked(playSfx).mockClear()
+    handlers.handleNotifyTimeline({ room_id: 'ROOM1', match_id: 'match-1', seq_start: 12, seq_end: 12, is_replay: true,
+      events: [{ event_id: 12, turn_id: 1, chain_id: 'chain', type: 'game_end', outcome: '', visibility: 'public',
+        game_result: { winner: 'Blue', reason: 'cups', morale_red: 6, morale_blue: 7, cups_red: 1, cups_blue: 5, event_id: 12, action_id: 'decisive-action', cause_id: 'decisive-cause' } }] })
+    expect(uiStore.gameEndSnapshot).toMatchObject({ winner: 'Blue', endReasonKind: 'cups', finalBlueCups: 5, decisiveEventId: 12, decisiveActionId: 'decisive-action', decisiveCauseId: 'decisive-cause' })
+    expect(uiStore.gameEndMessage).toBe('蓝方胜利！星杯达到 5')
+    expect(vi.mocked(playSfx)).not.toHaveBeenCalled()
   })
 
   afterEach(() => {
@@ -253,11 +294,17 @@ describe('createGameplayMessageHandlers', () => {
 
     handlers.handleSyncState(sync('p2', 11))
     expect(battleFxStore.turnBannerRequest).toMatchObject({ text: '勇者 的回合', camp: 'Blue', isMine: false, roleId: 'hero' })
-    expect(battleFxStore.turnBannerRequest?.subtitle).toBe('蓝阵营 · 第 11 回合')
+    expect(battleFxStore.turnBannerRequest?.subtitle).toBe('蓝阵营 · 全场第 11 回合')
 
     handlers.handleSyncState(sync('p1', 12))
     expect(battleFxStore.turnBannerRequest).toMatchObject({ text: '你的回合', camp: 'Red', isMine: true, roleId: 'hero' })
-    expect(battleFxStore.turnBannerRequest?.subtitle).toBe('红阵营 · 第 12 回合')
+    expect(battleFxStore.turnBannerRequest?.subtitle).toBe('红阵营 · 全场第 12 回合')
+
+    handlers.handleSyncState(sync('p1', 13))
+    expect(battleFxStore.turnBannerRequest).toMatchObject({ text: '你的回合 · 额外回合', subtitle: '红阵营 · 全场第 13 回合' })
+    const extraTurnBanner = battleFxStore.turnBannerRequest
+    handlers.handleSyncState(sync('p1', 13))
+    expect(battleFxStore.turnBannerRequest).toBe(extraTurnBanner)
   })
 
   it('routes RequireAction into prompt or waiting state based on target player', () => {
@@ -300,44 +347,33 @@ describe('createGameplayMessageHandlers', () => {
     expect(interruptStore.waitingFor).toBe('')
   })
 
-  it('holds my prompt until the combat chain finishes playing', () => {
+  it('does not lock a decision behind unrelated playback when the server gives no preceding event', () => {
     const { handlers, interruptStore, sessionStore } = buildHandlers()
     sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
-    const stageQueue = useStageQueueStore()
-    stageQueue.enqueue({ type: 'narration-row', html: 'p2 攻击 p1', tag: '攻击', tagColor: 'attack' })
-    expect(stageQueue.isPlaying).toBe(true)
-
-    handlers.handleRequireAction({
-      interrupt_type: 'WaitChoice',
-      target_user_id: 'p1',
-      timeout: 0,
-      msg: '请选择应战方式',
-      prompt: { type: 'confirm', player_id: 'p1', message: '应战？', options: [{ id: 'take', label: '承受', button_label: '承受' }], min: 1, max: 1, presentation: { kind: 'target_picker', numeric_base: 0 } },
-    })
-    expect(interruptStore.currentPrompt).toBeNull()
-
-    stageQueue.tick(0)
-    stageQueue.tick(10_000)
-    expect(stageQueue.isPlaying).toBe(false)
+    const queue = useStageQueueStore()
+    queue.enqueue({ type: 'turn-banner', text: '上一回合', duration: 5000 })
+    handlers.handleRequireAction({ target_user_id: 'p1', interrupt_type: 'Choice', timeout: 0, msg: '', prompt: identifiedPrompt() })
     expect(interruptStore.currentPrompt?.player_id).toBe('p1')
+    expect(interruptStore.promptGated).toBe(false)
+    expect(queue.isPlaying).toBe(true)
   })
 
-  it('flags the prompt gate while my prompt is held so the hub stays hidden', () => {
+  it('keeps later playback when the preceding event never arrives and does not re-lock on resync', () => {
     const { handlers, interruptStore, sessionStore } = buildHandlers()
     sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
-    useStageQueueStore().enqueue({ type: 'narration-row', html: 'x', tag: '攻击', tagColor: 'attack' })
-
-    handlers.handleRequireAction({
-      interrupt_type: 'WaitChoice',
-      target_user_id: 'p1',
-      timeout: 0,
-      msg: '',
-      prompt: { type: 'confirm', player_id: 'p1', message: '应战？', options: [{ id: 'take', label: '承受', button_label: '承受' }], min: 1, max: 1, presentation: { kind: 'target_picker', numeric_base: 0 } },
-    })
+    const queue = useStageQueueStore()
+    queue.enqueue({ type: 'turn-banner', text: '另一手', duration: 5000 })
+    const payload = { target_user_id: 'p1', interrupt_type: 'Choice', timeout: 0, msg: '', prompt: { ...identifiedPrompt(), after_event_id: 91 } }
+    handlers.handleRequireAction(payload)
     expect(interruptStore.promptGated).toBe(true)
-    vi.advanceTimersByTime(8000)
+    vi.advanceTimersByTime(1500)
+    handlers.handleRequireAction(payload)
+    vi.advanceTimersByTime(500)
     expect(interruptStore.promptGated).toBe(false)
-    expect(interruptStore.currentPrompt?.player_id).toBe('p1')
+    expect(queue.queue).toHaveLength(1)
+    handlers.handleRequireAction(payload)
+    expect(interruptStore.promptGated).toBe(false)
+    expect(vi.mocked(playSfx).mock.calls.filter(([kind]) => kind === 'prompt')).toHaveLength(1)
   })
 
   it('restores skill selections when the server rejects a skill submission', () => {
@@ -369,21 +405,36 @@ describe('createGameplayMessageHandlers', () => {
     expect(interruptStore.isSubmitting).toBe(false)
   })
 
-  it('releases a held prompt after the safety timeout', () => {
+  it('reveals the skill choice and plays its cue only after all preceding steps have been shown', async () => {
     const { handlers, interruptStore, sessionStore } = buildHandlers()
-    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
-    useStageQueueStore().enqueue({ type: 'narration-row', html: 'x', tag: '攻击', tagColor: 'attack' })
-
-    handlers.handleRequireAction({
-      interrupt_type: 'WaitChoice',
-      target_user_id: 'p1',
-      timeout: 0,
-      msg: '',
-      prompt: { type: 'confirm', player_id: 'p1', message: '应战？', options: [{ id: 'take', label: '承受', button_label: '承受' }], min: 1, max: 1, presentation: { kind: 'target_picker', numeric_base: 0 } },
-    })
-    expect(interruptStore.currentPrompt).toBeNull()
-    vi.advanceTimersByTime(8000)
-    expect(interruptStore.currentPrompt?.player_id).toBe('p1')
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'valkyrie')
+    const queue = useStageQueueStore()
+    for (const name of ['攻击', '应战', '圣光', '抵挡', '冰霜祷言']) {
+      queue.enqueue({ type: 'skill-bubble', playerId: 'p2', skillName: name, effectText: '', duration: 900 })
+    }
+    queue.attachEventBarrier(73)
+    queue.enqueue({ type: 'turn-banner', text: '后续', duration: 1000 })
+    const request = { target_user_id: 'p1', interrupt_type: 'Choice', timeout: 0, msg: '',
+      prompt: { ...identifiedPrompt(), after_event_id: 73 } }
+    handlers.handleRequireAction(request)
+    queue.tick(0)
+    vi.advanceTimersByTime(23000)
+    handlers.handleRequireAction(request)
+    let end = 0
+    for (const name of ['攻击', '应战', '圣光', '抵挡', '冰霜祷言']) {
+      queue.tick(end)
+      await nextTick()
+      expect(queue.tabletopCues[0]?.label).toBe(name)
+      expect(interruptStore.presentedPrompt).toBeNull()
+      expect(interruptStore.beginSubmit()).toBe(false)
+      expect(playSfx).not.toHaveBeenCalledWith('prompt')
+      end = queue.tabletopCues[0]!.expiresAt
+    }
+    queue.tick(end)
+    await nextTick()
+    expect(queue.isPlaying).toBe(true)
+    expect(interruptStore.presentedPrompt?.prompt_id).toBe(request.prompt.prompt_id)
+    expect(vi.mocked(playSfx).mock.calls.filter(([key]) => key === 'prompt')).toHaveLength(1)
   })
 
   it('focuses the prompt actor when a prompt arrives', () => {
@@ -1114,4 +1165,104 @@ describe('createGameplayMessageHandlers', () => {
       itemIds: ['card-1'],
     })
   })
+  function identifiedPrompt(id = 'prompt-1'): Prompt {
+    return {
+      type: 'confirm', player_id: 'p1', prompt_id: id, match_id: 'match-1',
+      message: '选择行动', options: [{ id: 'attack', label: '攻击', button_label: '攻击' }],
+      min: 1, max: 1, presentation: { kind: 'action_hub', numeric_base: 0 },
+    }
+  }
+
+  it('preserves selected card UUID through snapshot reorder and duplicate identified prompts', () => {
+    const { handlers, interruptStore, sessionStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    const card = (id: string) => ({ id, name: '火焰斩', type: 'Attack' as const, element: 'Fire' as const, damage: 2, description: '' })
+    const state = endState({ match_id: 'match-1', players: [{ ...buildSyncPlayer('p1', 'Red'), hand: [card('a'), card('b')], hand_count: 2 }] })
+    handlers.handleSyncState(state)
+    const prompt = identifiedPrompt()
+    handlers.handleRequireAction({ target_user_id: 'p1', interrupt_type: 'ActionSelection', timeout: 0, msg: '', prompt, match_id: 'match-1' })
+    interruptStore.setActionMode('attack')
+    interruptStore.setSelectedHandIndexForAction(0)
+    interruptStore.setSelectedActionTarget('p2')
+    handlers.handleSyncState({ ...state, players: [{ ...state.players[0]!, hand: [card('b'), card('a')] }] })
+    handlers.handleRequireAction({ target_user_id: 'p1', interrupt_type: 'ActionSelection', timeout: 0, msg: '', prompt: { ...prompt }, match_id: 'match-1' })
+    expect(interruptStore.selectedHandIndexForAction).toBe(1)
+    expect(interruptStore.selectedActionTarget).toBe('p2')
+    expect(interruptStore.actionMode).toBe('attack')
+  })
+
+  it('ignores stale and foreign acknowledgements without replacing the live match or request', () => {
+    const { handlers, interruptStore, sessionStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    handlers.handleSyncState(endState({ match_id: 'match-1' }))
+    interruptStore.setPrompt(identifiedPrompt())
+    interruptStore.beginSubmit()
+    interruptStore.pendingRequest = { action_type: 'Buy', client_request_id: 'new', prompt_id: 'prompt-1', match_id: 'match-1' }
+    handlers.handleActionResult({ match_id: 'match-1', client_request_id: 'old', accepted: true, after_event_id: 0 })
+    handlers.handleActionResult({ match_id: 'foreign', client_request_id: 'new', accepted: true, after_event_id: 0 })
+    expect(sessionStore.matchId).toBe('match-1')
+    expect(interruptStore.pendingRequest?.client_request_id).toBe('new')
+    expect(interruptStore.isSubmitting).toBe(true)
+    handlers.handleActionResult({ match_id: 'match-1', client_request_id: 'new', accepted: true, after_event_id: 0 })
+    expect(interruptStore.isSubmitting).toBe(false)
+  })
+
+  it('never revives a gated prompt after the game ends', async () => {
+    const { handlers, interruptStore, sessionStore, uiStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    useStageQueueStore().enqueue({ type: 'narration-row', html: '结果', tag: '攻击', tagColor: 'attack', holdMs: 5000 })
+    handlers.handleRequireAction({ target_user_id: 'p1', interrupt_type: 'Choice', timeout: 0, msg: '', prompt: { ...identifiedPrompt(), after_event_id: 17 } })
+    expect(interruptStore.promptGated).toBe(true)
+    handlers.handleGameplayEvent({ event_type: 'game_end', message: '红方胜利' })
+    vi.advanceTimersByTime(2500)
+    await nextTick()
+    expect(uiStore.isGameEnded).toBe(true)
+    expect(interruptStore.currentPrompt).toBeNull()
+    expect(interruptStore.promptGated).toBe(false)
+  })
+
+  it('opens a causally ready prompt while unrelated later presentation continues', async () => {
+    const { handlers, interruptStore, sessionStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    const queue = useStageQueueStore()
+    queue.enqueue({ type: 'narration-row', html: '前因', tag: '攻击', tagColor: 'attack', holdMs: 100 })
+    queue.attachEventBarrier(11)
+    queue.enqueue({ type: 'narration-row', html: '无关后续', tag: '技能', tagColor: 'skill', holdMs: 5000 })
+    handlers.handleRequireAction({ target_user_id: 'p1', interrupt_type: 'Choice', timeout: 0, msg: '', prompt: { ...identifiedPrompt(), after_event_id: 11 } })
+    expect(interruptStore.promptGated).toBe(true)
+    queue.tick(0)
+    queue.tick(200)
+    await nextTick()
+    expect(queue.hasCompletedEvent(11)).toBe(true)
+    expect(queue.isPlaying).toBe(true)
+    expect(interruptStore.promptGated).toBe(false)
+  })
+
+  it('does not duplicate public resource feedback when timeline events are retransmitted', () => {
+    const { handlers, sessionStore, timelineStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    const payload: TimelineNotifyPayload = { room_id: 'ROOM1', match_id: 'match-1', seq_start: 11, seq_end: 11, is_replay: false, events: [{
+      event_id: 11, turn_id: 1, chain_id: 'chain', type: 'state', gameplay_type: 'state_delta', outcome: '', visibility: 'public',
+      deltas: [{ type: 'heal', target_user_id: 'p1', before: 0, after: 1, value: 1 }],
+    }] }
+    handlers.handleNotifyTimeline(payload)
+    handlers.handleNotifyTimeline(payload)
+    expect(timelineStore.entries).toHaveLength(1)
+    expect(useStageQueueStore().queue.filter(step => step.type === 'value-chip')).toHaveLength(1)
+  })
+
+  it('clears presentation and gated timers when leaving a match', async () => {
+    const { handlers, matchLifecycleStore, interruptStore, sessionStore } = buildHandlers()
+    sessionStore.setRoomInfo('ROOM1', 'p1', 'Red', 'hero')
+    const queue = useStageQueueStore()
+    queue.enqueue({ type: 'narration-row', html: '旧局', tag: '攻击', tagColor: 'attack' })
+    handlers.handleRequireAction({ target_user_id: 'p1', interrupt_type: 'Choice', timeout: 0, msg: '', prompt: { ...identifiedPrompt(), after_event_id: 17 } })
+    matchLifecycleStore.resetAll()
+    vi.advanceTimersByTime(2500)
+    await nextTick()
+    expect(queue.isPlaying).toBe(false)
+    expect(interruptStore.currentPrompt).toBeNull()
+    expect(interruptStore.pendingRequest).toBeNull()
+  })
+
 })

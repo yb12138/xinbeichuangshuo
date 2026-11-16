@@ -11,12 +11,14 @@ import (
 // RoleEntry 导出角色统一入口定义。
 func RoleEntry() player.RoleEntry {
 	return player.RoleEntry{
-		ID:               "holy_bow",
-		Defaults:         ApplyDefaults,
-		Choices:          NewChoiceHandler(),
-		ChoiceSpecs:      ChoiceSpecs(),
-		Skills:           SkillEntries(),
-		ChoiceRouteSpecs: ChoiceRouteSpecs(),
+		ID:                   "holy_bow",
+		Defaults:             ApplyDefaults,
+		OpeningResourceSkill: "hb_heavenly_bow",
+		OpeningResourceToken: "hb_cannon",
+		Choices:              NewChoiceHandler(),
+		ChoiceSpecs:          ChoiceSpecs(),
+		Skills:               SkillEntries(),
+		ChoiceRouteSpecs:     ChoiceRouteSpecs(),
 		TimingHookSpecs: []player.TimingHookSpec{
 			{Timing: player.TimingTurnStart, Priority: 100, Hook: turnStartResetHook},
 			{Timing: player.TimingDamageSourceDeal, Priority: 700, Hook: damageCalculateHook, SkillID: "hb_heavenly_bow"},

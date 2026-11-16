@@ -86,7 +86,7 @@ func (h *MagicBulletFusionChainHandler) Execute(ctx *model.Context) error {
 	}
 
 	ctx.User.Hand = append(ctx.User.Hand[:idx], ctx.User.Hand[idx+1:]...)
-	ctx.Game.NotifyCardRevealed(ctx.User.ID, []model.Card{card}, "counter")
+	ctx.Game.NotifyCardRevealed(ctx.User.ID, []model.Card{card}, "missile")
 	ctx.Selections["discardedCards"] = []model.Card{card}
 	ctx.Selections["magic_missile_fusion_chain_resolved"] = true
 	ctx.Game.Log(fmt.Sprintf("[Skill] %s 发动【魔弹融合】，将 %s 视为魔弹继续传递", ctx.User.Name, card.Name))

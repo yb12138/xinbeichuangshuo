@@ -151,11 +151,23 @@ func (e *GameEngine) runRoleTimingHook(entry roleTimingHookEntry, rt engineplaye
 		return entry.Hook(rt, ctx)
 	}
 	var result engineplayer.TimingHookResult
-	e.WithSkillCause(entry.SkillID, ownerID, func() {
-		result = entry.Hook(rt, ctx)
-		if e.damageSourceDealDispatching {
-			e.publishHookDamageDelta(entry, ownerID, ctx, result)
-		}
+	card := ctx.Card
+	if ctx.CounterCardPtr != nil {
+		card = ctx.CounterCardPtr
+	}
+	if card == nil && ctx.PendingDamage != nil {
+		card = ctx.PendingDamage.Card
+	}
+	if card == nil && ctx.UserCtx != nil && ctx.UserCtx.EventCtx != nil {
+		card = ctx.UserCtx.EventCtx.Card
+	}
+	e.WithCardTrigger(card, func() {
+		e.WithSkillCause(entry.SkillID, ownerID, func() {
+			result = entry.Hook(rt, ctx)
+			if e.damageSourceDealDispatching {
+				e.publishHookDamageDelta(entry, ownerID, ctx, result)
+			}
+		})
 	})
 	return result
 }

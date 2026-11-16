@@ -1,0 +1,289 @@
+{
+  "role_id": "fighter",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "fighter_burst_crash",
+      "flow": [
+        "主动攻击前选择气绝崩击且与蓄力互斥",
+        "移除1斗气，当前攻击不可应战",
+        "按移除后的实际斗气X对自己造成X法术伤害",
+        "自伤及插入后继续父攻击"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2108
+        },
+        {
+          "file": "internal/engine/player/fighter/hooks.go",
+          "line": 112,
+          "symbol": "starcup-engine/internal/engine/player/fighter.burstCrashAttackMissHook"
+        },
+        {
+          "file": "internal/engine/player/fighter/hooks.go",
+          "line": 99,
+          "symbol": "starcup-engine/internal/engine/player/fighter.burstCrashAfterAttackDamageHook"
+        },
+        {
+          "file": "internal/engine/player/fighter/module.go",
+          "line": 28
+        },
+        {
+          "file": "internal/engine/player/fighter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/fighter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/fighter/fighter_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "fighter_charge_strike",
+      "flow": [
+        "主动攻击前且斗气未满可发动",
+        "斗气+1、当前攻击伤害+1并锁定不能并用气绝崩击",
+        "命中照常；未命中则按当前斗气对自己造成法术伤害"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2075
+        },
+        {
+          "file": "internal/engine/player/fighter/miss_hooks.go",
+          "line": 12,
+          "symbol": "starcup-engine/internal/engine/player/fighter.attackMissHook"
+        },
+        {
+          "file": "internal/engine/player/fighter/module.go",
+          "line": 27
+        },
+        {
+          "file": "internal/engine/player/fighter/choices.go",
+          "line": 137
+        },
+        {
+          "file": "internal/engine/player/fighter/skill_handlers.go",
+          "line": 76
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/fighter/fighter_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "fighter_hundred_dragon",
+      "flow": [
+        "确认移除3斗气并横置进入幻龙拳",
+        "选择／维持锁定目标，公开主动+2和应战+1加伤",
+        "形态内禁法术与特殊行动，蓄力一击不可用",
+        "更换主动攻击目标时退出形态并转正，清除对应锁定"
+      ],
+      "choice_types": [
+        "fighter_hundred_dragon_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2097
+        },
+        {
+          "file": "internal/engine/player/fighter/module.go",
+          "line": 56
+        },
+        {
+          "file": "internal/engine/player/fighter/choices.go",
+          "line": 136
+        },
+        {
+          "file": "internal/engine/player/fighter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/fighter/fighter_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "fighter_hundred_dragon_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "fighter_psi_bullet",
+      "flow": [
+        "法术行动结束且斗气未满可发动",
+        "斗气+1，选目标对手造成1法术伤害",
+        "若目标治疗为0，再对自己造成当前斗气值法术伤害",
+        "分别完成两段伤害后恢复行动结束"
+      ],
+      "choice_types": [
+        "fighter_psi_bullet_target"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2085
+        },
+        {
+          "file": "internal/engine/player/fighter/module.go",
+          "line": 55
+        },
+        {
+          "file": "internal/engine/player/fighter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/fighter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/fighter/fighter_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "fighter_psi_bullet_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "fighter_psi_field",
+      "flow": [
+        "伤害指向格斗家时按每次伤害封顶4",
+        "更新本笔伤害的最终候选值，不合并多次独立伤害"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2065
+        },
+        {
+          "file": "internal/engine/player/fighter/module.go",
+          "line": 53
+        },
+        {
+          "file": "internal/engine/player/fighter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/fighter/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [],
+      "timing": [
+        "damage.taken"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "fighter_war_god_drive",
+      "flow": [
+        "确认水晶费用",
+        "本人选牌强制弃至3张，不能当成爆牌扣士气",
+        "弃牌完成后再获得2治疗"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2118
+        },
+        {
+          "file": "internal/engine/player/fighter/module.go",
+          "line": 58
+        },
+        {
+          "file": "internal/engine/player/fighter/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/fighter/skill_handlers.go",
+          "line": 245
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/fighter/fighter_regression_test.go"
+      ],
+      "timing": [
+        "turn.start"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {}
+}

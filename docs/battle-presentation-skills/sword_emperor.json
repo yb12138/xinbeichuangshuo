@@ -1,0 +1,297 @@
+{
+  "role_id": "sword_emperor",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "se_angel_soul",
+      "flow": [
+        "主动攻击前能量为单数且有剑魂时可发动",
+        "按引擎实际顺序移除1张剑魂并与剑魂守护互斥",
+        "命中后给自己2治疗；未命中则团队士气+1"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2237
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/miss_hooks.go",
+          "line": 43,
+          "symbol": "starcup-engine/internal/engine/player/sword_emperor.angelSoulMissHook"
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/hooks.go",
+          "line": 45,
+          "symbol": "starcup-engine/internal/engine/player/sword_emperor.angelSoulHitHook"
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/module.go",
+          "line": 23
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sword_emperor/sword_emperor_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "se_demon_soul",
+      "flow": [
+        "主动攻击前能量为双数且有剑魂时可发动",
+        "移除1张剑魂并挂载本次加1伤害，与剑魂守护互斥",
+        "未命中后剑气+2，命中继续本次伤害"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2247
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/hooks.go",
+          "line": 14,
+          "symbol": "starcup-engine/internal/engine/player/sword_emperor.damageCalculateHook"
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/miss_hooks.go",
+          "line": 59,
+          "symbol": "starcup-engine/internal/engine/player/sword_emperor.demonSoulMissHook"
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/module.go",
+          "line": 20
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/skill_handlers.go",
+          "line": 239
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sword_emperor/sword_emperor_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "se_feint",
+      "flow": [
+        "主动攻击未命中时自动剑气+1至上限",
+        "与同一次未命中的剑魂放置分别归因，不重复消费攻击牌"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2216
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/module.go",
+          "line": 46
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sword_emperor/sword_emperor_skill_activated_test.go"
+      ],
+      "timing": [
+        "attack.miss"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "se_indomitable_will",
+      "flow": [
+        "攻击行动结束时可确认个人水晶费用",
+        "先摸1并处理可能超限，再剑气+1",
+        "完整处理后生成额外攻击机会"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2257
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/module.go",
+          "line": 50
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sword_emperor/sword_emperor_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_end"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 1,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "se_sword_qi_slash",
+      "flow": [
+        "主动攻击命中后选择X剑气，最多3",
+        "再选择除当前攻击目标外的合法角色",
+        "确认移除X并插入X法术伤害",
+        "按PromptFlow的返回／放弃策略恢复原攻击伤害"
+      ],
+      "choice_types": [
+        "se_sword_qi_slash_target",
+        "se_sword_qi_slash_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2225
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/module.go",
+          "line": 47
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/choices.go",
+          "line": 16
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sword_emperor/sword_emperor_regression_test.go",
+        "internal/engine/prompt_flow_cancel_test.go"
+      ],
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "se_sword_qi_slash_target",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        },
+        {
+          "choice_type": "se_sword_qi_slash_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "se_sword_soul_guard",
+      "flow": [
+        "主动攻击未命中且剑魂有空位时自动将该攻击牌置为剑魂",
+        "按当前个人能量奇偶显示其天使／恶魔属性，无能量则无属性",
+        "其他玩家只看到允许公开的盖牌信息"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。持续场区/链接保留持有者与来源；拥有者可见私有内容，其他人使用服务端遮蔽后的字段，不从颜色或动画推断。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 2207
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/module.go",
+          "line": 45
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/sword_emperor/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sword_emperor/sword_emperor_skill_activated_test.go"
+      ],
+      "timing": [
+        "attack.miss"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {
+    "se_soul_pick": "旧路由无当前BuildPrompt对应入口；当前天使/恶魔之魂直接消费首张合法剑魂。",
+    "se_sword_rain_discard": "遗留剑雨PromptFlow，与当前219技能定义无对应skill_id；不标成当前剑帝技能已覆盖。",
+    "se_sword_rain_target": "遗留剑雨目标步骤，与当前219技能定义无对应skill_id；保留为非当前技能路径。"
+  }
+}

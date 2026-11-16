@@ -55,7 +55,9 @@ func (e *GameEngine) checkPlayerCannotAct(player *model.Player) (bool, string) {
 // skipExtraAction 跳过额外行动。
 func (e *GameEngine) skipExtraAction(player *model.Player) {
 	constraintInfo := e.buildConstraintInfo(player.TurnState.CurrentExtraAction, player.TurnState.CurrentExtraElement)
-	e.BeginActionSummary("cannot_act", player.ID, "跳过额外行动", nil)
+	e.beginNarrativeAction("skip_extra_action", player.ID)
+	e.BeginActionSummary("skip_extra_action", player.ID, "跳过额外行动", nil)
+	e.publishTimelineMarker(model.TimelineMarkerPayload{PlayerID: player.ID, ActionType: player.TurnState.CurrentExtraAction, NarrativeKind: "extra_action_skipped", VisualKind: "action_marker", Summary: "放弃额外行动"})
 	e.Log(fmt.Sprintf("[Turn] %s 放弃本次额外行动%s", player.Name, constraintInfo))
 	player.TurnState.CurrentExtraAction = ""
 	player.TurnState.CurrentExtraElement = nil
@@ -64,10 +66,12 @@ func (e *GameEngine) skipExtraAction(player *model.Player) {
 
 // executeCannotActFlow 执行无法行动流程（展示、弃牌、重摸）。
 func (e *GameEngine) executeCannotActFlow(player *model.Player) {
+	e.beginNarrativeAction("cannot_act", player.ID)
 	e.BeginActionSummary("cannot_act", player.ID, "无法行动", nil)
 	handCount := len(player.Hand)
 
 	if handCount == 0 {
+		e.publishTimelineMarker(model.TimelineMarkerPayload{PlayerID: player.ID, NarrativeKind: "cannot_act_empty", VisualKind: "action_marker", Summary: "空手，结束行动阶段"})
 		e.Log(fmt.Sprintf("[Action] %s 宣告【无法行动】（无手牌），结束本回合行动阶段", player.Name))
 		player.TurnState.LockSpecialActionsForRemainderOfTurn()
 		e.enterTurnEndStage()
@@ -88,14 +92,14 @@ func (e *GameEngine) executeCannotActFlow(player *model.Player) {
 	e.State.Deck = newDeck
 	e.State.DiscardPile = newDiscard
 	player.Hand = append(player.Hand, cards...)
-	e.NotifyDrawCards(player.ID, handCount, "cannot_act_redraw")
+	e.NotifyDrawCards(player.ID, len(cards), "cannot_act_redraw")
 
 	// 角色特定后续处理（如魔剑士全法术重摸）
 	e.dispatchAllRoleTimingHooks(playerpkg.TimingAfterCannotAct, playerpkg.TimingHookContext{
 		Player: player,
 	})
 
-	e.Log(fmt.Sprintf("[Action] %s 重新摸了%d张牌，且本回合不可执行特殊行动", player.Name, handCount))
+	e.Log(fmt.Sprintf("[Action] %s 重新摸了%d张牌，且本回合不可执行特殊行动", player.Name, len(cards)))
 	player.TurnState.LockSpecialActionsForRemainderOfTurn()
 	e.enterActionExecutionStage()
 }

@@ -129,25 +129,16 @@ function splitLabel(label: string): { title: string; detail: string } {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid rgba(180, 150, 90, 0.32);
-  box-shadow:
-    0 18px 34px rgba(2, 8, 18, 0.52),
-    inset 0 1px 0 rgba(255, 240, 200, 0.1);
-  background: linear-gradient(180deg, rgba(10, 18, 30, 0.94), rgba(6, 12, 22, 0.96));
 }
 
 .overlay-panel-header {
   flex-shrink: 0;
   padding: 18px 24px 14px;
-  border-bottom: 1px solid rgba(180, 150, 90, 0.24);
   text-align: center;
-  background: linear-gradient(110deg, rgba(40, 56, 80, 0.9), rgba(80, 60, 30, 0.85));
 }
 
 .overlay-panel-header h2 {
   margin: 0;
-  color: #ffd98a;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.5;
@@ -160,7 +151,6 @@ function splitLabel(label: string): { title: string; detail: string } {
   flex-direction: column;
   gap: 10px;
   padding: 16px 20px;
-  background: rgba(6, 14, 24, 0.4);
 }
 
 .overlay-panel-item {
@@ -168,11 +158,6 @@ function splitLabel(label: string): { title: string; detail: string } {
   width: 100%;
   min-height: 68px;
   padding: 14px 18px 14px 56px;
-  border-radius: 10px;
-  border: 1px solid rgba(150, 130, 80, 0.3);
-  background: rgba(14, 28, 44, 0.56);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.05);
-  color: #e3eef8;
   text-align: left;
   cursor: pointer;
   transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
@@ -183,11 +168,6 @@ function splitLabel(label: string): { title: string; detail: string } {
 
 .overlay-panel-item:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(255, 210, 120, 0.55);
-  background: rgba(22, 38, 56, 0.72);
-  box-shadow:
-    0 0 12px rgba(255, 210, 120, 0.12),
-    inset 0 1px 0 rgba(255, 240, 200, 0.08);
 }
 
 .overlay-panel-item:active:not(:disabled) {
@@ -236,13 +216,11 @@ function splitLabel(label: string): { title: string; detail: string } {
 
 .overlay-panel-item-title {
   margin-bottom: 4px;
-  color: #ffd98a;
   font-size: 0.95rem;
   font-weight: 700;
 }
 
 .overlay-panel-item-desc {
-  color: rgba(199, 219, 237, 0.78);
   font-size: 0.8rem;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -264,11 +242,6 @@ function splitLabel(label: string): { title: string; detail: string } {
   width: min(300px, calc(100 * var(--vw, 1vw) - 24px));
   max-height: min(calc(62 * var(--vh, 1vh)), 520px);
   pointer-events: auto;
-  border-color: #26354f;
-  box-shadow:
-    0 0 0 1px rgba(240, 195, 90, 0.35),
-    0 14px 30px rgba(2, 8, 18, 0.6),
-    inset 0 1px 0 rgba(255, 240, 200, 0.08);
 }
 
 .overlay-panel-root .overlay-panel-header {
@@ -286,7 +259,6 @@ function splitLabel(label: string): { title: string; detail: string } {
 
 .overlay-panel-context {
   margin-bottom: 3px;
-  color: #f0c35a;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;

@@ -260,9 +260,19 @@ type PromptOption struct {
 
 // Prompt 定义用户交互提示
 type Prompt struct {
-	Type     PromptType `json:"type"`      // 交互类型
-	PlayerID string     `json:"player_id"` // 目标玩家
-	Message  string     `json:"message"`   // 提示消息
+	// AwaitedPlay links a decision to the public combat play even when the
+	// decision maker is a third party. It carries no private choices.
+	AwaitedPlay     *CombatPlayRef   `json:"-"`
+	PromptID        string           `json:"prompt_id,omitempty"`
+	MatchID         string           `json:"match_id,omitempty"`
+	AfterEventID    int64            `json:"after_event_id,omitempty"`
+	ActionID        string           `json:"action_id,omitempty"`
+	CombatID        string           `json:"combat_id,omitempty"`
+	CauseID         string           `json:"cause_id,omitempty"`
+	ResponseContext *ResponseContext `json:"response_context,omitempty"`
+	Type            PromptType       `json:"type"`      // 交互类型
+	PlayerID        string           `json:"player_id"` // 目标玩家
+	Message         string           `json:"message"`   // 提示消息
 	// 结构化提示语义：用于前端/机器人避免依赖 message 文案做判断。
 	ChoiceType string         `json:"choice_type,omitempty"`
 	SkillID    string         `json:"skill_id,omitempty"`
@@ -353,6 +363,9 @@ type IGameEngine interface {
 	// NotifySkillActivated 发出 skill_activated 事件（前端据此播技能开场与目标效果）。
 	// 供被动/钩子/选择结算等不走 skill executor 的技能显式补发；executor 路径已自动发出，勿重复调用。
 	NotifySkillActivated(playerID, skillID, skillName, effectText string, targetIDs []string)
+	// ConfirmSkillTargets publishes the committed recipients of one delayed choice.
+	ConfirmSkillTargets(ownerID, skillID string, targetIDs []string, group bool)
+	NotifySkillActivatedBy(ownerID, playerID, skillID, skillName, effectText string, targetIDs []string)
 	DiscardCard(card *FieldCard) error //丢弃指定牌
 	AppendToDiscard(cards []Card)
 	Heal(playerID string, amount int)

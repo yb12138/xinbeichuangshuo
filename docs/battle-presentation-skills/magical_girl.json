@@ -1,0 +1,272 @@
+{
+  "role_id": "magical_girl",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "magic_bullet_control",
+      "flow": [
+        "魔法少女主动使用真正的魔弹时，PerformMagicByID 先公开原牌、从可打出区消耗，再检查角色 CanDirect 并推 InterruptMagicBulletDirection；也可由主动魔弹融合把 is_fusion/fusion_card 带入同一方向中断。不是点击独立技能按钮调用空 handler 来制造魔弹。",
+        "仅本次主动施放者回答默认方向（右手/座位索引递减）或逆向（左手/索引递增）；resolveMagicBulletDirectionAction 只在 selection=1 时设 reverse=true。这里是专门 InterruptType，未设置独立 choice_type，不能以旧前端猜测名 mg_magic_bullet_direction 作为协议。",
+        "选择后移除方向中断，executeMagicBullet 从2点开始建立链，将施放者记为已参与；按方向自动寻找最近异阵营角色，不能自由选任意目标。没有有效对手则立即结束。",
+        "仅逆向分支在首目标明确后通知 magic_bullet_control skill_activated；默认方向不应显示一次“掌控发动”。目标收到普通魔弹响应：承受（有圣盾时自动挡）、合法魔弹/融合传递、圣光抵挡，传递每次伤害+1。",
+        "该方向选择只在本次主动使用时问一次；后来链经过魔法少女时不重新选方向。真正承受后再进入共享 heal/实际摸牌/必要 system_discard_cards，而非每次传递都结算伤害。"
+      ],
+      "choice_types": [
+        "heal",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "掌控不另付能量或牌；其前置魔弹牌已消耗，或融合代价已由 UseSkill 公开弃置。方向中断 AllowedActionTypes 只有 Select，无取消或返回原手牌选择；默认方向是一个有效分支，不是退回/退款。后续魔弹响应亦只能提交 Respond，不把“承受”解释为撤回魔弹。",
+      "visibility": "已用魔弹/融合代价公开，方向、来源、当前目标/威力及公开传递牌可见；方向选择只由施放者操作，响应候选只给当前目标。每名目标实际摸到的牌仍仅本人可见，链不能展示未传出的手牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 539
+        },
+        {
+          "file": "internal/engine/player/magical_girl/skill_handlers.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/player/magical_girl/module.go",
+          "line": 29
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 73
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 433
+        },
+        {
+          "file": "internal/engine/magic.go",
+          "line": 126
+        },
+        {
+          "file": "internal/engine/magic.go",
+          "line": 274
+        },
+        {
+          "file": "internal/engine/magic.go",
+          "line": 224
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magical_girl/magic_bullet_control_skill_activated_test.go"
+      ]
+    },
+    {
+      "skill_id": "magic_bullet_fusion",
+      "flow": [
+        "行动阶段明确选择主动技能魔弹融合，选1张地系或火系牌，不限攻击/法术类型；仅直接打出某张地/火法术并不会自动改成魔弹，它仍按原法术处理。CanUse 检查手中存在融合系别。",
+        "无已选代价时进入共享 system_discard_cards；通用校验数量恰为1，再由 validateFusionDiscard 校验地/火。最终提交后公开展示并弃掉原牌；若公开弃牌触发自身封印，保存并恢复本技能，先处理插入伤害。",
+        "MagicBulletFusionHandler 读取已经消费的 discardedCards，携原牌与 is_fusion=true 推方向中断；本人选默认或逆向，费用不会在选方向时再次扣。",
+        "按所选方向从2点建立魔弹链，自动指向最近异阵营角色，保存 FusionCard 供因果展示；后续正常传递/圣光/圣盾/承受，真正承受才走治疗抵伤及伤害摸牌。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "不耗宝石/水晶，只在最终 UseSkill 通过时公开弃置1张地/火系牌。未执行的代价选择可取消；一旦原牌已公开消费并进入方向中断，只有Select两方向，没有返回或恢复该牌的流程。原法术牌必须经技能入口选作代价才会融合。",
+      "visibility": "弃牌候选只本人可见，提交的地/火原牌通过公开弃牌事件可见；显示“原牌视为魔弹”而非伪造一张额外手牌。方向/当前目标/威力公开；新摸牌保持本人私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 549
+        },
+        {
+          "file": "internal/engine/player/magical_girl/skill_handlers.go",
+          "line": 22
+        },
+        {
+          "file": "internal/engine/player/magical_girl/skill_handlers.go",
+          "line": 29
+        },
+        {
+          "file": "internal/engine/player/magical_girl/policy.go",
+          "line": 12
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 71
+        },
+        {
+          "file": "internal/engine/skill_use_execution.go",
+          "line": 14
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 433
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magical_girl/magical_girl_config_regression_test.go",
+        "web/src/constants/__tests__/skillDisplayRules.spec.ts"
+      ]
+    },
+    {
+      "skill_id": "magic_bullet_fusion_chain",
+      "flow": [
+        "当前魔弹确实指向魔法少女且她未在本轮传递中参与过，服务器把地/火系可打出的牌直接并入魔弹响应面板 CounterCardIDs；常规路径不会再另弹一次同名响应技能确认。非魔法少女或已参与者不能如此传递。",
+        "本人选择传递并提交服务器列出的1张地/火牌；validateMagicMissileCounterCard 先做命中规则与参与记录校验，再消费可打出区原牌，公开 NotifyCardRevealed(counter)，加入弃牌堆。这里不限牌类型，也不花能量。",
+        "passMagicMissileToNext 将当前伤害+1，来源改为本人并登记已参与；沿原方向自动寻找最近异阵营角色，不提供新的方向选择或自由目标。覆盖全部角色/找不到下一目标即终止，否则交给下一目标响应。",
+        "融合成功后通知 magic_bullet_fusion_chain 的技能事件，目标是新的魔弹接收者（链已结束时目标为空）；本人本次不承受这团魔弹的伤害。",
+        "注册的兼容 handler 仍支持从 magic_missile_chain 上下文加 system_discard_cards 选1张地/火并写 magic_missile_fusion_chain_resolved；通用弃牌恢复器消费此标记再续传。该兼容路不应在正常魔弹面板流程上重复执行、重复弃牌或重复+1。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "heal"
+      ],
+      "payment_and_cancel": "常规魔弹面板在 Respond(counter) 校验成功后才消费1张可打出的地/火牌；兼容响应技路径则在合法的技能弃牌提交时由 handler 移出并公开。没有能量费用。常规响应不接受Cancel；未提交可在客户端重选，不能撤销已经公开的传递。兼容响应技弃牌步骤取消是跳过该技并恢复原魔弹响应，不是取消整条魔弹。",
+      "visibility": "当前目标仅自己可见可传递/抵挡牌ID列表；消费的融合牌公开展示，其他未选牌不公开。当前伤害、参与记录与下一接收者可作为公开因果，但不能给其他玩家预告下一人是否有可传递牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 558
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 285
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 258
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 302
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 384
+        },
+        {
+          "file": "internal/engine/player/magical_girl/skill_handlers.go",
+          "line": 64
+        },
+        {
+          "file": "internal/engine/discard_skill_runtime.go",
+          "line": 126
+        },
+        {
+          "file": "internal/engine/magic.go",
+          "line": 363
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magical_girl/magical_girl_config_regression_test.go",
+        "web/src/constants/__tests__/skillDisplayRules.spec.ts"
+      ]
+    },
+    {
+      "skill_id": "magic_blast",
+      "flow": [
+        "本人行动阶段声明魔爆冲击，选择并公开弃1张法术牌作代价、指定恰好2名敌方角色；通用 UseSkill 先校验牌/目标再消费。未带代价牌时由 system_discard_cards 补选。",
+        "handler 先使己方战绩区+1宝石，再把两个目标按“从当前回合本人开始逆时针”的座位顺序排序，独立于点击先后；若弃代价触发封印，先完成插入伤害后再执行该handler。",
+        "逐个处理目标：有法术牌时由该目标回答 InterruptMagicBlast/choice_type=magic_blast 的 target_discard 阶段，可选1张法术公开弃掉，或选择不弃（后端Cancel语义）；没有任何法术牌时自动视为不弃，不弹无意义选牌。",
+        "目标公开弃法术则该目标这次不受伤，直接转下一位；目标不弃或自动无牌时，施法者对其加入2点法术伤害，随后只要施法者仍有手牌，就把同一中断的执行人改为施法者进入 caster_forced_discard。",
+        "施法者必须从自己的剩余手牌中选1张弃置，不限类型；没有手牌则自动跳过这一成本。每个拒弃目标各独立产生一次该步骤，不是整技结束只弃一次。强制弃完后才继续下一名目标。",
+        "本技生成的待结算伤害按引擎伤害队列走共享heal、实际摸牌与爆牌；所有目标/施法者子步骤完成后移除魔爆冲击中断并返回法术行动收尾。拒弃是效果分支，不是撤销已付代价的技能。"
+      ],
+      "choice_types": [
+        "system_discard_cards",
+        "magic_blast",
+        "heal"
+      ],
+      "payment_and_cancel": "发动最终提交时公开弃1法术，不耗能量，并在handler起始已给阵营+1宝石。代价选牌未执行时可取消；目标阶段Cancel仅代表该目标拒弃并接受伤害，不退款/不回退。施法者forced_discard只接受恰1张Select，不接受Cancel；已无手牌自动跳过。原始技能成本和每个拒弃后的额外弃牌是不同成本。",
+      "visibility": "发动代价和目标自愿弃法术均有公开NotifyCardRevealed(discard)；各人的候选只给本人。施法者强制弃牌没有公开牌事件，呈现层应按数量/牌背处理；但当前handler的Log写出该牌名，且Room把日志广播，存在日志泄露边界，不能声称当前实现完全保密。新摸牌不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 573
+        },
+        {
+          "file": "internal/engine/player/magical_girl/skill_handlers.go",
+          "line": 137
+        },
+        {
+          "file": "internal/engine/player/magical_girl/skill_handlers.go",
+          "line": 207
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 94
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 549
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 598
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 613
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 677
+        },
+        {
+          "file": "internal/engine/player/magical_girl/interrupt.go",
+          "line": 698
+        },
+        {
+          "file": "internal/server/game_event_dispatcher.go",
+          "line": 67
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 71
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magical_girl/magical_girl_config_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "destruction_storm",
+      "flow": [
+        "本人行动阶段声明毁灭风暴，必须选择恰好2名不同的合法敌方角色；不能只选1名，也不能把自己/队友放进去。服务端通用目标规则先校验，再支付。",
+        "最终请求合法后由UseSkill扣本人1宝石（不能用水晶替代宝石），DestructionStormHandler按收到的Targets逐一为每人加入2点法术伤害；handler本身不再重新排列为魔爆冲击的逆时针顺序。",
+        "每个目标分别经过伤害前响应/修正、可用时的共享heal 0..max选择、实际伤害摸牌和必要system_discard_cards；一人的治疗或触发不能把另一人的2点当成同一个可分配伤害池。",
+        "伤害完成后返回该法术行动收尾。没有“弃牌抵挡本技”分支；它不同于魔爆冲击，不能把通用响应卡或圣光/圣盾直接当作所有技能伤害的必备选项。"
+      ],
+      "choice_types": [
+        "heal",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "通过目标/资源校验后、handler执行前扣1个人宝石；无弃牌费用。尚未提交时可调整两目标或取消本地选择，提交且伤害入队后没有本技能专属取消/退费/返回步骤。各目标heal中的0是不用治疗，不是取消毁灭风暴。",
+      "visibility": "施法者、2名目标、宝石消耗、逐目标伤害与最终摸牌数量公开；目标的治疗选项只由本人作答。新摸牌、尚未提交的爆牌选择及其他隐藏手牌不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 585
+        },
+        {
+          "file": "internal/engine/player/magical_girl/skill_handlers.go",
+          "line": 188
+        },
+        {
+          "file": "internal/engine/skill_use.go",
+          "line": 71
+        },
+        {
+          "file": "internal/engine/skill_target_rules.go",
+          "line": 47
+        },
+        {
+          "file": "internal/engine/pending_damage_runtime.go",
+          "line": 197
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/magical_girl/magical_girl_config_regression_test.go",
+        "web/src/components/__tests__/GameBoard.spec.ts",
+        "web/src/network/__tests__/submissionRecovery.spec.ts",
+        "web/src/stores/__tests__/signatureSkill.spec.ts"
+      ]
+    }
+  ]
+}

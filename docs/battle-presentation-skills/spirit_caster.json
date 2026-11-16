@@ -1,0 +1,320 @@
+{
+  "role_id": "spirit_caster",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "sc_hundred_night",
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "选妖力时即支付1张盖牌，无能量基础费用；可选崩解另在确认时手动付1水晶类。放弃公开火牌只是选择单体，不返妖力。"
+      },
+      "flow": [
+        "通灵师本人主动攻击命中③且有妖力时可选百鬼夜行；应战命中排除。",
+        "本人先从妖力盖牌选1，提交即移除入弃牌堆并保存该牌；非火妖力直接选任意角色单体，火妖力再问是否公开改为范围。",
+        "火牌选择不展示仍走单体；选择展示则公开该火牌，逐次选两名不重复排除者，其余所有角色包含自己按逆序各受1法术。",
+        "单体或两个排除者确定后，若能付1水晶类资源，再给灵力崩解可选确认；同意则每段+1。",
+        "排入各段，恢复伤害队列及原主动攻击命中后续；不能把范围视为只打敌方。"
+      ],
+      "branches": [
+        "移除非火妖力不自动展示其元素；公开火是有规则意义的独立选择。",
+        "范围排除2人后打所有其余角色，不只敌方，不合并独立段。"
+      ],
+      "choice_types": [
+        "sc_hundred_night_exclude_pick",
+        "sc_hundred_night_fire_reveal",
+        "sc_hundred_night_power",
+        "sc_hundred_night_target",
+        "sc_spiritual_collapse_confirm"
+      ],
+      "payment_and_cancel": "选妖力时即支付1张盖牌，无能量基础费用；可选崩解另在确认时手动付1水晶类。放弃公开火牌只是选择单体，不返妖力。",
+      "cancel_policy": {
+        "deny": "妖力一旦选定移除不回滚；最终入队伤害不撤销。",
+        "abort": "没有百鬼夜行专属中途终止处理；不能把任意关闭当退妖力。",
+        "decline": "最初响应可跳过；火牌“不展示”是单体分支而非取消。",
+        "back": "无从目标/排除选择退回换妖力的路径。"
+      },
+      "visibility": "未选妖力面仅本人见；移除妖力默认不公开牌面，只有火范围确认明确 NotifyCardRevealed。目标/排除者/各段实际伤害公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1882
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/skill_handlers.go",
+          "line": 134
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 290
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 338
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 370
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 750
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/spirit_caster/spirit_caster_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "sc_incantation",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "妖力牌只在 incant_card 真实提交时支付，无额外能量。灵符已付的雷/风牌不因拒绝念咒退回。"
+      },
+      "flow": [
+        "雷鸣或风行的代价已执行、两目标已提交后，通灵师若仍有手牌，先问是否念咒。",
+        "否则直接继续该灵符；是则本人从当前手牌选1，提交时从手牌移除并盖为妖力，不公开牌面。",
+        "随后按保存 skill_id/target_ids 恢复原灵符：雷鸣先问可用灵力崩解后伤害；风行直接进入两个目标各自弃牌链。",
+        "无手牌不问念咒，直接进入原灵符后续；念咒不是可单独主动发动的普通法术。"
+      ],
+      "branches": [
+        "念咒在灵符最终效果之前；不能把风行目标先弃完再问念咒。"
+      ],
+      "choice_types": [
+        "sc_incant_card",
+        "sc_incant_confirm"
+      ],
+      "payment_and_cancel": "妖力牌只在 incant_card 真实提交时支付，无额外能量。灵符已付的雷/风牌不因拒绝念咒退回。",
+      "cancel_policy": {
+        "deny": "盖牌提交后不可撤销原灵符或取回妖力。",
+        "abort": "无独立终止原灵符。",
+        "decline": "confirm有否，继续原灵符不念咒；无手牌自动跳过。",
+        "back": "没有card→confirm的角色专属back。"
+      },
+      "visibility": "确认与候选仅通灵师见；盖牌只有数量公开，其他人不得看所盖牌名称、元素或UUID；后续灵符目标公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1875
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 241
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 270
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 596
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/skill_handlers.go",
+          "line": 39
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/spirit_caster/skill_activated_test.go",
+        "internal/engine/player/spirit_caster/spirit_caster_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "sc_spiritual_collapse",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_crystal": 1
+        },
+        "runtime": "确认是时手动付1水晶（宝石可替代），否不付；费用不由框架重复扣。"
+      },
+      "flow": [
+        "雷鸣两目标或百鬼夜行单体/排除目标已锁定后，通灵师能付1水晶类资源才询问灵力崩解。",
+        "本人选是时才 ConsumeCrystalCost(1)，把本次各段基础1改为2；否则bonus=0。",
+        "根据上下文mode恢复雷鸣、百鬼单体或火范围对应结算，各段独立入队；若资源已不足则拒绝当前提交并保持提示。",
+        "恢复伤害处理，不重新选灵符类型或重复念咒。"
+      ],
+      "branches": [
+        "只挂雷鸣/百鬼对应mode，不挂风行。",
+        "每段+1不是总计只+1；范围4人就是4段各加。"
+      ],
+      "choice_types": [
+        "sc_spiritual_collapse_confirm"
+      ],
+      "payment_and_cancel": "确认是时手动付1水晶（宝石可替代），否不付；费用不由框架重复扣。",
+      "cancel_policy": {
+        "deny": "确认付款并入队后不能撤销。",
+        "abort": "无终止前置技能的分支。",
+        "decline": "确认有否，仅拒绝崩解而继续基础效果。",
+        "back": "不能返回重选原百鬼妖力/雷鸣目标。"
+      },
+      "visibility": "是否确认、实际个人能量变化与各段加成公开，未选妖力或手牌信息不公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1894
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 186
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 451
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/spirit_caster/spirit_caster_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "sc_talisman_thunder",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 1,
+          "discard_element": "Thunder"
+        },
+        "runtime": "雷牌由通用代价框架先消费；念咒可选再盖1手牌，崩解可选再付1水晶类。不重复扣雷牌。"
+      },
+      "flow": [
+        "通灵师主动雷鸣先由框架公开弃1雷系手牌并提交恰好2名不重复任意角色（可包含本人）。",
+        "若有剩余手牌，先进入念咒确认/盖1妖力；无手牌跳过，不生成空选牌提示。",
+        "随后若能付1水晶类资源，询问灵力崩解，确认给每段+1；否则直接基础结算。",
+        "以通灵师为基点逆序，对所选两人各排1+bonus法术伤害，逐段治疗/摸牌/爆牌。",
+        "有选择路径 RoutePendingDamageWithReturn(ExtraAction)；无手牌且无可付崩解的直接路径由行动结束阶段统一归队，均不应跳过伤害。"
+      ],
+      "branches": [
+        "sc_talisman_pick 是共享兼容类型选择路由；正常主动入口已有skill_id，不需要再选一次类型。",
+        "流程真实为念咒→崩解→雷鸣伤害，不能根据中文“施放后”把念咒移至伤害之后。"
+      ],
+      "choice_types": [
+        "sc_talisman_pick",
+        "sc_incant_confirm",
+        "sc_incant_card",
+        "sc_spiritual_collapse_confirm",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "雷牌由通用代价框架先消费；念咒可选再盖1手牌，崩解可选再付1水晶类。不重复扣雷牌。",
+      "cancel_policy": {
+        "deny": "合法提交并发生扣牌、摸牌、治疗或伤害后，不回滚已发生的效果。",
+        "abort": "前置公开弃雷牌后不允许通过关闭念咒/崩解退回原行动。",
+        "decline": "可分别拒绝念咒与崩解，但雷鸣仍执行。",
+        "back": "没有角色专属返回路由；具体按钮服从当前 Prompt/PromptFlow 的策略，不能从文案推断。"
+      },
+      "visibility": "实际雷代价牌与两个目标公开；念咒候选/盖牌私有，伤害新牌私有，其他人只见当前响应者等待。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1853
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/skill_handlers.go",
+          "line": 39
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 596
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 705
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 696
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 566
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/spirit_caster/spirit_caster_no_hand_test.go",
+        "internal/engine/player/spirit_caster/spirit_caster_regression_test.go",
+        "internal/engine/player/spirit_caster/thunder_route_regression_test.go",
+        "internal/engine/skill_policy_mount_regression_test.go",
+        "internal/engine/test/action_selection_prompt_options_test.go"
+      ]
+    },
+    {
+      "skill_id": "sc_talisman_wind",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_discards": 1,
+          "discard_element": "Wind"
+        },
+        "runtime": "风牌是先付的基础代价，念咒可能额外盖1，目标每人1弃牌是受影响者操作，不是施法者代价。无崩解费用。"
+      },
+      "flow": [
+        "通灵师主动风行由框架先公开弃1风系牌，提交恰好2名不重复任意角色。",
+        "若本人还有手牌先念咒可选盖1；无手牌直接继续风行，不询问崩解。",
+        "把两目标按以通灵师为起点逆序排序，逐个给该目标本人 sc_talisman_wind_discard，只展示其自己的手牌候选。",
+        "该目标公开弃1后，将同一中断的PlayerID转交下一目标；无手牌者跳过，不代弃、不摸补。",
+        "所有目标完成后弹出中断并恢复原行动后续/待伤害；通灵师本人若也是目标也按顺序自己选弃。"
+      ],
+      "branches": [
+        "sc_talisman_pick 共享兼容路由归两种灵符，不单独算一项技能。",
+        "任何目标无手牌自动跳过，其余目标仍执行，不让施法者代选私有牌。"
+      ],
+      "choice_types": [
+        "sc_talisman_wind_discard",
+        "sc_talisman_pick",
+        "sc_incant_confirm",
+        "sc_incant_card",
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "风牌是先付的基础代价，念咒可能额外盖1，目标每人1弃牌是受影响者操作，不是施法者代价。无崩解费用。",
+      "cancel_policy": {
+        "deny": "每名有手牌目标须完成强制弃1，已弃不返；不能取消原风行。",
+        "abort": "没有结束剩余两人效果的取消。",
+        "decline": "施法者只可拒绝可选念咒，受影响者不可拒绝风行弃牌。",
+        "back": "目标B不返回目标A已完成的弃牌。"
+      },
+      "visibility": "两目标和实际弃牌公开；目标A候选不发给通灵师或目标B。当前响应权必须跟随中断PlayerID转移，他人仅见等待。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1864
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/skill_handlers.go",
+          "line": 84
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 634
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 496
+        },
+        {
+          "file": "internal/engine/player/spirit_caster/choices.go",
+          "line": 566
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/spirit_caster/skill_activated_test.go",
+        "internal/engine/player/spirit_caster/spirit_caster_no_hand_test.go",
+        "internal/engine/player/spirit_caster/spirit_caster_regression_test.go",
+        "internal/engine/skill_policy_mount_regression_test.go"
+      ]
+    }
+  ],
+  "non_skill_choice_types": {
+    "sc_talisman_pick": "共享灵符类型兼容入口，继续雷鸣或风行，不是第六个技能。"
+  }
+}

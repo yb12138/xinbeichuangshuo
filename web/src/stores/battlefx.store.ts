@@ -136,6 +136,7 @@ export interface TurnBannerRequest {
   subtitle?: string
   /** 行动者角色 ID（取头像） */
   roleId?: string
+  form?: string
   /** 轮到我自己：徽章加强显示 */
   isMine?: boolean
 }
@@ -143,6 +144,7 @@ export interface TurnBannerRequest {
 export interface TurnBannerDetail {
   subtitle?: string
   roleId?: string
+  form?: string
   isMine?: boolean
 }
 

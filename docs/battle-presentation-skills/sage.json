@@ -1,0 +1,228 @@
+{
+  "role_id": "sage",
+  "review_status": "source_reviewed",
+  "skills": [
+    {
+      "skill_id": "sage_arcane_codex",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "宝石先扣；X手牌到目标最终提交才弃。目标前只是上下文，允许的abort若无其他变化可由通用机制退款；最终弃牌后不退。"
+      },
+      "flow": [
+        "贤者主动魔道法典，框架先付1宝石，进入本人异元素手牌多选。",
+        "本人选X≥2张两两不同元素手牌，暂存数量和索引；再从全部角色含自己选目标。",
+        "最终目标提交才公开弃X，向目标排X−1法术，再向自己排X−1法术；自己是目标时仍连续两个独立段。",
+        "按两段真实伤害处理，恢复ExtraAction；不是把总和合成一个治疗窗口。"
+      ],
+      "branches": [
+        "sage_arcane_target 在真实handler有分支但角色WithSkill清单漏归属，人工归本技能。"
+      ],
+      "choice_types": [
+        "sage_arcane_cards",
+        "sage_arcane_target"
+      ],
+      "payment_and_cancel": "宝石先扣；X手牌到目标最终提交才弃。目标前只是上下文，允许的abort若无其他变化可由通用机制退款；最终弃牌后不退。",
+      "cancel_policy": {
+        "deny": "最终弃X和入队后不可回滚。",
+        "abort": "target为abort，结束整个技能；无变化时通用退费。",
+        "decline": "主动技能无响应式跳过。",
+        "back": "cards声明back，初始无历史时服从PromptFlow fallback，不能从target按返回回cards（其策略是abort）。"
+      },
+      "visibility": "异元素候选/暂存牌面只本人见；最终弃牌、目标和两段伤害公开，新摸牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1690
+        },
+        {
+          "file": "internal/engine/player/sage/skill_handlers.go",
+          "line": 53
+        },
+        {
+          "file": "internal/engine/player/sage/choices.go",
+          "line": 376
+        },
+        {
+          "file": "internal/engine/player/sage/choices.go",
+          "line": 181
+        },
+        {
+          "file": "internal/engine/skill_cancel_refund.go",
+          "line": 181
+        }
+      ],
+      "tested_by": [
+        "internal/engine/general_fixes_regression_test.go",
+        "internal/engine/player/sage/sage_skill_regression_test.go",
+        "internal/server/protocol_adapter_test.go"
+      ]
+    },
+    {
+      "skill_id": "sage_holy_codex",
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "definition": {
+          "cost_gem": 1
+        },
+        "runtime": "宝石在牌选前支付；X手牌在目标集合提交才付。中途允许终止且未改变局面时按引擎指纹退费，最终提交后不退。"
+      },
+      "flow": [
+        "贤者主动圣洁法典先由框架付1宝石，再本人选X≥3张两两不同元素手牌，暂存不立刻弃。",
+        "本人从所有角色中选1..X−2名不重复目标；当前resolve验证至少1，不能以0目标完成。",
+        "最终目标集合提交才公开弃X，所选每人增加2治疗，然后本人排X−1法术伤害。",
+        "完成自伤及其插入响应后恢复ExtraAction，不将自伤提前到治疗之前。"
+      ],
+      "branches": [
+        "至少1个目标，最大X−2；每人固定2，不是总共2点分配。"
+      ],
+      "choice_types": [
+        "sage_holy_cards",
+        "sage_holy_targets"
+      ],
+      "payment_and_cancel": "宝石在牌选前支付；X手牌在目标集合提交才付。中途允许终止且未改变局面时按引擎指纹退费，最终提交后不退。",
+      "cancel_policy": {
+        "deny": "最终弃牌、治疗和自伤不回滚。",
+        "abort": "targets为abort，放弃整技；符合无变化退款条件才退宝石。",
+        "decline": "主动法典无单独不发动。",
+        "back": "cards声明back，初始fallback按Flow；targets不是back。"
+      },
+      "visibility": "选牌/选人草稿只贤者可编辑，最终弃牌/目标/实际治疗及自伤公开，新摸手牌私有。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1701
+        },
+        {
+          "file": "internal/engine/player/sage/skill_handlers.go",
+          "line": 84
+        },
+        {
+          "file": "internal/engine/player/sage/choices.go",
+          "line": 443
+        },
+        {
+          "file": "internal/engine/player/sage/choices.go",
+          "line": 485
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sage/sage_skill_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "sage_magic_rebound",
+      "timing": [
+        "TimingPostDamageResolved / damage == 1 and non AttackDamage"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无能量费；只最终提交时付X同元素手牌。确认或前面步骤拒绝不弃牌。"
+      },
+      "flow": [
+        "贤者实际承受正数非AttackDamage伤害恰好1之后，若至少2同元素手牌，postDamageResolved hook 进入可选确认；原伤害已经摸牌/爆牌完成。",
+        "确认→选可凑至少2牌的元素→选X≥2张该元素手牌→选任意角色含自己；选牌和目标均先暂存。",
+        "最终选人提交才公开弃X，在队首插入目标X−1法术，然后本人X法术。",
+        "新两段结算完恢复ExtraAction/原队列；不改变已经结算的原1伤害。"
+      ],
+      "branches": [
+        "代码法术判定为非AttackDamage；不要单凭UI卡名筛掉其他非攻击伤害。",
+        "目标自己仍两段，不合并。"
+      ],
+      "choice_types": [
+        "sage_magic_rebound_cards",
+        "sage_magic_rebound_confirm",
+        "sage_magic_rebound_element",
+        "sage_magic_rebound_target"
+      ],
+      "payment_and_cancel": "无能量费；只最终提交时付X同元素手牌。确认或前面步骤拒绝不弃牌。",
+      "cancel_policy": {
+        "deny": "最终弃X入队后不可撤销。",
+        "abort": "target为abort，放弃反弹而保留原已完成伤害。",
+        "decline": "confirm为decline，跳过本次反弹。",
+        "back": "element/cards为back，返回真实前一步，代价未支付。"
+      },
+      "visibility": "可用元素计数/候选牌仅本人见，他人不能由提示推测贤者持何元素；最终弃牌与两段结果公开。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1681
+        },
+        {
+          "file": "internal/engine/player/sage/timing_hooks.go",
+          "line": 19
+        },
+        {
+          "file": "internal/engine/player/sage/choices.go",
+          "line": 55
+        },
+        {
+          "file": "internal/engine/player/sage/choices.go",
+          "line": 410
+        },
+        {
+          "file": "internal/engine/player/sage/choices.go",
+          "line": 181
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sage/sage_skill_activated_test.go",
+        "internal/engine/player/sage/sage_skill_regression_test.go"
+      ]
+    },
+    {
+      "skill_id": "sage_wisdom_codex",
+      "timing": [
+        "EnergyCapRule +1; TimingPostDamageResolved / damage > 3 and non AttackDamage"
+      ],
+      "cost": {
+        "definition": {},
+        "runtime": "无发动费用；得宝石受容量限制，强制弃1是实际后置效果不能拒绝。"
+      },
+      "flow": [
+        "贤者模块持续使个人能量上限+1，展示真实 GetPlayerEnergyCap。",
+        "贤者实际承受正数非AttackDamage伤害>3的结算后 hook 自动发动，按容量尝试增加2宝石。",
+        "本人仍有手牌时推 system_discard_cards 强制弃1，携带 stay_in_turn / is_damage_resolution 保持原伤害恢复；无手牌跳过。",
+        "弃牌后继续原伤害后续，不再重新承受原段；此时机晚于治疗与实际摸牌。"
+      ],
+      "branches": [
+        "严格>3，不是≥3；实际伤害被抵成3不触发。"
+      ],
+      "choice_types": [
+        "system_discard_cards"
+      ],
+      "payment_and_cancel": "无发动费用；得宝石受容量限制，强制弃1是实际后置效果不能拒绝。",
+      "cancel_policy": {
+        "deny": "system_discard_cards强制后置弃1，不可取消自动收益或原伤害。",
+        "abort": "无技能终止。",
+        "decline": "自动触发无否选项。",
+        "back": "不返回治疗或原伤害前。"
+      },
+      "visibility": "上限/实际宝石净增和弃牌结果公开，候选与新手牌仅贤者见；其他人只见等待贤者弃牌。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 1674
+        },
+        {
+          "file": "internal/engine/player/sage/module.go",
+          "line": 15
+        },
+        {
+          "file": "internal/engine/player/sage/timing_hooks.go",
+          "line": 19
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/sage/sage_skill_activated_test.go",
+        "internal/engine/player/sage/sage_skill_regression_test.go"
+      ]
+    }
+  ]
+}

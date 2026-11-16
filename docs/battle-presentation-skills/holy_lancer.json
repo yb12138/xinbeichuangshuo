@@ -1,0 +1,333 @@
+{
+  "role_id": "holy_lancer",
+  "review_status": "source_reviewed",
+  "review_basis": "角色定义、实际注册选择路由及处理器/hook源码审阅；不表示所有路径完成实战测试。",
+  "skills": [
+    {
+      "skill_id": "holy_lancer_earth_spear",
+      "flow": [
+        "主动命中时确认与圣击互斥的分支",
+        "选择最多4且不超过当前治疗的X",
+        "确认移除X治疗并使当前攻击伤害+X",
+        "回到本笔伤害而不启动新攻击"
+      ],
+      "choice_types": [
+        "holy_lancer_earth_spear_x"
+      ],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 929
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/hooks.go",
+          "line": 39,
+          "symbol": "starcup-engine/internal/engine/player/holy_lancer.turnEndHook"
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/module.go",
+          "line": 22
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_handlers.go",
+          "line": 88
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elf_archer/elf_holy_lancer_bugfix_regression_test.go",
+        "internal/engine/player/holy_lancer/holy_lancer_earth_spear_regression_test.go",
+        "internal/engine/player/holy_lancer/holy_strike_regression_test.go"
+      ],
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "holy_lancer_earth_spear_x",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "holy_lancer_holy_strike",
+      "flow": [
+        "命中时检查本次未发动天枪／地枪",
+        "按触发规则增加1治疗",
+        "只更新实际增量，互斥成立时不再次询问"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 909
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/module.go",
+          "line": 61
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elf_archer/elf_holy_lancer_bugfix_regression_test.go",
+        "internal/engine/player/holy_lancer/holy_lancer_earth_spear_regression_test.go"
+      ],
+      "timing": [
+        "attack.hit"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "holy_lancer_prayer",
+      "flow": [
+        "确认宝石费用",
+        "自身治疗增加2并采用特殊最高5限制",
+        "增加额外攻击行动，本回合禁天枪的持续规则可见"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 939
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/module.go",
+          "line": 64
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_handlers.go",
+          "line": 105
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/blade_master/crystal_substitute_regression_test.go",
+        "internal/engine/player/elf_archer/elf_holy_lancer_bugfix_regression_test.go",
+        "internal/engine/player/holy_lancer/holy_lancer_earth_spear_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 1,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "holy_lancer_punishment",
+      "flow": [
+        "选法术牌作为弃置费用并选择另一角色",
+        "确认转移其1治疗到自身，按实际拥有量与容量应用",
+        "生成额外攻击行动，显示转移而非凭空治疗"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 898
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_usability.go",
+          "line": 12,
+          "symbol": "starcup-engine/internal/engine/player/holy_lancer.CheckPunishmentUsability"
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/module.go",
+          "line": 28
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_lancer/holy_lancer_earth_spear_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "holy_lancer_radiance",
+      "flow": [
+        "选合法水牌展示弃置并确认",
+        "全场分别增加1治疗，受各自真实上限限制",
+        "完整结算后增加额外攻击行动"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 889
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/module.go",
+          "line": 45
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_lancer/holy_lancer_earth_spear_regression_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 1,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    },
+    {
+      "skill_id": "holy_lancer_revelation",
+      "flow": [
+        "星杯变化与状态检查时比较双方星杯",
+        "满足条件时派生治疗上限+1",
+        "显示真实上限，不把当前治疗数量自动补满"
+      ],
+      "choice_types": [
+        "holy_lancer_revelation_pick"
+      ],
+      "payment_and_cancel": "本条自动路径按flow所列时点应用实际费用/收益；无选项的步骤不新增取消。若该技能通过角色hook出现选择，使用该次服务端取消策略；不能撤销已经发生的父事件。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 881
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/module.go",
+          "line": 44
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/holy_lancer/revelation_skill_activated_test.go"
+      ],
+      "timing": [
+        "turn.action_during"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": [
+        {
+          "choice_type": "holy_lancer_revelation_pick",
+          "contract": "在flow对应步骤使用当前提示的合法选项、数量和取消策略；仅选中不提前应用效果。"
+        }
+      ]
+    },
+    {
+      "skill_id": "holy_lancer_sky_spear",
+      "flow": [
+        "主动攻击前检查治疗≥2及本回合祈愈禁用条件",
+        "确认移除2治疗并挂载本次不可应战",
+        "attackGatingHook 标记本次不可应战，并将有效元素覆盖为暗；角色卡说明只明写了不可应战。后续按引擎实际门控响应"
+      ],
+      "choice_types": [],
+      "payment_and_cancel": "flow中明确列出的费用在对应引擎提交节点显示；选牌/选目标的本地草稿确认前可取消。进入服务端多步提示后按各步deny/abort/decline/back执行；返回不重复支付，已发生的伤害/摸牌不回滚。",
+      "visibility": "公开技能名、已确认目标和数值；未公开的手牌/盖牌只显示数量与牌背，展示弃牌仅在引擎明确公开时翻面。",
+      "source_refs": [
+        {
+          "file": "internal/data/characters.go",
+          "line": 919
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/module.go",
+          "line": 62
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/choices.go",
+          "line": 1
+        },
+        {
+          "file": "internal/engine/player/holy_lancer/skill_handlers.go",
+          "line": 1
+        }
+      ],
+      "tested_by": [
+        "internal/engine/player/elf_archer/elf_holy_lancer_bugfix_regression_test.go",
+        "internal/engine/player/holy_lancer/holy_lancer_earth_spear_regression_test.go"
+      ],
+      "timing": [
+        "attack.declare"
+      ],
+      "cost": {
+        "base_gem": 0,
+        "base_crystal": 0,
+        "base_discards": 0,
+        "dynamic_cost": "按flow和当前引擎选择额度；基础静态费用不能替代角色动态费用"
+      },
+      "branches": []
+    }
+  ],
+  "non_skill_choice_types": {}
+}

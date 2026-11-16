@@ -33,6 +33,8 @@ func (e *GameEngine) decoratePromptForClient(prompt *model.Prompt) *model.Prompt
 		cp.EffectHints = append([]string{}, prompt.EffectHints...)
 	}
 	e.annotatePromptFlowProgress(&cp)
+	e.decorateResponseContext(&cp)
+	cp.AwaitedPlay = e.awaitedCombatPlay(&cp)
 	return &cp
 }
 
@@ -97,11 +99,29 @@ func (e *GameEngine) NotifyGameEnd(msg string) {
 }
 
 func (e *GameEngine) NotifyCardRevealed(playerID string, cards []model.Card, actionType model.DamageType) {
-	e.notifyCards(playerID, cards, actionType, false)
+	e.notifyCards(playerID, "", cards, actionType, false, nil)
+}
+
+// NotifyCombatCardRevealed records the chosen recipient on the public card play.
+// Later misses, takeovers or redirected attacks are separate steps.
+func (e *GameEngine) NotifyCombatCardRevealed(playerID, targetID string, card model.Card, actionType model.DamageType) {
+	e.notifyCards(playerID, targetID, []model.Card{card}, actionType, false, nil)
+}
+
+// NotifyEffectiveCombatCard preserves the printed face alongside rule overrides.
+func (e *GameEngine) NotifyEffectiveCombatCard(playerID, targetID string, printed, effective model.Card, actionType model.DamageType) {
+	if actionType == "counter" || actionType == "attack" {
+		effective.Type = model.CardTypeAttack
+	}
+	var changed *model.Card
+	if printed.Element != effective.Element || printed.Type != effective.Type || printed.Damage != effective.Damage {
+		changed = &effective
+	}
+	e.notifyCards(playerID, targetID, []model.Card{printed}, actionType, false, changed)
 }
 
 func (e *GameEngine) NotifyCardHidden(playerID string, cards []model.Card, actionType model.DamageType) {
-	e.notifyCards(playerID, cards, actionType, true)
+	e.notifyCards(playerID, "", cards, actionType, true, nil)
 }
 
 func (e *GameEngine) dispatchCardTiming(player *model.Player, timing model.FlowTiming, targetID string, card model.Card) {
@@ -119,7 +139,7 @@ func (e *GameEngine) dispatchCardTiming(player *model.Player, timing model.FlowT
 	e.dispatcher.OnTiming(skillCtx.Timing, skillCtx)
 }
 
-func (e *GameEngine) notifyCards(playerID string, cards []model.Card, actionType model.DamageType, hidden bool) {
+func (e *GameEngine) notifyCards(playerID, targetID string, cards []model.Card, actionType model.DamageType, hidden bool, effective *model.Card) {
 	if e.observer == nil || len(cards) == 0 {
 		return
 	}
@@ -160,11 +180,13 @@ func (e *GameEngine) notifyCards(playerID string, cards []model.Card, actionType
 	e.emitGameEvent(model.GameEvent{
 		Type: model.EventCardRevealed,
 		CardRevealed: &model.CardRevealedPayload{
-			PlayerID:   playerID,
-			PlayerName: playerName,
-			Cards:      cards,
-			ActionType: string(actionType),
-			Hidden:     hidden,
+			EffectiveCard: effective,
+			TargetID:      targetID,
+			PlayerID:      playerID,
+			PlayerName:    playerName,
+			Cards:         cards,
+			ActionType:    string(actionType),
+			Hidden:        hidden,
 		},
 		Narrative: e.cardNarrativeTrace(actionType, hidden),
 	})
@@ -247,12 +269,12 @@ func (e *GameEngine) NotifyActionSummary(line string) {
 }
 
 func (e *GameEngine) NotifyCombatCue(attackerID, targetID, phase string) {
-	e.notifyCombatCueWithCard(attackerID, targetID, phase, nil)
+	e.notifyCombatCueWithCard(attackerID, targetID, phase, nil, nil)
 }
 
 // notifyCombatCueWithCard 攻击宣言带上攻击牌：技能视为的虚拟攻击（圣屑飓暴、多重射击）不会有出牌事件，
 // 战斗链靠它显示牌名与命格。
-func (e *GameEngine) notifyCombatCueWithCard(attackerID, targetID, phase string, card *model.Card) {
+func (e *GameEngine) notifyCombatCueWithCard(attackerID, targetID, phase string, card, effective *model.Card) {
 	if e.observer == nil || attackerID == "" || targetID == "" || phase == "" {
 		return
 	}
@@ -264,10 +286,11 @@ func (e *GameEngine) notifyCombatCueWithCard(attackerID, targetID, phase string,
 	e.emitGameEvent(model.GameEvent{
 		Type: model.EventCombatCue,
 		CombatCue: &model.CombatCuePayload{
-			AttackerID: attackerID,
-			TargetID:   targetID,
-			Phase:      phase,
-			Card:       cueCard,
+			EffectiveCard: effective,
+			AttackerID:    attackerID,
+			TargetID:      targetID,
+			Phase:         phase,
+			Card:          cueCard,
 		},
 		Narrative: e.combatCueNarrativeTrace(phase),
 	})
@@ -308,26 +331,51 @@ func (e *GameEngine) NotifyDrawCards(playerID string, count int, reason string) 
 	})
 }
 
-func (e *GameEngine) NotifySkillActivated(playerID, skillID, skillName, effectText string, targetIDs []string) {
-	if e.observer == nil || playerID == "" || skillID == "" || skillName == "" {
+// ConfirmSkillTargets adds the resolved selection to its existing cause.
+// It emits no additional skill activation and never publishes candidates.
+func (e *GameEngine) ConfirmSkillTargets(ownerID, skillID string, targetIDs []string, group bool) {
+	if ownerID == "" || skillID == "" || len(targetIDs) == 0 {
 		return
 	}
-	p := e.State.Players[playerID]
+	e.WithSkillCause(skillID, ownerID, func() {
+		e.publishTimelineMarker(model.TimelineMarkerPayload{
+			PlayerID: ownerID, SkillID: skillID, SkillName: e.skillTitleFor(ownerID, skillID),
+			NarrativeKind: "skill_targets_confirmed", VisualKind: "none", Timing: "skill.targets",
+			TargetIDs: append([]string(nil), targetIDs...), GroupTargets: group,
+		})
+	})
+}
+
+func (e *GameEngine) NotifySkillActivated(playerID, skillID, skillName, effectText string, targetIDs []string) {
+	e.NotifySkillActivatedBy(playerID, playerID, skillID, skillName, effectText, targetIDs)
+}
+
+// NotifySkillActivatedBy preserves the source of a placed skill when another
+// player chooses to activate it. The cause identifies its owner and the
+// public event identifies the activator and the actual recipients.
+func (e *GameEngine) NotifySkillActivatedBy(ownerID, playerID, skillID, skillName, effectText string, targetIDs []string) {
+	if e.observer == nil || ownerID == "" || playerID == "" || skillID == "" || skillName == "" {
+		return
+	}
 	playerName := playerID
-	if p != nil {
+	if p := e.State.Players[playerID]; p != nil {
 		playerName = p.Name
 	}
-	// 手写的技能通知若不在该技能因果内（代码没有走声明式入口），至少让这条事件本身归属该技能。
-	// 已在同一技能因果内时 WithSkillCause 直接复用，不会生成新因果。
-	e.WithSkillCause(skillID, playerID, func() {
+	e.WithSkillCause(skillID, ownerID, func() {
 		e.emitSkillActivated(playerID, playerName, skillID, skillName, effectText, targetIDs)
 	})
 }
 
 func (e *GameEngine) emitSkillActivated(playerID, playerName, skillID, skillName, effectText string, targetIDs []string) {
+	trace := e.skillNarrativeTrace("skill_triggered", "triggered")
+	var grants []model.StateDeltaItem
+	if trace.Timing == string(model.TimingGameInitial) {
+		grants = e.openingGrants[playerID]
+	}
 	e.emitGameEvent(model.GameEvent{
 		Type: model.EventSkillActivated,
 		SkillActivated: &model.SkillActivatedPayload{
+			Grants:     grants,
 			PlayerID:   playerID,
 			PlayerName: playerName,
 			SkillID:    skillID,
@@ -335,7 +383,7 @@ func (e *GameEngine) emitSkillActivated(playerID, playerName, skillID, skillName
 			EffectText: effectText,
 			TargetIDs:  append([]string{}, targetIDs...),
 		},
-		Narrative: e.skillNarrativeTrace("skill_triggered", "triggered"),
+		Narrative: trace,
 	})
 }
 
@@ -351,6 +399,9 @@ func (e *GameEngine) skillNarrativeTrace(kind, phase string) *model.NarrativeTra
 	trace.NarrativeKind = kind
 	trace.SkillPhase = phase
 	trace.Timing = "skill." + phase
+	if trace.NarrativeWindowID == string(model.TimingGameInitial) {
+		trace.Timing = string(model.TimingGameInitial)
+	}
 	return &trace
 }
 

@@ -122,7 +122,7 @@ func (s *Server) HandleRoomInfo(w http.ResponseWriter, r *http.Request) {
 			Name:     c.Name,
 			Camp:     string(c.Camp),
 			CharRole: c.CharRole,
-			Ready:    c.Camp != "" && c.CharRole != "",
+			Ready:    c.lobbyReady(),
 			IsOnline: c.IsBot || !c.Disconnected,
 			IsBot:    c.IsBot,
 			IsHost:   c.PlayerID == room.HostID,
