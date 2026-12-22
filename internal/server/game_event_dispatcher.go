@@ -283,6 +283,8 @@ func (r *Room) handleTimelineMarkerGameEvent(event model.GameEvent) {
 		EffectText:   payload.EffectText,
 		Summary:      payload.Summary,
 		TargetIDs:    append([]string{}, payload.TargetIDs...),
+		DamageBefore: payload.DamageBefore,
+		DamageAfter:  payload.DamageAfter,
 		Trace:        mergeNarrativeTrace(event.Narrative, payload),
 	})
 }

@@ -45,6 +45,10 @@ type TimelineMarkerPayload struct {
 	ExtraActionType    string            `json:"extra_action_type,omitempty"`
 	ExtraActionElement string            `json:"extra_action_element,omitempty"`
 	FieldCard          *FieldCard        `json:"field_card,omitempty"`
+	// DamageBefore / DamageAfter are set on damage_modified and damage_prevented
+	// markers only. Zero is a real value (fully prevented), hence the pointers.
+	DamageBefore *int `json:"damage_before,omitempty"`
+	DamageAfter  *int `json:"damage_after,omitempty"`
 }
 
 // CardRevealedPayload is the typed payload for EventCardRevealed events.

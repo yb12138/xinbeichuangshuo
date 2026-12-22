@@ -119,6 +119,8 @@ export interface ActionFlowEffectDTO {
   kind: string
   summary?: string
   target_ids?: string[]
+  damage_before?: number
+  damage_after?: number
 }
 
 export interface ActionFlowLogDTO {
@@ -596,6 +598,8 @@ export interface TimelineEvent {
   deltas?: TimelineDelta[]
   message?: string
   gameplay_type?: string
+  damage_before?: number
+  damage_after?: number
   cause?: Cause
 }
 

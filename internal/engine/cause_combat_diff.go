@@ -94,6 +94,8 @@ func (e *GameEngine) publishDamageModified(cause *model.Cause, victimID string, 
 		SkillPhase:    "resolved",
 		TargetIDs:     uniqueNonEmpty(victimID),
 		Summary:       damageModifiedSummary(from, to, fromType, toType),
+		DamageBefore:  presentationInt(max(0, from)),
+		DamageAfter:   presentationInt(max(0, to)),
 	}
 	if to == 0 {
 		marker.NarrativeKind = "damage_prevented"

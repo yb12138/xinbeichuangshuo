@@ -38,6 +38,8 @@ type Payload struct {
 	Hidden        bool
 	Damage        int
 	DamageType    string
+	DamageBefore  *int
+	DamageAfter   *int
 	Kind          string
 	Phase         string
 	DrawCount     int
@@ -87,6 +89,8 @@ func BuildEvent(meta EventMeta, payload Payload) protocol.TimelineEvent {
 		Hidden:             payload.Hidden,
 		Damage:             payload.Damage,
 		DamageType:         payload.DamageType,
+		DamageBefore:       payload.DamageBefore,
+		DamageAfter:        payload.DamageAfter,
 		DetailKind:         payload.Kind,
 		CuePhase:           payload.Phase,
 		DrawCount:          payload.DrawCount,
