@@ -24,6 +24,9 @@
 - 房间动作 `emote`（greet、praise、taunt、think、sorry、thanks、hurry、cheer）。
 - 房间动作 `set_timer`，字段 `decision_seconds` 为 0、20、40、90。到时由机器人代做一次选择。测试模式接受 `decision_ms`。
 - 前端类型已重新生成。四场机器人整局录像在 `web/src/stage/__fixtures__/match-1.jsonl.gz` 到 `match-4.jsonl.gz`，覆盖 24 个角色。
+- 决策时限按 `prompt_id` 计时，同一提示重发或重连不重置。到时代答一次后，席位仍归本人。机器人和教学房不计时。`RequireAction` 在限时开启时带 `timeout` 和 `remaining_ms`；不限时时 `timeout` 为 0，且没有 `remaining_ms`。
+- 录像里反复出现、导演必须按这个顺序处理的事实：`SyncState` 只紧贴在 `RequireAction` 之前；约八成提示会立刻重发，`prompt_id` 不变；`game_end` 之后还有事件和带 `game_result` 的快照；`state_delta` 的 `after` 为 0 时会省略；潜行、天之弓的伤害修正早于命中判定，撕裂和狂化的追加晚于判定；狂化基础加值、火之矢、蓄力一击、百式幻龙拳、居合没有伤害修正事件，所以第一个 `damage_before` 可能不等于牌面伤害。
+- 重新录制：`node scripts/record_match.mjs --backend http://127.0.0.1:8080 --roles 蓝1,蓝2,蓝3,红1,红2,红3 --out x.jsonl.gz`。默认只保留第一份 `characters` 表，`--full` 原样保留。
 
 客户端舞台 `web/src/stage/`：
 
@@ -79,7 +82,7 @@ cd web && npx vitest run src/stage/director
 
 选定的原画在 `art/sanctum-src/<角色 id>/`。提示词在 `scripts/art/prompts/`，标注在 `scripts/art/rigs/`。`assassin`、`blaze_witch`、`blood_priestess` 已打包，但提示词文件缺失，重画前要补登记。
 
-这批图是分头画的，负责人还没有逐张按排队图验收。已知画面问题：斩击和命中仍可能过亮，圣光可读但偏亮，部分角色边缘和姿势一致性还没看过。
+这批图是分头画的，画到一半停了，负责人还没有逐张按排队图验收。音效脚本也停在草稿。已知画面问题：斩击和命中仍可能过亮，圣光可读但偏亮，部分角色边缘和姿势一致性还没看过。
 
 重新打包需要 Python 环境，以及 `/tmp/models/isnet-anime.onnx` 和 `/tmp/models/depth.onnx`（也可用环境变量 `STARCUP_ART_MODELS` 改目录）。这两个模型不在仓库里。流程见 `scripts/art/prompts/README.md`。打包会抢 `/tmp/starcup-pack.lock`。
 
