@@ -1,0 +1,11 @@
+{
+ "id": "berserker",
+ "look": "berserker, young man with wild spiky white hair, tan skin, fierce red eyes, crimson headband with long trailing red ribbons, heavy layered crimson plate armour over a black bodysuit, white cloth wraps at the waist and thighs, black gloves",
+ "weapon": "a colossal iron sawtooth cleaver as long as he is tall with round notches along the edge and a glowing ember core line",
+ "poses": {
+  "idle": "relaxed combat ready idle stance, knees slightly bent, weight on back foot, chest forward, blade held low resting forward to the right",
+  "strike": "the instant after a colossal two-handed overhead chop: deep forward lunge to the right, right knee bent, left leg stretched far back, torso twisted and thrown forward, both hands on the grip, the huge cleaver driven down in front of him to the right with the edge low near the ground, teeth clenched in a roar, ribbons and cloth whipping backward to the left",
+  "cast": "battle rage power-up: standing with legs wide, the cleaver raised upright above his right shoulder in one hand with the blade pointing to the sky, the other fist clenched in front of his chest, head up, mouth open in a war cry, ribbons rising upward",
+  "hurt": "hit reaction: whole body thrown backward to the left, head snapped back, one eye shut in pain, back arched, front foot lifted off the ground, weight falling on the rear leg, left arm flung out, the cleaver dropping low in his right hand, ribbons and cloth flying forward to the right"
+ }
+}

@@ -62,14 +62,17 @@ type ClientActionRequest struct {
 }
 
 type RoomActionRequest struct {
-	MatchID  string         `json:"match_id,omitempty"`
-	PromptID string         `json:"prompt_id,omitempty"`
-	Lesson   string         `json:"lesson,omitempty"`
-	Action   RoomActionType `json:"action"`
-	Camp     string         `json:"camp,omitempty"`
-	CharRole string         `json:"char_role,omitempty"`
-	TargetID string         `json:"target_id,omitempty"`
-	BotName  string         `json:"bot_name,omitempty"`
+	MatchID  string            `json:"match_id,omitempty"`
+	PromptID string            `json:"prompt_id,omitempty"`
+	Lesson   string            `json:"lesson,omitempty"`
+	Action   RoomActionType    `json:"action"`
+	Camp     string            `json:"camp,omitempty"`
+	CharRole string            `json:"char_role,omitempty"`
+	TargetID string            `json:"target_id,omitempty"`
+	BotName  string            `json:"bot_name,omitempty"`
+	Emote    viewmodel.EmoteID `json:"emote,omitempty"`
+	// DecisionSeconds belongs to set_timer: 0 means unlimited, a missing value is rejected.
+	DecisionSeconds *int `json:"decision_seconds,omitempty"`
 }
 
 type RoomActionType string
@@ -86,6 +89,8 @@ const (
 	RoomActionTutorialContinue RoomActionType = "tutorial_continue"
 	RoomActionTutorial         RoomActionType = "tutorial"
 	RoomActionReady            RoomActionType = "ready"
+	RoomActionEmote            RoomActionType = "emote"
+	RoomActionSetTimer         RoomActionType = "set_timer"
 )
 
 // TutorialView contains only learner-visible instructions and cards already in their hand.
@@ -125,6 +130,10 @@ type SyncStatePayload struct {
 	Players               []viewmodel.PlayerView     `json:"players"`
 }
 
+// RequireActionPayload asks one player to decide. Everybody else gets it with Waiting set.
+//
+// Timeout is the total time for this decision in seconds, 0 when it is not timed.
+// RemainingMS is what was left of it when the message was sent, present only while timed.
 type RequireActionPayload struct {
 	// Public identity of the play awaiting a combat decision. Options and hand IDs stay private.
 	ResponseActionID string               `json:"response_action_id,omitempty"`
@@ -138,6 +147,7 @@ type RequireActionPayload struct {
 	InterruptType    string               `json:"interrupt_type"`
 	TargetUserID     string               `json:"target_user_id"`
 	Timeout          int                  `json:"timeout"`
+	RemainingMS      *int                 `json:"remaining_ms,omitempty"`
 	Msg              string               `json:"msg"`
 	ValidActions     []WSCommand          `json:"valid_actions,omitempty"`
 	RequireCount     int                  `json:"require_count,omitempty"`
@@ -227,6 +237,10 @@ type TimelineEvent struct {
 	Deltas             []TimelineDelta         `json:"deltas,omitempty"`
 	Message            string                  `json:"message,omitempty"`
 	GameplayType       string                  `json:"gameplay_type,omitempty"`
+	// DamageBefore / DamageAfter 伤害修正（damage_modified / damage_prevented）前后的数值。
+	// 0 有意义（完全抵消），缺省表示该事件不是伤害修正。
+	DamageBefore *int `json:"damage_before,omitempty"`
+	DamageAfter  *int `json:"damage_after,omitempty"`
 	// Cause 该条目归属的效果因果（技能 / 父因果 / 放置来源）；前端按它聚合与画触发链。
 	Cause *model.Cause `json:"cause,omitempty"`
 }
@@ -278,10 +292,13 @@ type ActionFlowNodeDTO struct {
 }
 
 // ActionFlowEffectDTO 技能对战斗的语义结果。Kind: attack_redirected / attack_taken_over / damage_modified / damage_prevented。
+// DamageBefore / DamageAfter 仅伤害类 Kind 携带，含义与 TimelineEvent 相同。
 type ActionFlowEffectDTO struct {
-	Kind      string   `json:"kind"`
-	Summary   string   `json:"summary,omitempty"`
-	TargetIDs []string `json:"target_ids,omitempty"`
+	Kind         string   `json:"kind"`
+	Summary      string   `json:"summary,omitempty"`
+	TargetIDs    []string `json:"target_ids,omitempty"`
+	DamageBefore *int     `json:"damage_before,omitempty"`
+	DamageAfter  *int     `json:"damage_after,omitempty"`
 }
 
 type ActionFlowEdgeDTO struct {

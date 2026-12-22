@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"encoding/json"
 	"testing"
 
 	"starcup-engine/internal/engine"
@@ -255,6 +257,9 @@ func TestActionFlowCause_HeavenlyBowDamageReductionShownInChain(t *testing.T) {
 					for _, effect := range node.Effects {
 						if effect.Kind == "damage_modified" && effect.Summary == "伤害 -1" {
 							reduced = true
+							if effect.DamageBefore == nil || effect.DamageAfter == nil || *effect.DamageBefore != 2 || *effect.DamageAfter != 1 {
+								t.Fatalf("expected damage 2 -> 1 on the effect, got %+v", effect)
+							}
 						}
 					}
 				}
@@ -271,6 +276,72 @@ func TestActionFlowCause_HeavenlyBowDamageReductionShownInChain(t *testing.T) {
 				t.Fatalf("faction %s: expected %d damage, got %d", tc.faction, tc.wantDamage, damage)
 			}
 		})
+	}
+}
+
+// 伤害修正的前后数值要同时出现在事件流与战斗流图里；完全抵消时 0 必须真的写进 JSON，不能被 omitempty 吞掉。
+func TestActionFlowCause_DamageNumbersReachEventsAndFlows(t *testing.T) {
+	room := newCauseFlowRoom(t,
+		map[string]string{"p1": "butterfly_dancer", "p2": "berserker"},
+		map[string]model.Camp{"p1": model.BlueCamp, "p2": model.RedCamp},
+		[]string{"p1", "p2"})
+	watcher := &Client{PlayerID: "p2", Name: "p2", Send: make(chan []byte, 4096)}
+	room.Clients["p2"] = watcher
+	st := room.Engine.State
+	st.PendingInterrupt, st.InterruptQueue = nil, nil
+	st.CombatStage, st.ReturnTurnStage = model.CombatStageCalcDamage, model.TurnStageExtraAction
+	st.Players["p1"].Field = []*model.FieldCard{{
+		Card: model.Card{ID: "c1", Name: "茧", Type: model.CardTypeAttack, Element: model.ElementWater}, OwnerID: "p1", SourceID: "p1",
+		Mode: model.FieldCover, Effect: model.EffectButterflyCocoon,
+	}}
+	room.Engine.AddPendingDamage(model.PendingDamage{SourceID: "p2", TargetID: "p1", Damage: 1, DamageType: model.AttackDamage})
+	room.Engine.Drive()
+	if err := room.Engine.HandleAction(model.PlayerAction{PlayerID: "p1", Type: model.CmdSelect, Selections: []int{1}}); err != nil {
+		t.Fatal(err)
+	}
+
+	const numbers = `"damage_before":1,"damage_after":0`
+	turn := 0
+	for len(watcher.Send) > 0 {
+		raw := <-watcher.Send
+		if !bytes.Contains(raw, []byte(`"narrative_kind":"damage_prevented"`)) {
+			continue
+		}
+		var msg WSMessage
+		var notify struct {
+			Events      []json.RawMessage `json:"events"`
+			ActionFlows []json.RawMessage `json:"action_flows"`
+		}
+		if err := json.Unmarshal(raw, &msg); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(msg.Data, &notify); err != nil {
+			t.Fatal(err)
+		}
+		if len(notify.Events) != 1 || !bytes.Contains(notify.Events[0], []byte(numbers)) {
+			t.Fatalf("event stream lost the damage numbers: %s", notify.Events)
+		}
+		if len(notify.ActionFlows) != 1 || !bytes.Contains(notify.ActionFlows[0], []byte(numbers)) {
+			t.Fatalf("action flow lost the damage numbers: %s", notify.ActionFlows)
+		}
+		var event TimelineEvent
+		if err := json.Unmarshal(notify.Events[0], &event); err != nil {
+			t.Fatal(err)
+		}
+		turn = event.TurnID
+	}
+	if turn == 0 {
+		t.Fatal("expected a live damage_prevented event")
+	}
+	archived, _ := json.Marshal(room.battleTurnPage(turn))
+	if got := bytes.Count(archived, []byte(numbers)); got != 2 {
+		t.Fatalf("expected the archived turn to keep both copies of the numbers, got %d", got)
+	}
+
+	// 与伤害无关的语义结果不携带数值。
+	raw, _ := json.Marshal(ActionFlowEffectDTO{Kind: "attack_redirected"})
+	if bytes.Contains(raw, []byte("damage_")) {
+		t.Fatalf("unexpected damage numbers on a redirect: %s", raw)
 	}
 }
 

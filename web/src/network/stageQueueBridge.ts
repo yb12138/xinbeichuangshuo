@@ -10,7 +10,7 @@ import { isGroupSkill, tabletopTargetMode } from '../constants/tabletopTargets'
 import { hasPrintedCardArt } from '../constants/cardArt'
 import type { ActionFlowCardDTO } from '../types/generated'
 import type { Card } from '../types/game'
-import type { ActionFlowDTO, ActionFlowEdgeDTO, ActionFlowNodeDTO, TimelineNotifyPayload } from './protocol'
+import type { ActionFlowDTO, ActionFlowEdgeDTO, ActionFlowNodeDTO, TimelineEvent, TimelineNotifyPayload } from './protocol'
 import {
   deltaSteps,
   edgeEnd,
@@ -40,7 +40,10 @@ import {
  * were already enqueued and only enqueues the delta.
  */
 
-type StageQueue = Pick<ReturnType<typeof useStageQueueStore>, 'enqueue' | 'reset'> & Partial<Pick<ReturnType<typeof useStageQueueStore>, 'attachEventBarrier' | 'flushStatic' | 'updatePublicCards' | 'updateSkillForms' | 'setResponsePlay' | 'updateCombatResult' | 'setAttackModifiers'>>
+export type StageQueue = Pick<ReturnType<typeof useStageQueueStore>, 'enqueue' | 'reset'> & {
+  /** 该事件之前的步骤都已入队。附上原始事件，让导演按它的差值推进台面数值。 */
+  attachEventBarrier?: (eventId: number, event?: TimelineEvent) => void
+} & Partial<Pick<ReturnType<typeof useStageQueueStore>, 'flushStatic' | 'updatePublicCards' | 'updateSkillForms' | 'setResponsePlay' | 'updateCombatResult' | 'setAttackModifiers'>>
 
 export interface StageQueueBridgeDeps {
   stageQueue: StageQueue
@@ -728,7 +731,7 @@ export function createStageQueueBridge(deps: StageQueueBridgeDeps) {
     if (batch.length > 0) stageQueue.enqueue(...(payload.is_replay ? toReplaySteps(batch) : batch))
     for (const event of payload.events || []) {
       if (event.event_id > 0 && !dealBarriers.has(event.event_id) && !openingDraws.has(event.event_id)) {
-        stageQueue.attachEventBarrier?.(event.event_id)
+        stageQueue.attachEventBarrier?.(event.event_id, event)
       }
     }
     if (payload.is_replay) {

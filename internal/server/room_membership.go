@@ -284,6 +284,7 @@ func (r *Room) reconnectIntoSeatLocked(client *Client, existing *Client, success
 	client.Camp = existing.Camp
 	client.CharRole = existing.CharRole
 	client.Ready = existing.Ready
+	client.lastEmoteAt = existing.lastEmoteAt
 	client.IsBot = false
 	client.BotMode = ""
 	client.Disconnected = false
@@ -324,7 +325,12 @@ func (r *Room) reconnectIntoSeatLocked(client *Client, existing *Client, success
 			r.sendToClient(client, CmdBattleTurn, page)
 		}
 		if prompt != nil {
-			r.sendRequireActionToClient(client, prompt)
+			if r.trackDecisionLocked(r.activePrompt) {
+				// 真人收回托管席位时，等着他的提示从现在起计时，其他人也要看到。
+				r.resendPromptLocked(prompt)
+			} else {
+				r.sendRequireActionToClient(client, prompt)
+			}
 		}
 	}
 
@@ -450,11 +456,12 @@ func (r *Room) broadcastPlayerList() {
 	}
 
 	r.broadcastRoomEvent(RoomEvent{
-		Action:         "player_list",
-		TutorialLesson: r.lessonID(),
-		RoomCode:       r.Code,
-		Players:        players,
-		Characters:     buildCharacterViews(),
+		Action:          "player_list",
+		TutorialLesson:  r.lessonID(),
+		RoomCode:        r.Code,
+		Players:         players,
+		Characters:      buildCharacterViews(),
+		DecisionSeconds: r.decisionSecondsLocked(),
 	})
 }
 

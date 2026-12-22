@@ -415,7 +415,13 @@ func (b *actionFlowBuilder) applySkillOrEffectEvent(event TimelineEvent) {
 			node.Deltas = append(node.Deltas, event.Deltas...)
 		}
 		if isCombatEffectKind(kind) {
-			node.Effects = append(node.Effects, ActionFlowEffectDTO{Kind: kind, Summary: event.Summary, TargetIDs: uniqueFlowStrings(event.TargetUserIDs)})
+			node.Effects = append(node.Effects, ActionFlowEffectDTO{
+				Kind:         kind,
+				Summary:      event.Summary,
+				TargetIDs:    uniqueFlowStrings(event.TargetUserIDs),
+				DamageBefore: event.DamageBefore,
+				DamageAfter:  event.DamageAfter,
+			})
 		}
 		return
 	}

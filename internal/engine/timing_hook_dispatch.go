@@ -81,7 +81,7 @@ func (e *GameEngine) dispatchRoleTimingHook(
 		if !hookMatchesRole(entry, e, ctx) {
 			continue
 		}
-		result := e.runRoleTimingHook(entry, rt, ctx)
+		result := e.runRoleTimingHook(entry, rt, ctx, 0)
 		if result.Handled || result.Interrupted || result.Blocked || result.SkipNextHook || result.ValidationError != nil {
 			return result
 		}
@@ -101,7 +101,7 @@ func (e *GameEngine) dispatchAllRoleTimingHooks(
 		if !hookMatchesRole(entry, e, ctx) {
 			continue
 		}
-		result := e.runRoleTimingHook(entry, rt, ctx)
+		result := e.runRoleTimingHook(entry, rt, ctx, aggregated.DamageDelta)
 		if result.Interrupted {
 			aggregated.Interrupted = true
 		}
@@ -142,7 +142,8 @@ func (e *GameEngine) dispatchAllRoleTimingHooks(
 }
 
 // runRoleTimingHook 执行单个 hook；声明了 SkillID 时在该技能因果下执行（持有者按角色匹配上下文玩家）。
-func (e *GameEngine) runRoleTimingHook(entry roleTimingHookEntry, rt engineplayer.HookRuntime, ctx engineplayer.TimingHookContext) engineplayer.TimingHookResult {
+// priorDamageDelta 为同一轮分派里排在它前面的 hook 已累计的伤害修正，仅用于展示修正前后的数值。
+func (e *GameEngine) runRoleTimingHook(entry roleTimingHookEntry, rt engineplayer.HookRuntime, ctx engineplayer.TimingHookContext, priorDamageDelta int) engineplayer.TimingHookResult {
 	if entry.SkillID == "" {
 		return entry.Hook(rt, ctx)
 	}
@@ -165,7 +166,7 @@ func (e *GameEngine) runRoleTimingHook(entry roleTimingHookEntry, rt engineplaye
 		e.WithSkillCause(entry.SkillID, ownerID, func() {
 			result = entry.Hook(rt, ctx)
 			if e.damageSourceDealDispatching {
-				e.publishHookDamageDelta(entry, ownerID, ctx, result)
+				e.publishHookDamageDelta(entry, ownerID, ctx, priorDamageDelta, result)
 			}
 		})
 	})
@@ -174,10 +175,12 @@ func (e *GameEngine) runRoleTimingHook(entry roleTimingHookEntry, rt engineplaye
 
 // publishHookDamageDelta 攻击方增伤 hook（天之弓 -1、剑气 +1…）只返回修正值、不改待结算伤害，
 // 快照比较捕捉不到；这里在该技能的因果下补发 damage_modified，战斗链才能显示"天之弓 伤害 -1"。
-func (e *GameEngine) publishHookDamageDelta(entry roleTimingHookEntry, ownerID string, ctx engineplayer.TimingHookContext, result engineplayer.TimingHookResult) {
+// 多个 hook 依次生效时，后一个的 before 接着前一个的 after。
+func (e *GameEngine) publishHookDamageDelta(entry roleTimingHookEntry, ownerID string, ctx engineplayer.TimingHookContext, priorDelta int, result engineplayer.TimingHookResult) {
 	if result.DamageDelta == 0 {
 		return
 	}
+	before := ctx.Damage + priorDelta
 	summary := "伤害 +" + itoa(result.DamageDelta)
 	if result.DamageDelta < 0 {
 		summary = "伤害 " + itoa(result.DamageDelta)
@@ -192,6 +195,8 @@ func (e *GameEngine) publishHookDamageDelta(entry roleTimingHookEntry, ownerID s
 		SkillPhase:    "resolved",
 		TargetIDs:     uniqueNonEmpty(ctx.TargetID),
 		Summary:       summary,
+		DamageBefore:  presentationInt(max(0, before)),
+		DamageAfter:   presentationInt(max(0, before+result.DamageDelta)),
 	})
 }
 

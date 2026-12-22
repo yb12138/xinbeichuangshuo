@@ -155,30 +155,8 @@ func (r *Room) runBotTurn(playerID string, promptSnapshot *model.Prompt, expecte
 		return nil
 	}
 
-	state := r.buildBotStateSnapshot(playerID)
-	availableSkills := buildBotAvailableSkills(r.buildUsableActionSkills(playerID))
-	var action model.PlayerAction
-	var ok bool
-	if r.tutorial != nil {
-		action, ok = r.tutorialBotAction(prompt)
-	}
-	if !ok {
-		action, ok = r.decideBotAction(playerID, state, prompt, availableSkills)
-	}
-	if !ok {
-		return nil
-	}
-	action.PlayerID = playerID
-
-	if err := r.Engine.HandleAction(action); err != nil {
-		// 保底兜底，尽量避免卡局
-		fallback, ok := bot.BuildFallbackAction(playerID, prompt, state)
-		if !ok {
-			return err
-		}
-		if fbErr := r.Engine.HandleAction(fallback); fbErr != nil {
-			return fmt.Errorf("action=%+v err=%v fallback=%+v fbErr=%v", action, err, fallback, fbErr)
-		}
+	if err := r.answerForPlayerLocked(prompt, r.Engine.HandleAction); err != nil {
+		return err
 	}
 	// 已成功消费提示，清理缓存避免后续误用旧 Prompt。
 	r.mu.Lock()
@@ -189,6 +167,44 @@ func (r *Room) runBotTurn(playerID string, promptSnapshot *model.Prompt, expecte
 	r.mu.Unlock()
 	r.Engine.Drive()
 	return nil
+}
+
+// answerForPlayerLocked 用机器人逻辑替提示的主人作答一次：先提交机器人的选择，被引擎拒绝就依次
+// 改用更保守的作答，直到有一个被接受。机器人席位与超时的真人共用。调用时持有 engineMu。
+func (r *Room) answerForPlayerLocked(prompt *model.Prompt, submit func(model.PlayerAction) error) error {
+	playerID := prompt.PlayerID
+	state := r.buildBotStateSnapshot(playerID)
+	skills := buildBotAvailableSkills(r.buildUsableActionSkills(playerID))
+
+	var rejected []error
+	accepted := func(action model.PlayerAction) bool {
+		action.PlayerID = playerID
+		err := submit(action)
+		if err != nil {
+			rejected = append(rejected, fmt.Errorf("action=%+v err=%w", action, err))
+		}
+		return err == nil
+	}
+	if r.tutorial != nil {
+		if action, ok := r.tutorialBotAction(prompt); ok && accepted(action) {
+			return nil
+		}
+	}
+	if action, ok := r.decideBotAction(playerID, state, prompt, skills); ok && accepted(action) {
+		return nil
+	}
+	if action, ok := bot.BuildFallbackAction(playerID, prompt, state); ok && accepted(action) {
+		return nil
+	}
+	for _, action := range bot.SafeActions(playerID, prompt, state, skills) {
+		if accepted(action) {
+			return nil
+		}
+	}
+	if len(rejected) == 0 {
+		return fmt.Errorf("no answer available for prompt %q of %s", prompt.Message, playerID)
+	}
+	return fmt.Errorf("all %d answers rejected for prompt %q of %s, first: %w", len(rejected), prompt.Message, playerID, rejected[0])
 }
 
 func (r *Room) isPromptActionableLocked(playerID string, prompt *model.Prompt) bool {
