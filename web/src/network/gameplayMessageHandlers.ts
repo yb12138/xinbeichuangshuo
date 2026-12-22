@@ -13,12 +13,15 @@ import { useSessionStore } from '../stores/session.store'
 import { useSnapshotStore } from '../stores/snapshot.store'
 import { useTimelineStore } from '../stores/timeline.store'
 import { useStageQueueStore } from '../stores/stageQueue.store'
-import { createStageQueueBridge } from './stageQueueBridge'
+import { createStageQueueBridge, type StageQueue } from './stageQueueBridge'
 import { cardArtSrc } from '../constants/cardArt'
 import { useUiStore } from '../stores/ui.store'
 import { playSfx } from '../audio/sfx'
 import { recoverFromRejectedSubmission } from './submissionRecovery'
 import { endCueFor } from '../audio/endCue'
+
+type OldQueue = ReturnType<typeof useStageQueueStore>
+export type GameplayStageQueue = StageQueue & Pick<OldQueue, 'responseRead' | 'isPlaying' | 'hasCompletedEvent' | 'hasPendingEvent'>
 
 export interface GameplayMessageHandlerDeps {
   interruptStore: ReturnType<typeof useInterruptStore>
@@ -29,6 +32,8 @@ export interface GameplayMessageHandlerDeps {
   battleFxStore: ReturnType<typeof useBattleFxStore>
   battleReviewStore: ReturnType<typeof useBattleReviewStore>
   matchLifecycleStore: ReturnType<typeof useMatchLifecycleStore>
+  /** 演出队列；缺省为旧版舞台的队列，彩窗圣殿舞台注入自己的导演。 */
+  stageQueue?: GameplayStageQueue
 }
 
 export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) {
@@ -48,7 +53,7 @@ export function createGameplayMessageHandlers(deps: GameplayMessageHandlerDeps) 
     return snapshotStore.players[id]?.name || id
   }
 
-  const stageQueue = useStageQueueStore()
+  const stageQueue: GameplayStageQueue = deps.stageQueue ?? useStageQueueStore()
   const stageBridge = createStageQueueBridge({
     stageQueue,
     playerName: (id: string) => playerNameById(id),

@@ -40,7 +40,7 @@ import {
  * were already enqueued and only enqueues the delta.
  */
 
-type StageQueue = Pick<ReturnType<typeof useStageQueueStore>, 'enqueue' | 'reset'> & Partial<Pick<ReturnType<typeof useStageQueueStore>, 'attachEventBarrier' | 'flushStatic' | 'updatePublicCards' | 'updateSkillForms' | 'setResponsePlay' | 'updateCombatResult' | 'setAttackModifiers'>>
+export type StageQueue = Pick<ReturnType<typeof useStageQueueStore>, 'enqueue' | 'reset'> & Partial<Pick<ReturnType<typeof useStageQueueStore>, 'attachEventBarrier' | 'flushStatic' | 'updatePublicCards' | 'updateSkillForms' | 'setResponsePlay' | 'updateCombatResult' | 'setAttackModifiers'>>
 
 export interface StageQueueBridgeDeps {
   stageQueue: StageQueue
