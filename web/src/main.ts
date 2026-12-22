@@ -6,7 +6,9 @@ import './styles/decision-controls.css'
 import App from './App.vue'
 import { installAudioUnlock } from './audio/sfx'
 
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('skill-preview')) {
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('proto')) {
+  import('./stage/lab/proto').then(({ mountProto }) => mountProto(document.getElementById('app')!))
+} else if (import.meta.env.DEV && new URLSearchParams(location.search).has('skill-preview')) {
   import('./components/SkillAnimationPreview.vue').then(({ default: preview }) => {
     createApp(preview).use(createPinia()).mount('#app')
   })
