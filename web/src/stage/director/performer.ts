@@ -13,8 +13,10 @@ import type { SkillMotion } from '../../constants/skillAnimationMap'
 import { BODIES, type Blow } from './bodies'
 import { MOTIONS, aura, castColors, type CastContext } from './casts'
 import { SIGNATURES } from './signatures'
+import type { Stagehand } from './director'
 import { ARENA_SHOT, WIDE_SHOT, altarShot, casterShot, duelShot, impactShot, turnShot, windowShot } from './shots'
 import { SILENT, type Sound } from './sound'
+import { sealElement, stacks, type TableState } from './table'
 
 export interface CardInfo { name: string; element?: string; face: string }
 
@@ -46,7 +48,7 @@ const elementCue = (element?: string) => (element ?? 'light').toLowerCase()
  * 把「谁对谁做了什么」演成镜头和动作。不认识协议，也不保存对局状态；
  * 每个方法演完关键动作就返回，收尾动作在后台继续，下一拍可以接上。
  */
-export class Performer {
+export class Performer implements Stagehand {
   readonly stage: SanctumStage
   readonly letters: Letters
   sound: Sound
@@ -67,6 +69,8 @@ export class Performer {
   private finisher = ''
   private silhouettes = new Map<string, number>()
   private feathers: THREE.Mesh[] = []
+  /** 悬在某人手边、等着打出去的牌。 */
+  private held = new Map<string, CardMesh>()
 
   constructor(stage: SanctumStage, sound: Sound = SILENT) {
     this.stage = stage
@@ -87,6 +91,10 @@ export class Performer {
     const dim = ambience.uniforms.uDim
     dim.value += (this.focusTarget.dim - dim.value) * k
     lights.drama += (this.focusTarget.drama - lights.drama) * k
+    for (const { a, b, band } of this.links.values()) {
+      const from = this.hero(a), to = this.hero(b)
+      if (from && to) band.place(from.anchor('chest'), to.anchor('chest'))
+    }
     for (const [id, hero] of this.stage.heroes) {
       const u = hero.uniforms.uSilhouette!, to = this.silhouettes.get(id) ?? 0
       u.value += (to - (u.value as number)) * k
@@ -128,6 +136,7 @@ export class Performer {
     this.hops = 0
     this.focus([], 0)
     this.sound.tension(false)
+    for (const id of [...this.held.keys()]) this.drop(id)
     const moves: Promise<void>[] = []
     for (const [id, hero] of this.stage.heroes) {
       hero.setMood('rest')
@@ -156,13 +165,48 @@ export class Performer {
     return this.hero(id)!.moveTo(to, seconds, outCubic, hop)
   }
 
+  /** 从牌圈里抽出一张；已经悬在手边的那张优先。 */
+  private lift(hero: Hero, card: CardInfo): CardMesh {
+    const id = this.idOf(hero), held = this.held.get(id)
+    if (held) { this.held.delete(id); return held }
+    const mesh = this.stage.cards.take(card.face, card.element)
+    mesh.position.copy(hero.regalia.halo.pull().add(hero.group.position))
+    this.onLand?.(id, -1)
+    return mesh
+  }
+
+  private idOf(hero: Hero) {
+    for (const [id, h] of this.stage.heroes) if (h === hero) return id
+    return ''
+  }
+
+  async present(o: { by: string; card: CardInfo }) {
+    const hero = this.hero(o.by)
+    if (!hero || this.held.has(o.by)) return
+    const mesh = this.lift(hero, o.card)
+    this.held.set(o.by, mesh)
+    this.sound.play('card_reveal', { pan: pan(hero.group.position.x) })
+    if (hero.pose === 'idle') hero.setPose('cast', { smear: 0.1, snap: 0.05 })
+    await this.stage.cards.fly(mesh, hero.group.position.clone().add(V(hero.facing * 0.85, 1.95, 0.9)), 0.3, { bend: V(0, 0.5, 0.5), scale: 0.9, rotation: new THREE.Euler(0, 0, hero.facing * -0.06) })
+  }
+
+  /** 接住玩家拖过来的那张牌，之后的出牌动作从它当前的位置接着演。 */
+  give(id: string, mesh: CardMesh) {
+    this.drop(id)
+    this.held.set(id, mesh)
+  }
+
+  private drop(id: string) {
+    const mesh = this.held.get(id)
+    if (!mesh) return
+    this.held.delete(id)
+    void this.stage.cards.shatter(mesh, 0.2)
+  }
+
   /** 牌从牌圈里抽出来，正面亮一下，再炸成元素裹上兵刃。 */
-  private async flourish(hero: Hero, card: CardInfo | undefined, given?: CardMesh) {
+  private async flourish(hero: Hero, card: CardInfo | undefined) {
     if (!card) return
-    const { stage } = this
-    const from = given ? null : hero.regalia.halo.pull().add(hero.group.position)
-    const mesh = given ?? stage.cards.take(card.face, card.element)
-    if (from) mesh.position.copy(from)
+    const { stage } = this, mesh = this.lift(hero, card)
     const to = hero.group.position.clone().add(V(hero.facing * 0.72, 2.12, 0.9))
     this.sound.play('card_throw', { pan: pan(hero.group.position.x) })
     await stage.cards.fly(mesh, to, 0.24, { bend: V(0, 0.5, 0.5), scale: 1.02, rotation: new THREE.Euler(0, 0, hero.facing * -0.08) })
@@ -184,7 +228,7 @@ export class Performer {
   }
 
   /** 出手：双方走到台前，兵刃停在目标眼前。 */
-  async strike(o: { from: string; to: string; card?: CardInfo; element?: string; kind: 'attack' | 'counter'; given?: CardMesh }) {
+  async strike(o: { from: string; to: string; card?: CardInfo; element?: string; kind: 'attack' | 'counter' }) {
     const blow = this.compose(o.from, o.to, o.element)
     if (!blow) return
     const { stage } = this, { attacker, defender } = blow
@@ -201,7 +245,7 @@ export class Performer {
     void this.step(o.to, spot, seconds)
     const waiting = V(-attacker.facing * 1.85, 0, 4.2)
     const already = this.stepped.has(o.from) && Math.abs(attacker.group.position.z - 4.1) < 0.4
-    await Promise.all([already ? Promise.resolve() : this.step(o.from, waiting, seconds), this.flourish(attacker, o.card, o.given)])
+    await Promise.all([already ? Promise.resolve() : this.step(o.from, waiting, seconds), this.flourish(attacker, o.card)])
     this.stepped.add(o.from)
     if (o.element === 'Dark') await this.eclipse()
     this.sound.play(`cast_${elementCue(o.element)}`, { pan: pan(attacker.group.position.x) })
@@ -262,10 +306,10 @@ export class Performer {
   }
 
   /** 命中：顿一下，碎，人被砸退。伤害牌由 damage 接着演。 */
-  async hit(o: { power?: number; forced?: boolean } = {}) {
+  async hit(o: { power?: () => number; forced?: boolean } = {}) {
     const x = this.exchange
     if (!x) return
-    const { stage } = this, { attacker, defender, look } = x.blow, power = o.power ?? 1, f = attacker.facing
+    const { stage } = this, { attacker, defender, look } = x.blow, f = attacker.facing
     this.sound.tension(false)
     this.sound.play('standoff_out')
     void x.caption(0.14)
@@ -275,6 +319,7 @@ export class Performer {
     else await BODIES[look.body].drive(x.blow)
     void x.star.release()
     this.exchange = null
+    const power = Math.min(3, o.power?.() ?? 1)
     this.sound.play(`hit_${elementCue(x.element)}`, { pan: pan(defender.group.position.x), gain: 0.85 + power * 0.1 })
     this.wound(defender, V(f, 0.28, 0.12), x.element, power)
     if (o.forced) this.sound.play('forced_hit')
@@ -367,10 +412,8 @@ export class Performer {
     this.sound.tension(false)
     const front = hero.group.position.clone().add(V(hero.facing * 0.72, 1.25, 0.42))
     if (o.kind === 'light') {
-      const pulled = hero.regalia.halo.pull().add(hero.group.position)
       hero.setPose('cast', { smear: 0.2, snap: 0.08 })
-      const mesh = stage.cards.take(o.card?.face ?? 'light', 'Light')
-      mesh.position.copy(pulled)
+      const mesh = this.lift(hero, o.card ?? { name: '圣光', element: 'Light', face: 'light' })
       await stage.cards.fly(mesh, front, 0.15, { scale: 0.9, rotation: new THREE.Euler(0, 0, 0) })
       this.sound.play('ward_open', { pan: pan(front.x) })
       void stage.cards.shatter(mesh, 0.14)
@@ -521,6 +564,32 @@ export class Performer {
     this.wound(hero, dir, undefined, Math.min(3, o.power * 0.6))
     this.focus([o.to], 0.4, 0.25)
     await this.stage.clock.wait(0.1)
+  }
+
+  /** 传递到头，没有人接：玻璃球自己散掉。 */
+  async missileEnd() {
+    if (!this.stage.orb.active) return
+    this.sound.tension(false)
+    void this.stage.orb.burst()
+    this.sound.play('ward_block', { gain: 0.6 })
+    await this.stage.clock.wait(0.24)
+  }
+
+  /** 一张法术牌：亮牌，牌里的画化成动势冲向目标。 */
+  async spell(o: { from: string; targets: string[]; card: CardInfo }) {
+    const actor = this.hero(o.from)
+    if (!actor) return
+    if (this.exchange) await this.rest(0.22)
+    const targets = o.targets.flatMap(id => this.hero(id) ?? [])
+    this.focus([o.from, ...o.targets], 0.5, 0.28)
+    void this.shoot(ARENA_SHOT, 0.36)
+    actor.setPose('cast', { smear: 0.15 })
+    await this.flourish(actor, o.card)
+    actor.setPose('strike', { smear: 0.3 })
+    this.sound.play(`cast_${elementCue(o.card.element)}`, { pan: pan(actor.group.position.x) })
+    await MOTIONS.shot({ stage: this.stage, sound: this.sound, actor, targets, element: o.card.element, colors: castColors(o.card.element, heroStage(actor.roleId).trail.colors), power: 1 })
+    actor.setPose('idle')
+    this.focus([], 0)
   }
 
   // ── 牌的流动 ───────────────────────────
@@ -795,17 +864,15 @@ export class Performer {
   }
 
   /** 状态牌放下：牌飞到目标身前，化成身上的东西。 */
-  async bestow(o: { from: string; to: string; card: CardInfo; apply: () => void }) {
+  async bestow(o: { from: string; to: string; card: CardInfo; effect: string }) {
     const caster = this.hero(o.from), target = this.hero(o.to)
-    if (!caster || !target) { o.apply(); return }
+    if (!caster || !target) return
     const { stage } = this
     if (this.exchange) await this.rest(0.22)
     void this.shoot(ARENA_SHOT, 0.36)
     this.focus([o.from, o.to], 0.45, 0.25)
     caster.setPose('cast', { smear: 0.15 })
-    const mesh = stage.cards.take(o.card.face, o.card.element)
-    mesh.position.copy(caster.regalia.halo.pull().add(caster.group.position))
-    this.onLand?.(o.from, -1)
+    const mesh = this.lift(caster, o.card)
     this.sound.play('card_throw', { pan: pan(caster.group.position.x) })
     await stage.cards.fly(mesh, caster.group.position.clone().add(V(caster.facing * 0.7, 2.1, 0.9)), 0.24, { scale: 1, rotation: new THREE.Euler(0, 0, 0) })
     await stage.clock.wait(0.3)
@@ -814,10 +881,197 @@ export class Performer {
     await stage.cards.fly(mesh, to, o.from === o.to ? 0.16 : 0.3, { bend: V(0, 0.6, 0.6), scale: 0.8, ease: inQuad })
     stage.shards.burst({ at: to, count: 32, speed: 3, size: 0.15, life: 0.8, gravity: 2.4, element: o.card.element })
     void stage.cards.shatter(mesh, 0.18)
-    o.apply()
+    this.don(target, o.effect)
     await stage.clock.wait(0.35)
     caster.setPose('idle')
     this.focus([], 0)
+  }
+
+  /** 效果刚落到身上的样子。随后的差值会用 sync 再对齐一次，重复调用无害。 */
+  private don(hero: Hero, effect: string) {
+    const { regalia } = hero, at = pan(hero.group.position.x), seal = sealElement(effect)
+    if (effect === 'Shield') { this.sound.play('shield_place', { pan: at }); void regalia.raiseWard() }
+    else if (effect === 'Poison') { this.sound.play('poison', { pan: at }); regalia.setPoison(1) }
+    else if (effect === 'Weak') { this.sound.play('poison', { pan: at, rate: 0.8 }); regalia.setWeak(true); hero.flash('#8f7aa6', 0.6, 0.5) }
+    else if (seal) { this.sound.play('seal_place', { pan: at }); void regalia.bindChain(seal) }
+    else if (effect === 'FiveElementsBind') { this.sound.play('seal_place', { pan: at }); void regalia.bindChain('Light') }
+    else { this.sound.play('token_up', { pan: at }); hero.flash('#ffe2a0', 0.5, 0.4) }
+  }
+
+  /** 已经挂在身上的效果发作。 */
+  async trigger(o: { player: string; effect: string }) {
+    const hero = this.hero(o.player)
+    if (!hero) return
+    const { stage } = this, at = pan(hero.group.position.x), seal = sealElement(o.effect) ?? (o.effect === 'FiveElementsBind' ? 'Light' : undefined)
+    if (!this.exchange && !stage.orb.active) void this.shoot(casterShot(hero), 0.34)
+    if (seal) {
+      this.sound.play('seal_trigger', { pan: at })
+      this.jolt(0.5)
+      await hero.regalia.burstChain(seal)
+      hero.setPose('hurt', { smear: 0.2 })
+      stage.fx.impact({ at: hero.anchor('chest').add(V(0, 0, 0.35)), element: seal, power: 1.4 })
+    } else if (o.effect === 'Poison') {
+      this.sound.play('poison', { pan: at })
+      hero.setMood('strain')
+      stage.shards.burst({ at: hero.group.position.clone().add(V(0, 0.3, 0.3)), count: 34, dir: V(0, 1, 0), spread: 0.4, speed: 2.8, size: 0.16, life: 1.1, gravity: 0.4, shape: 'void', colors: ['#b8f060', '#4aa020', '#7a2a9a'], box: [1.2, 0.3, 0.5] })
+      hero.flash('#7ad040', 0.6, 0.45)
+    } else if (o.effect === 'Weak') {
+      hero.setMood('strain')
+      stage.shards.burst({ at: hero.anchor('head').add(V(0, 0.5, 0.2)), count: 26, dir: V(0, -1, 0), spread: 0.6, speed: 1.4, size: 0.16, life: 1.6, gravity: 1, shape: 'leaf', glow: 0.1, colors: ['#a58bb8', '#6f5f86', '#cbb7c9'], box: [1.1, 0.3, 0.4] })
+    } else {
+      this.sound.play('seal_trigger', { pan: at, gain: 0.7 })
+      hero.flash('#ffe2a0', 0.6, 0.4)
+    }
+    await stage.clock.wait(0.42)
+  }
+
+  /** 能量变化：化进身体，或从身上碎出去付掉。 */
+  async energy(o: { player: string; kind: StoneKind; change: number }) {
+    const hero = this.hero(o.player)
+    if (!hero || !o.change) return
+    const { stage } = this, colours = o.kind === 'gem' ? ['#ffb0bc', '#ff2f50'] : ['#c8f0ff', '#2fa8ff']
+    const heart = hero.anchor('chest').add(V(0, 0, 0.4))
+    for (let i = 0; i < Math.min(3, Math.abs(o.change)); i++) {
+      if (o.change > 0) { await this.flight(o.kind, heart.clone().add(V((i - 1) * 0.4, 2.2, 0.2)), heart, 0.34, 0.1); hero.flash(colours[1]!, 0.4, 0.25) }
+      else {
+        this.sound.play(o.kind === 'gem' ? 'gem_pop' : 'crystal_pop', { pan: pan(heart.x), rate: 1.1 })
+        const over = hero.anchor('top').add(V((i - (Math.abs(o.change) - 1) / 2) * 0.5, 0.45, 0.4))
+        await this.flight(o.kind, heart, over, 0.24, 0.2)
+        stage.shards.burst({ at: over, count: 24, speed: 3.4, size: 0.13, life: 0.7, gravity: 3, shape: 'glass', colors: colours })
+      }
+    }
+  }
+
+  /** 指示物、盖牌的增减：身侧蹦出一粒光。 */
+  async mark(o: { player: string; label: string; change: number }) {
+    const hero = this.hero(o.player)
+    if (!hero) return
+    const up = o.change > 0
+    this.sound.play(up ? 'token_up' : 'token_down', { pan: pan(hero.group.position.x) })
+    this.stage.shards.burst({ at: hero.anchor('chest').add(V(-hero.facing * 0.5, 0.2, 0.4)), count: 10, dir: V(0, up ? 1 : -1, 0), spread: 0.6, speed: 1.8, size: 0.1, life: 0.7, gravity: 0, shape: 'ray', colors: up ? ['#fff0b8', '#ffd060'] : ['#8a94b8', '#5a6284'] })
+    void this.letters.show({ at: hero.anchor('head').add(V(-hero.facing * 0.7, 0.2, 0.4)), text: `${o.label} ${up ? '+' : '−'}${Math.abs(o.change)}`, colors: up ? ['#fff2cc', '#ffcf6a'] : ['#c4ccea', '#8a94b8'], size: 0.19, hold: 0.7 })
+    await this.stage.clock.wait(0.1)
+  }
+
+  async note(o: { player: string; text: string }) {
+    const hero = this.hero(o.player)
+    if (!hero) return
+    this.sound.play('extra_action', { pan: pan(hero.group.position.x) })
+    void this.letters.show({ at: hero.anchor('top').add(V(0, 0.42, 0.4)), text: o.text, colors: ['#fff6dc', '#ffcf6a'], size: 0.24, hold: 1 })
+    hero.flash('#ffe2a0', 0.45, 0.35)
+    await this.stage.clock.wait(0.22)
+  }
+
+  /** 开局：牌库转起来，每人发到自己的牌圈里。 */
+  async deal(o: { hands: { playerId: string; count: number }[] }) {
+    this.sound.play('deck_shuffle')
+    this.stage.deck.nudge(1.4)
+    await this.stage.clock.wait(0.3)
+    await Promise.all(o.hands.map((h, i) => this.stage.clock.wait(i * 0.07).then(() => this.draw({ to: h.playerId, count: h.count }))))
+  }
+
+  /** 三十支烛从远到近逐支点亮，星盘醒来。 */
+  async overture() {
+    const { stage } = this
+    stage.candles.sync('left', 0)
+    stage.candles.sync('right', 0)
+    this.focusTarget = { dim: 0.85, drama: 0.6 }
+    stage.ambience.uniforms.uDim.value = 0.85
+    stage.camera.cut({ pos: [0, 1.4, 15.5], look: [0, 2.4, 0], fov: 36 })
+    void this.shoot(WIDE_SHOT, 2.6)
+    this.sound.play('match_start')
+    for (let i = 0; i < 15; i++) {
+      for (const side of ['left', 'right'] as const) stage.candles.relight(stage.clock, side)
+      this.focusTarget.dim = 0.85 * (1 - (i + 1) / 15)
+      this.focusTarget.drama = 0.6 * (1 - (i + 1) / 15)
+      await stage.clock.wait(0.12)
+    }
+    await stage.clock.wait(0.4)
+  }
+
+  /** 终局。星杯胜：五扇窗齐亮；士气胜：最后一支烛熄灭，全黑一拍，胜方亮起。 */
+  async finale(o: { winner: Side; reason: 'cups' | 'morale' }) {
+    const { stage } = this, loser: Side = o.winner === 'left' ? 'right' : 'left'
+    await this.rest(0.4)
+    const blackout = stage.pipeline.final.uniforms.uBlackout!
+    if (o.reason === 'morale') {
+      this.sound.duck(-30, 1.2)
+      stage.candles.sync(loser, 0)
+      await stage.clock.tween(0.5, t => { blackout.value = t })
+      await stage.clock.wait(0.6)
+      void stage.clock.tween(1, t => { blackout.value = 1 - t }, outQuad)
+    }
+    this.sound.play(o.winner === 'left' ? 'victory' : 'defeat')
+    for (const hero of stage.heroes.values()) {
+      if (hero.side === o.winner) { hero.setPose('cast', { smear: 0.1 }); hero.setMood('ready') }
+      else { hero.setMood('strain'); hero.setPose('hurt', { smear: 0.05 }); this.silhouettes.set([...stage.heroes].find(([, h]) => h === hero)![0], 0.72) }
+    }
+    void this.shoot({ pos: [sign(o.winner) * 1.6, 1.3, 11.6], look: [sign(o.winner) * 2.6, 2.7, 0], fov: 38 }, 2.2)
+    void stage.windows.surgeAll(stage.clock, o.winner, 1, 1.6)
+    for (let i = 0; i < 5; i++) {
+      stage.shards.burst({ at: stage.windows.center(o.winner, i), count: 34, dir: V(-sign(o.winner), 0.2, 0.8), spread: 0.9, speed: 3, size: 0.2, life: 2.8, gravity: 0.5, drag: 0.6, shape: 'glass', colors: [`#${stage.campColor(o.winner).getHexString()}`, '#ffffff', '#ffe0a0'], box: [0.6, 4, 1.2] })
+      await stage.clock.wait(0.22)
+    }
+    await stage.clock.wait(1.4)
+  }
+
+  // ── 对齐局面 ───────────────────────────
+
+  private links = new Map<string, { a: string; b: string; band: ReturnType<SanctumStage['fx']['link']> }>()
+
+  /** 让台上每样东西与局面一致。一致的不动，所以每条事件之后都可以调用。 */
+  sync(table: TableState) {
+    const { stage } = this, wanted = new Set(Object.keys(table.seats))
+    for (const id of [...stage.heroes.keys()]) if (!wanted.has(id)) stage.removeHero(id)
+    for (const seat of Object.values(table.seats)) {
+      let hero = stage.heroes.get(seat.id)
+      if (hero && hero.side !== seat.side) { stage.removeHero(seat.id); hero = undefined }
+      hero ??= stage.addHero(seat.id, seat.side, seat.slot)
+      if (hero.roleId !== seat.role || hero.form !== seat.form) void hero.load(seat.role, seat.form)
+      const { regalia } = hero
+      if (regalia.halo.count !== seat.hand || regalia.halo.limit !== seat.handLimit) {
+        if (regalia.halo.count === seat.hand) regalia.halo.setLimit(seat.handLimit)
+        else regalia.halo.sync(seat.hand, seat.handLimit)
+      }
+      if (regalia.feathersHeld !== seat.heal) regalia.syncFeathers(seat.heal)
+      const shield = stacks(seat, 'Shield') > 0
+      if (shield && !regalia.warded) void regalia.raiseWard(false)
+      // 圣盾正要去挡这一击时先别撤，由 ward 把它打碎。
+      else if (!shield && regalia.warded && this.exchange?.defender !== seat.id && !stage.orb.active) void regalia.breakWard()
+      regalia.setPoison(stacks(seat, 'Poison'))
+      regalia.setWeak(stacks(seat, 'Weak') > 0)
+      const seals = seat.field.filter(f => f.mode === 'Effect').flatMap(f => sealElement(f.effect) ?? (f.effect === 'FiveElementsBind' ? 'Light' : []))
+      for (const element of seals) if (!regalia.chained(element)) void regalia.bindChain(element, false)
+      for (const element of regalia.chainElements) if (!seals.includes(element)) regalia.loosenChain(element)
+      const veil = seat.form === 'assassin_stealth_form' ? 0.92 : 0
+      if (Math.abs((hero.uniforms.uVeil!.value as number) - veil) > 0.02 && !stage.clock.activeTracks) hero.uniforms.uVeil!.value = veil
+    }
+    const sides = new Map(Object.values(table.seats).map(s => [s.side, s.camp]))
+    for (const [side, camp] of sides) {
+      const state = table.camps[camp]
+      if (stage.candles.value(side) !== state.morale) stage.candles.sync(side, state.morale)
+      stage.stones.sync(side, state.gem, state.crystal)
+      stage.windows.sync(side, state.cups, state.makers.map(id => (id ? table.seats[id]?.role : undefined)))
+    }
+    stage.deck.setCount(table.deck)
+    this.syncLinks(table)
+  }
+
+  private syncLinks(table: TableState) {
+    const wanted = new Map<string, [string, string, string, string]>()
+    for (const seat of Object.values(table.seats)) for (const f of seat.field) {
+      if (f.mode !== 'Effect' || !f.source_id || f.source_id === seat.id || !table.seats[f.source_id]) continue
+      if (f.effect === 'SoulLink') wanted.set(`soul|${[seat.id, f.source_id].sort().join('|')}`, [f.source_id, seat.id, '#fff0c0', '#4f9fff'])
+      if (f.effect === 'BloodSharedLife') wanted.set(`blood|${[seat.id, f.source_id].sort().join('|')}`, [f.source_id, seat.id, '#ffd0d0', '#e02848'])
+    }
+    for (const [key, link] of this.links) if (!wanted.has(key)) { this.links.delete(key); void link.band.fade(0.4) }
+    for (const [key, [a, b, core, main]] of wanted) {
+      if (this.links.has(key)) continue
+      const band = this.stage.fx.link(core, main, 0.26)
+      this.links.set(key, { a, b, band })
+      this.sound.play('chain_link', { gain: 0.6 })
+      void band.reveal(0.5)
+    }
   }
 
   dispose() {

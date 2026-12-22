@@ -221,6 +221,7 @@ export class Windows {
   sync(side: Side, count: number, makers: (string | undefined)[] = []) {
     this.camps[side].forEach((w, i) => {
       const lit = i < count
+      if (w.lit === lit && (!lit || !makers[i] || makers[i] === w.maker)) return
       w.lit = lit
       w.lamp = lit ? 1 : 0
       w.fill = lit ? 1 : 0
