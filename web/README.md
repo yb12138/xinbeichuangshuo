@@ -46,6 +46,17 @@ npm run dev:battle -- --roles assassin,angel,blade_master,sealer,saintess,elemen
 npm run dev:battle -- --no-open --json
 ```
 
+## Recorded Matches
+
+`scripts/record_match.mjs` (repository root, Node 22) plays one whole 3v3 match on a test-mode backend and writes every server message one seat receives as JSON lines, `{"t": msSinceStart, "msg": {"Cmd": ..., "Data": ...}}`. Nobody has to play: bots fill five seats and the decision timer answers for the recorded one.
+
+```bash
+STARCUP_TEST_MODE=1 go run ./cmd/server
+node scripts/record_match.mjs --roles berserker,saintess,blade_master,sealer,magical_girl,assassin --out match.jsonl.gz
+```
+
+Any six different role ids work; the first three are Blue, the last three Red, and the first one is the recorded seat. A match takes roughly 10 to 25 minutes because bots keep their normal pace. The constant 72 KB `characters` table is kept only in the first message that carries it (`--full` keeps every copy). `--help` lists all options.
+
 ## Automated Checks
 
 ```bash
