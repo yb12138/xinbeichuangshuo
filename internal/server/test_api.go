@@ -7,9 +7,14 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"starcup-engine/internal/model"
 )
+
+func testModeEnabled() bool {
+	return os.Getenv("STARCUP_TEST_MODE") == "1"
+}
 
 // TestScenarioRequest is the request body for POST /api/test/setup-scenario.
 type TestScenarioRequest struct {
@@ -31,6 +36,9 @@ type TestSetup struct {
 	FirstTurnPlayer string      `json:"first_turn_player"`
 	BotsPaused      bool        `json:"bots_paused"`
 	Cheats          []TestCheat `json:"cheats"`
+	// DecisionMs limits every human decision, 0 = unlimited. A small value lets
+	// the bot logic play for a passive human client (automated recordings).
+	DecisionMs int `json:"decision_ms"`
 }
 
 // TestCheat is a single cheat command.
@@ -51,7 +59,7 @@ type TestScenarioResponse struct {
 // HandleTestSetupScenario creates a room with pre-configured players and state for E2E testing.
 // Only available when STARCUP_TEST_MODE=1.
 func (s *Server) HandleTestSetupScenario(w http.ResponseWriter, r *http.Request) {
-	if os.Getenv("STARCUP_TEST_MODE") != "1" {
+	if !testModeEnabled() {
 		http.Error(w, "Not Found", http.StatusNotFound)
 		return
 	}
@@ -63,6 +71,10 @@ func (s *Server) HandleTestSetupScenario(w http.ResponseWriter, r *http.Request)
 	var req TestScenarioRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req.Setup.DecisionMs < 0 {
+		http.Error(w, "decision_ms must not be negative", http.StatusBadRequest)
 		return
 	}
 	humanPlayers := normalizeTestHumanPlayers(req)
@@ -168,6 +180,11 @@ func (s *Server) HandleTestSetupScenario(w http.ResponseWriter, r *http.Request)
 		}
 		room.Engine.Drive()
 	}
+	// The clock starts here, so that a short limit cannot expire halfway through the setup.
+	room.mu.Lock()
+	room.decisionLimit = time.Duration(req.Setup.DecisionMs) * time.Millisecond
+	room.trackDecisionLocked(room.activePrompt)
+	room.mu.Unlock()
 	room.engineMu.Unlock()
 
 	log.Printf("[TestAPI] Scenario setup complete: room=%s humans=%v bots=%v", room.Code, humanPIDs, botPIDs)

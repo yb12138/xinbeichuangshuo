@@ -913,7 +913,8 @@ type WsMessage struct {
 {
   "interrupt_type": "WaitDiscard",  // 挂起类型：要求弃牌
   "target_user_id": "user_123",     // 要求谁操作（非该玩家的前端仅显示等待提示）
-  "timeout": 30,                    // 倒计时 (秒)
+  "timeout": 20,                    // 本次决策的总时限 (秒)；0 = 不限时
+  "remaining_ms": 18250,            // 发送这一刻还剩多少毫秒；仅限时时出现，等待方收到同样的两个字段
   "msg": "发动技能需要弃2张同系牌，请选择：",
   
   // 核心：指示前端 UI 如何限制玩家的点选

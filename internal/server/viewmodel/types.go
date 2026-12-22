@@ -66,6 +66,8 @@ type RoomEvent struct {
 	CharRole       string          `json:"char_role,omitempty"`
 	ReconnectToken string          `json:"reconnect_token,omitempty"` // 断线重连令牌（仅发送给本人）
 	Emote          EmoteID         `json:"emote,omitempty"`           // 仅 emote 事件：player_id 发出的表情，不留存、不回放
+	// DecisionSeconds 每次决策的时限（秒），0 = 不限时。player_list 总是携带，其他事件不带。
+	DecisionSeconds *int `json:"decision_seconds,omitempty"`
 }
 
 // PlayerInfo represents basic player information for room events.

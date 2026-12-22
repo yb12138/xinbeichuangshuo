@@ -71,6 +71,8 @@ type RoomActionRequest struct {
 	TargetID string            `json:"target_id,omitempty"`
 	BotName  string            `json:"bot_name,omitempty"`
 	Emote    viewmodel.EmoteID `json:"emote,omitempty"`
+	// DecisionSeconds belongs to set_timer: 0 means unlimited, a missing value is rejected.
+	DecisionSeconds *int `json:"decision_seconds,omitempty"`
 }
 
 type RoomActionType string
@@ -88,6 +90,7 @@ const (
 	RoomActionTutorial         RoomActionType = "tutorial"
 	RoomActionReady            RoomActionType = "ready"
 	RoomActionEmote            RoomActionType = "emote"
+	RoomActionSetTimer         RoomActionType = "set_timer"
 )
 
 // TutorialView contains only learner-visible instructions and cards already in their hand.
@@ -127,6 +130,10 @@ type SyncStatePayload struct {
 	Players               []viewmodel.PlayerView     `json:"players"`
 }
 
+// RequireActionPayload asks one player to decide. Everybody else gets it with Waiting set.
+//
+// Timeout is the total time for this decision in seconds, 0 when it is not timed.
+// RemainingMS is what was left of it when the message was sent, present only while timed.
 type RequireActionPayload struct {
 	// Public identity of the play awaiting a combat decision. Options and hand IDs stay private.
 	ResponseActionID string               `json:"response_action_id,omitempty"`
@@ -140,6 +147,7 @@ type RequireActionPayload struct {
 	InterruptType    string               `json:"interrupt_type"`
 	TargetUserID     string               `json:"target_user_id"`
 	Timeout          int                  `json:"timeout"`
+	RemainingMS      *int                 `json:"remaining_ms,omitempty"`
 	Msg              string               `json:"msg"`
 	ValidActions     []WSCommand          `json:"valid_actions,omitempty"`
 	RequireCount     int                  `json:"require_count,omitempty"`

@@ -90,6 +90,7 @@ func (r *Room) handleAskInputGameEvent(event model.GameEvent) scheduledBotPrompt
 	defer r.mu.Unlock()
 
 	prompt = r.identifyPrompt(prompt, event)
+	r.trackDecisionLocked(prompt)
 	r.botPromptEpoch++
 	scheduledBot := scheduledBotPrompt{epoch: r.botPromptEpoch}
 
@@ -131,6 +132,7 @@ func (r *Room) handleErrorGameEvent(event model.GameEvent) {
 
 func (r *Room) handleGameEndGameEvent(event model.GameEvent) {
 	r.activePrompt = nil
+	r.countdown.stop()
 	r.broadcastTimeline(timeline.Payload{Type: "game_end", Message: event.Message, GameResult: r.currentGameResult()})
 }
 

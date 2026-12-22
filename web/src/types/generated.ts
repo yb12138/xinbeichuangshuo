@@ -4,7 +4,7 @@
 export const WS_COMMANDS = ["ReadBattleTurn", "BattleTurn", "ActionResult", "SyncState", "RequireAction", "NotifyTimeline", "SubmitAction", "RoomAction", "RoomEvent", "ChatMessage", "ProtocolError"] as const
 export type WSCommand = typeof WS_COMMANDS[number]
 
-export const ROOM_ACTION_TYPES = ["dissolve_room", "add_bot", "remove_bot", "takeover_player", "change_camp", "change_role", "start", "quick_start", "tutorial_continue", "tutorial", "ready", "emote"] as const
+export const ROOM_ACTION_TYPES = ["dissolve_room", "add_bot", "remove_bot", "takeover_player", "change_camp", "change_role", "start", "quick_start", "tutorial_continue", "tutorial", "ready", "emote", "set_timer"] as const
 export type RoomActionType = typeof ROOM_ACTION_TYPES[number]
 
 export const PLAYER_ACTION_TYPES = ["Start", "Quit", "Pass", "Help", "Attack", "Magic", "Buy", "Synthesize", "Extract", "Skill", "CannotAct", "Confirm", "Cancel", "Select", "Respond", "Cheat"] as const
@@ -413,6 +413,7 @@ export interface RequireActionPayload {
   interrupt_type: string
   target_user_id: string
   timeout: number
+  remaining_ms?: number
   msg: string
   valid_actions?: WSCommand[]
   require_count?: number
@@ -455,6 +456,7 @@ export interface RoomActionRequest {
   target_id?: string
   bot_name?: string
   emote?: EmoteID
+  decision_seconds?: number
 }
 
 export interface RoomEvent {
@@ -470,6 +472,7 @@ export interface RoomEvent {
   char_role?: string
   reconnect_token?: string
   emote?: EmoteID
+  decision_seconds?: number
 }
 
 export interface SettlementResult {

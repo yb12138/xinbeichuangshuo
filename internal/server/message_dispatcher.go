@@ -90,17 +90,20 @@ func (r *Room) handleAction(client *Client, payload json.RawMessage) {
 		return
 	}
 
-	var result ActionResultPayload
-	_ = r.executeViaActor(func() error { result = r.processClientAction(client.PlayerID, req); return nil })
-	if !result.Accepted {
-		if result.Code == protocolErrorCodeUnknownActionType {
-			r.sendProtocolErrorToClient(client, result.Code, result.Message, CmdSubmitAction, nil)
-		} else {
-			r.sendNotifyTimelineToClient(client, timeline.Payload{Type: "error", Message: result.Message})
+	// The reply reads match state, so it is sent before the actor moves on: a rejected late
+	// answer must not race with the decision timer or a bot already playing the next step.
+	_ = r.executeViaActor(func() error {
+		result := r.processClientAction(client.PlayerID, req)
+		if !result.Accepted {
+			if result.Code == protocolErrorCodeUnknownActionType {
+				r.sendProtocolErrorToClient(client, result.Code, result.Message, CmdSubmitAction, nil)
+			} else {
+				r.sendNotifyTimelineToClient(client, timeline.Payload{Type: "error", Message: result.Message})
+			}
 		}
-	}
-	r.sendToClient(client, CmdActionResult, result)
-
+		r.sendToClient(client, CmdActionResult, result)
+		return nil
+	})
 }
 
 func (r *Room) submitAction(action model.PlayerAction) error {
