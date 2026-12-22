@@ -95,6 +95,21 @@ export const useConductorStore = defineStore('conductor', () => {
     hand.value = [...(snapshot.players[me()]?.hand ?? [])]
   }
 
+  /** 座次只改站位，不改手牌和士气，所以演出进行中也可以重排。 */
+  function reseat() {
+    if (!Object.keys(table.seats).length || !order().length) return
+    const places = seating(snapshot.players, order(), me())
+    let moved = false
+    for (const seat of Object.values(table.seats)) {
+      const place = places[seat.id]
+      if (!place || (seat.side === place.side && seat.slot === place.slot)) continue
+      seat.side = place.side
+      seat.slot = place.slot
+      moved = true
+    }
+    if (moved && stagehand && !isPlaying.value && !queue.length && !director?.standing) stagehand.sync(table)
+  }
+
   // ── 队列 ───────────────────────────────
 
   function enqueue(...steps: AtomicStep[]) {
@@ -181,8 +196,8 @@ export const useConductorStore = defineStore('conductor', () => {
     queueMicrotask(() => { if (!stale && !isPlaying.value && !queue.length && !director?.standing) align() })
   }, { flush: 'sync' })
 
-  // 座次名单晚于第一份快照到达时，重新排位。
-  watch(() => order().join(), () => { if (!stale && !isPlaying.value && !queue.length && !director?.standing) align() }, { flush: 'sync' })
+  // 座次名单晚于第一份快照到达时，只重排站位。整表对齐会把还没演到的数值提前写上台面。
+  watch(() => order().join(), () => { reseat() }, { flush: 'sync' })
 
   // ── 对峙与应对 ─────────────────────────
 

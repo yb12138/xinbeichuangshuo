@@ -6,7 +6,7 @@ import type { CardMesh } from '../fx/cards'
 import { Letters } from '../fx/letters'
 import { MissileOrb } from '../fx/orb'
 import { heroStage } from '../heroes'
-import { WINDOWS_PER_CAMP, altarPoint, sign, type Side } from '../scene/layout'
+import { WINDOWS_PER_CAMP, altarPoint, seatPosition, sign, type Side } from '../scene/layout'
 import { stoneGeometry, stoneMaterial, type StoneKind } from '../scene/stones'
 import type { SanctumStage } from '../stage'
 import type { SkillMotion } from '../../constants/skillAnimationMap'
@@ -1025,7 +1025,10 @@ export class Performer implements Stagehand {
     for (const id of [...stage.heroes.keys()]) if (!wanted.has(id)) stage.removeHero(id)
     for (const seat of Object.values(table.seats)) {
       let hero = stage.heroes.get(seat.id)
-      if (hero && hero.side !== seat.side) { stage.removeHero(seat.id); hero = undefined }
+      if (hero && (hero.side !== seat.side || hero.home.distanceToSquared(seatPosition(seat.side, seat.slot)) > 1e-6)) {
+        stage.removeHero(seat.id)
+        hero = undefined
+      }
       hero ??= stage.addHero(seat.id, seat.side, seat.slot)
       if (hero.roleId !== seat.role || hero.form !== seat.form) void hero.load(seat.role, seat.form)
       const { regalia } = hero

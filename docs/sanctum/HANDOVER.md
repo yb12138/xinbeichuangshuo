@@ -49,14 +49,9 @@
 cd web && npx vitest run src/stage/director
 ```
 
-2026-12-22 这次保存前的结果：4 场里 2 场通过（match-2、match-3），2 场失败（match-1、match-4）。
+2026-12-22 修好站位之后，四场回放都通过。
 
-失败都发生在开局不久的站位比较，手牌、治疗、星石这些数值当时是对的：
-
-- match-1，`t=297`：左队 `p2`/`p3` 的 slot 对调，右队 `p4`/`p5` 的 slot 对调。
-- match-4，`t=1514`：右队 `p4`/`p5` 的 slot 对调。
-
-站位规则在 `web/src/stage/director/table.ts` 的 `seating`：我方在左，我站最前，其余人按行动顺序往后排。测试用 `session.roomPlayers` 的顺序算期望站位，导演用同一份名单。失败说明某一侧的先后和房间名单不一致，先查座次名单到达的时机，以及 `conductor.store.ts` 里按名单重新排位的那段。
+先前失败是因为第一份快照早于房间名单。当时按玩家编号排序入座，名单到了以后又因为正在演出而没有重排。现在名单到达时只改站位，不把快照里的数值提前写上台面。站位规则仍在 `web/src/stage/director/table.ts` 的 `seating`：我方在左，我站最前，其余人按行动顺序往后排。
 
 `vue-tsc --noEmit -p tsconfig.app.json` 在保存前通过。
 
