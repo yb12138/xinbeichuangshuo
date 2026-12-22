@@ -1,6 +1,7 @@
 package magic_lancer_test
 
 import (
+	"slices"
 	"starcup-engine/internal/engine"
 	"starcup-engine/internal/testutils"
 	"strings"
@@ -722,6 +723,39 @@ func TestMagicLancerDarkRelease_BonusConsumedAtFirstAttackDeclareHit(t *testing.
 		t.Fatalf("expected first attack damage 2+1=3, p2 hand=%d", got)
 	}
 	requireResolvedAttackBonus(t, obs, "ml_dark_release", "p2")
+}
+
+// 暗之解放与充盈同时作用于一次攻击：两条伤害修正按生效顺序首尾相接（2→3→5），最后一条等于实际伤害。
+func TestMagicLancerAttackModifiers_ReportRunningDamage(t *testing.T) {
+	obs := &testutils.CaptureObserver{}
+	game, p1, p2 := newDarkReleaseAttackGame(t, obs)
+	p2.Hand = nil
+	game.ApplyNextAttackDamageRule(p1.ID, "ml_fullness_next_attack_bonus", "ml_fullness", 2, model.RuleLifeUntilTurnEnd)
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p1", Type: model.CmdAttack, TargetID: "p2", CardID: testutils.PlayableCardID(t, game, "p1", 0)})
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p2", Type: model.CmdRespond, ExtraArgs: []string{"take"}})
+
+	type step struct {
+		skill, summary string
+		before, after  int
+	}
+	var got []step
+	for _, ev := range obs.Events {
+		m := ev.TimelineMarker
+		if m == nil || m.NarrativeKind != "damage_modified" {
+			continue
+		}
+		if m.DamageBefore == nil || m.DamageAfter == nil {
+			t.Fatalf("damage marker lacks numbers: %+v", m)
+		}
+		got = append(got, step{m.SkillID, m.Summary, *m.DamageBefore, *m.DamageAfter})
+	}
+	want := []step{{"ml_dark_release", "伤害 +1", 2, 3}, {"ml_fullness", "伤害 +2", 3, 5}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("expected running damage %+v, got %+v", want, got)
+	}
+	if len(p2.Hand) != 5 {
+		t.Fatalf("expected 5 damage dealt, p2 hand=%d", len(p2.Hand))
+	}
 }
 
 // 魔枪-3：第一次主动攻击未命中（被圣光防御），+1 也随之作废，不留给之后的攻击。

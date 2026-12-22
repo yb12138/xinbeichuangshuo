@@ -175,4 +175,46 @@ func TestCauseAttribution_PoisonPowderEmitsDamageModified(t *testing.T) {
 	if marker.Cause == nil || marker.Cause.SkillID != "bt_poison_powder" || marker.TimelineMarker.Summary != "伤害 +1" {
 		t.Fatalf("expected 伤害 +1 under bt_poison_powder, got cause=%+v marker=%+v", marker.Cause, marker.TimelineMarker)
 	}
+	requireDamageNumbers(t, marker.TimelineMarker, 1, 2)
+}
+
+// 朝圣把 1 点伤害减到 0：标记要明确写出 0（完全抵消），而不是缺省。
+func TestCauseAttribution_PreventedDamageCarriesExplicitZero(t *testing.T) {
+	obs := &testutils.CaptureObserver{}
+	game := engine.NewGameEngine(obs)
+	_ = game.AddPlayer("p1", "Butterfly", "butterfly_dancer", model.RedCamp)
+	_ = game.AddPlayer("p2", "Enemy", "berserker", model.BlueCamp)
+	game.State.Deck = rules.InitDeck()
+	game.State.CombatStage = model.CombatStageCalcDamage
+	game.State.ReturnTurnStage = model.TurnStageExtraAction
+	p1 := game.State.Players["p1"]
+	p1.Field = append(p1.Field, &model.FieldCard{
+		Card: model.Card{ID: "c1", Name: "茧", Type: model.CardTypeAttack, Element: model.ElementWater}, OwnerID: "p1", SourceID: "p1",
+		Mode: model.FieldCover, Effect: model.EffectButterflyCocoon,
+	})
+	game.AddPendingDamage(model.PendingDamage{SourceID: "p2", TargetID: "p1", Damage: 1, DamageType: model.AttackDamage})
+	game.Drive()
+	testutils.RequireChoicePrompt(t, game, "p1", "bt_pilgrimage_pick")
+	testutils.MustHandleAction(t, game, model.PlayerAction{PlayerID: "p1", Type: model.CmdSelect, Selections: []int{1}})
+
+	var markers []*model.TimelineMarkerPayload
+	for _, ev := range obs.Events {
+		if m := ev.TimelineMarker; m != nil && (m.NarrativeKind == "damage_modified" || m.NarrativeKind == "damage_prevented") {
+			markers = append(markers, m)
+		}
+	}
+	if len(markers) != 1 || markers[0].NarrativeKind != "damage_prevented" || markers[0].Summary != "伤害抵消" {
+		t.Fatalf("expected a single damage_prevented marker, got %+v", markers)
+	}
+	requireDamageNumbers(t, markers[0], 1, 0)
+}
+
+func requireDamageNumbers(t *testing.T, marker *model.TimelineMarkerPayload, before, after int) {
+	t.Helper()
+	if marker.DamageBefore == nil || marker.DamageAfter == nil {
+		t.Fatalf("damage marker lacks numbers: %+v", marker)
+	}
+	if *marker.DamageBefore != before || *marker.DamageAfter != after {
+		t.Fatalf("expected damage %d -> %d, got %d -> %d", before, after, *marker.DamageBefore, *marker.DamageAfter)
+	}
 }

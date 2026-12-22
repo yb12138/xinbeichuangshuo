@@ -62,6 +62,10 @@ type Room struct {
 	eventTrace *model.NarrativeTracePayload
 	// BotsPaused E2E 测试模式：暂停 bot 自动行动
 	BotsPaused bool
+	// decisionLimit 真人每次决策的时限，0 = 不限时。由 mu 保护，开局后不再变化。
+	decisionLimit time.Duration
+	// countdown 当前提示的倒计时（见 decision_timer.go），自带锁。
+	countdown decisionCountdown
 	// actorLoopStarted 标记房间 Run 循环已启动，可用于将 gameplay 输入统一串行化到 inbox。
 	actorLoopStarted actorLoopFlag
 }

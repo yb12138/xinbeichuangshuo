@@ -32,7 +32,7 @@ func (r *Room) handleRoomAction(client *Client, payload json.RawMessage) {
 		r.engineMu.Unlock()
 		return
 	}
-	if r.tutorial != nil && roomAction.Action != RoomActionReady && roomAction.Action != RoomActionStart && roomAction.Action != RoomActionDissolveRoom {
+	if r.tutorial != nil && roomAction.Action != RoomActionReady && roomAction.Action != RoomActionStart && roomAction.Action != RoomActionDissolveRoom && roomAction.Action != RoomActionEmote {
 		r.sendRoomErrorToClient(client, "教学房已安排好双方角色")
 		return
 	}
@@ -69,6 +69,10 @@ func (r *Room) handleRoomAction(client *Client, payload json.RawMessage) {
 		if err != nil {
 			r.sendRoomErrorToClient(client, err.Error())
 		}
+	case RoomActionEmote:
+		r.handleEmoteRoomAction(client, roomAction.Emote)
+	case RoomActionSetTimer:
+		r.handleSetTimerRoomAction(client, roomAction.DecisionSeconds)
 	case RoomActionReady, RoomActionStart: // Old clients' start button can only ready its own seat.
 		if err := r.readyForGame(client); err != nil {
 			r.sendRoomErrorToClient(client, err.Error())
@@ -118,10 +122,12 @@ func (r *Room) handleDissolveRoomAction(client *Client) {
 	r.SeatOrder = nil
 	r.Started = false
 	r.HostID = ""
+	r.decisionLimit = 0
 	r.botPromptCache = make(map[string]*model.Prompt)
 	r.botPromptEpoch++
 	r.botIntel = bot.NewMemory()
 	r.publicTimelineSnapshot = nil
+	r.countdown.stop()
 	r.mu.Unlock()
 
 	r.engineMu.Lock()
@@ -273,6 +279,11 @@ func (r *Room) handleTakeoverPlayerRoomAction(client *Client, roomAction RoomAct
 		Message:    fmt.Sprintf("房主已将 %s 切换为机器人托管", target.Name),
 	})
 	r.broadcastPlayerList()
+	if prompt := r.activePrompt; prompt != nil && prompt.PlayerID == targetID && r.decisionLimit > 0 {
+		// 机器人不计时：停表，并让其他人的等待提示去掉倒计时。
+		r.trackDecisionLocked(prompt)
+		r.resendPromptLocked(prompt)
+	}
 	r.mu.Unlock()
 
 	if takeoverBotID != "" {

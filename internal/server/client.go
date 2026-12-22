@@ -40,6 +40,9 @@ type Client struct {
 	// 机器人席位固定视为在线参与对局，不使用该标记。
 	Disconnected bool
 
+	// lastEmoteAt limits how often this seat can send emotes. Guarded by Room.mu.
+	lastEmoteAt time.Time
+
 	// Reconnect support
 	ReconnectToken    string
 	ReconnectPlayerID string

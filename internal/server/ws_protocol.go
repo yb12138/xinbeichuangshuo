@@ -29,6 +29,8 @@ const (
 	RoomActionTutorial       = protocol.RoomActionTutorial
 	RoomActionQuickStart     = protocol.RoomActionQuickStart
 	RoomActionReady          = protocol.RoomActionReady
+	RoomActionEmote          = protocol.RoomActionEmote
+	RoomActionSetTimer       = protocol.RoomActionSetTimer
 )
 
 type WSCommand = protocol.WSCommand

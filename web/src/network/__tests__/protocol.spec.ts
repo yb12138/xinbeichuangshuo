@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PLAYER_ACTION_TYPES, ROOM_ACTION_TYPES, WS_COMMANDS } from '../../types/generated'
+import { EMOTE_IDS, PLAYER_ACTION_TYPES, ROOM_ACTION_TYPES, WS_COMMANDS } from '../../types/generated'
 import { normalizeWsMessage } from '../protocol'
 
 describe('protocol boundary helpers', () => {
@@ -18,7 +18,10 @@ describe('protocol boundary helpers', () => {
       'tutorial_continue',
       'tutorial',
       'ready',
+      'emote',
+      'set_timer',
     ])
+    expect(EMOTE_IDS).toEqual(['greet', 'praise', 'taunt', 'think', 'sorry', 'thanks', 'hurry', 'cheer'])
     expect(PLAYER_ACTION_TYPES).toContain('Select')
     expect(PLAYER_ACTION_TYPES).toContain('Respond')
   })

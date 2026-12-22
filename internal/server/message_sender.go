@@ -70,6 +70,7 @@ func (r *Room) sendRequireActionToClient(client *Client, prompt *model.Prompt) {
 		payload.ResponseTargetID = play.TargetID
 		payload.ResponseKind = play.Kind
 	}
+	r.addCountdown(&payload)
 	r.sendToClient(client, CmdRequireAction, payload)
 }
 
