@@ -98,6 +98,7 @@ export class Director {
   private owed = new Map<string, number>()
   /** 已经算清、还没砸下来的伤害。heal 是金羽飞出去之后该剩下的片数。 */
   private incoming = new Map<string, { healed: number; red: number; heal?: number }>()
+  private healDrop = new Map<string, number>()
 
   constructor(table: TableState, hand: Stagehand, hooks: DirectorHooks) {
     this.table = table
@@ -160,7 +161,8 @@ export class Director {
         await this.hand.empower({ actor: skill.actorId, name: skill.skillName, skillId: skill.skillId, element: skill.element })
         break
       }
-      case 'value-chip': if (step.color === 'gain' || step.color === 'neutral') await this.hand.note({ player: step.playerId, text: step.text }); break
+      // 资源增减由星石、金羽本身表现；这里只留「额外行动」「跳过行动」这类看不见的变化。
+      case 'value-chip': if (step.text.includes('行动')) await this.hand.note({ player: step.playerId, text: step.text }); break
       case 'mark-previous': case 'clear-stage':
         this.drained()
         this.casts.clear()
@@ -291,6 +293,7 @@ export class Director {
     const player = match[2]!
     const extra = !!this.window && this.table.turnPlayer === player
     this.window = id
+    this.healDrop.clear()
     if (!this.seat(player)) return
     this.table.turnPlayer = player
     this.table.turn = Number(match[1])
@@ -305,7 +308,9 @@ export class Director {
     const total = s.damage_before_heal ?? s.final_damage ?? 0, healed = Math.min(s.heal_used ?? 0, total)
     const bonus = this.current && this.lastHit === s.target_id && s.damage_type === 'Attack' ? Math.max(0, total - this.current.base) : 0
     const final = s.final_damage ?? total - healed
-    this.incoming.set(seat.id, { healed, red: Math.min(bonus, final) })
+    // 治疗的差值有时先于结算到达：那时已经扣过，这里只补演金羽，不再扣第二遍。
+    this.incoming.set(seat.id, { healed, red: Math.min(bonus, final), heal: healed ? this.healDrop.get(seat.id) : undefined })
+    this.healDrop.delete(seat.id)
     // 金羽全接住时不会再摸牌，当场就演；否则等服务器真的发牌那一刻，牌才砸下来。
     if (final <= 0 && healed > 0) await this.impact(seat, 0)
   }
@@ -386,6 +391,11 @@ export class Director {
       if (seat && d.type === 'heal') {
         const gained = (d.after ?? 0) - seat.heal, due = this.incoming.get(seat.id)
         if (due?.healed && gained < 0) { due.heal = d.after ?? 0; continue }
+        if (gained < 0) {
+          this.healDrop.set(seat.id, d.after ?? 0)
+          // 结算就排在后面：先不动金羽，留给它们去接牌。
+          if (ahead.some(i => i.kind === 'event' && i.event?.settlement?.kind === 'damage' && i.event.settlement.target_id === seat.id && !!i.event.settlement.heal_used)) continue
+        }
         if (gained > 0) await this.hand.heal({ from: event.cause?.owner_id || actorOf(event), to: seat.id, count: gained })
       }
       if (seat && (d.type === 'player_gem' || d.type === 'player_crystal')) {

@@ -53,6 +53,8 @@ export const useConductorStore = defineStore('conductor', () => {
   /** 快照之后又来了新的差值：这时的快照是旧的，不能拿来对齐。 */
   let stale = false
   const verdicts = new Set<string>()
+  /** 演过出手的攻击。同一次攻击命中后还可能再问一次（例如用不用治疗），不能重演。 */
+  const struck = new Set<string>()
   const recorder = new MomentRecorder()
 
   const me = () => session.myPlayerId
@@ -132,6 +134,7 @@ export const useConductorStore = defineStore('conductor', () => {
       queued.value = queue.length
       try {
         recorder.see(item, table)
+        if (item.kind === 'step' && item.step.type === 'tabletop-play' && item.step.action.responseLink) struck.add(item.step.action.responseLink)
         await director.play(item, queue)
       } catch (error) {
         // 一拍演砸了不能让整局停住：记下来，数值由快照对齐。
@@ -178,6 +181,9 @@ export const useConductorStore = defineStore('conductor', () => {
     queueMicrotask(() => { if (!stale && !isPlaying.value && !queue.length && !director?.standing) align() })
   }, { flush: 'sync' })
 
+  // 座次名单晚于第一份快照到达时，重新排位。
+  watch(() => order().join(), () => { if (!stale && !isPlaying.value && !queue.length && !director?.standing) align() }, { flush: 'sync' })
+
   // ── 对峙与应对 ─────────────────────────
 
   function onStand(link: string) {
@@ -193,9 +199,11 @@ export const useConductorStore = defineStore('conductor', () => {
     if (!action) { responseRead.value = 'unbound'; return }
     if (director?.standing && director.standing === action.responseLink) { responseRead.value = 'ready'; return }
     if (!stagehand) { responseRead.value = 'ready'; return }
+    if (plays(current, action.responseLink)) { responseRead.value = 'reading'; return }
+    if (struck.has(action.responseLink ?? '')) { responseRead.value = 'ready'; return }
     responseRead.value = 'reading'
     // 重连时只有局面没有动画：补演一次出手，停在同一格。
-    if (!plays(current, action.responseLink) && !queue.some(item => plays(item, action.responseLink))) enqueue({ type: 'tabletop-play', action })
+    if (!queue.some(item => plays(item, action.responseLink))) enqueue({ type: 'tabletop-play', action })
   }
 
   function updateCombatResult(link: string, _verdict: CombatVerdict) {
@@ -234,6 +242,7 @@ export const useConductorStore = defineStore('conductor', () => {
     completed.clear()
     pending.clear()
     verdicts.clear()
+    struck.clear()
     responsePlay = undefined
     responseRead.value = 'unbound'
     winner.value = null
