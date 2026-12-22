@@ -284,6 +284,7 @@ func (r *Room) reconnectIntoSeatLocked(client *Client, existing *Client, success
 	client.Camp = existing.Camp
 	client.CharRole = existing.CharRole
 	client.Ready = existing.Ready
+	client.lastEmoteAt = existing.lastEmoteAt
 	client.IsBot = false
 	client.BotMode = ""
 	client.Disconnected = false

@@ -62,14 +62,15 @@ type ClientActionRequest struct {
 }
 
 type RoomActionRequest struct {
-	MatchID  string         `json:"match_id,omitempty"`
-	PromptID string         `json:"prompt_id,omitempty"`
-	Lesson   string         `json:"lesson,omitempty"`
-	Action   RoomActionType `json:"action"`
-	Camp     string         `json:"camp,omitempty"`
-	CharRole string         `json:"char_role,omitempty"`
-	TargetID string         `json:"target_id,omitempty"`
-	BotName  string         `json:"bot_name,omitempty"`
+	MatchID  string            `json:"match_id,omitempty"`
+	PromptID string            `json:"prompt_id,omitempty"`
+	Lesson   string            `json:"lesson,omitempty"`
+	Action   RoomActionType    `json:"action"`
+	Camp     string            `json:"camp,omitempty"`
+	CharRole string            `json:"char_role,omitempty"`
+	TargetID string            `json:"target_id,omitempty"`
+	BotName  string            `json:"bot_name,omitempty"`
+	Emote    viewmodel.EmoteID `json:"emote,omitempty"`
 }
 
 type RoomActionType string
@@ -86,6 +87,7 @@ const (
 	RoomActionTutorialContinue RoomActionType = "tutorial_continue"
 	RoomActionTutorial         RoomActionType = "tutorial"
 	RoomActionReady            RoomActionType = "ready"
+	RoomActionEmote            RoomActionType = "emote"
 )
 
 // TutorialView contains only learner-visible instructions and cards already in their hand.

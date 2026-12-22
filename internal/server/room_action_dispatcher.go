@@ -32,7 +32,7 @@ func (r *Room) handleRoomAction(client *Client, payload json.RawMessage) {
 		r.engineMu.Unlock()
 		return
 	}
-	if r.tutorial != nil && roomAction.Action != RoomActionReady && roomAction.Action != RoomActionStart && roomAction.Action != RoomActionDissolveRoom {
+	if r.tutorial != nil && roomAction.Action != RoomActionReady && roomAction.Action != RoomActionStart && roomAction.Action != RoomActionDissolveRoom && roomAction.Action != RoomActionEmote {
 		r.sendRoomErrorToClient(client, "教学房已安排好双方角色")
 		return
 	}
@@ -69,6 +69,8 @@ func (r *Room) handleRoomAction(client *Client, payload json.RawMessage) {
 		if err != nil {
 			r.sendRoomErrorToClient(client, err.Error())
 		}
+	case RoomActionEmote:
+		r.handleEmoteRoomAction(client, roomAction.Emote)
 	case RoomActionReady, RoomActionStart: // Old clients' start button can only ready its own seat.
 		if err := r.readyForGame(client); err != nil {
 			r.sendRoomErrorToClient(client, err.Error())

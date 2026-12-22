@@ -28,10 +28,34 @@ type SkillView struct {
 	Tags             []string `json:"tags,omitempty"`              // 技能标签（Ultimate / TurnLimit / Force …）
 }
 
+// EmoteID 快捷表情的固定编号；图形与文案由前端决定。
+type EmoteID string
+
+const (
+	EmoteGreet  EmoteID = "greet"
+	EmotePraise EmoteID = "praise"
+	EmoteTaunt  EmoteID = "taunt"
+	EmoteThink  EmoteID = "think"
+	EmoteSorry  EmoteID = "sorry"
+	EmoteThanks EmoteID = "thanks"
+	EmoteHurry  EmoteID = "hurry"
+	EmoteCheer  EmoteID = "cheer"
+)
+
+// Valid 判断是否为服务端认可的表情。
+func (e EmoteID) Valid() bool {
+	switch e {
+	case EmoteGreet, EmotePraise, EmoteTaunt, EmoteThink, EmoteSorry, EmoteThanks, EmoteHurry, EmoteCheer:
+		return true
+	default:
+		return false
+	}
+}
+
 // RoomEvent represents room-related events.
 type RoomEvent struct {
 	TutorialLesson string          `json:"tutorial_lesson,omitempty"`
-	Action         string          `json:"action"` // "joined", "left", "started", "player_list", "error", "assigned"
+	Action         string          `json:"action"` // "joined", "left", "started", "player_list", "error", "assigned", "dissolved", "emote"
 	RoomCode       string          `json:"room_code"`
 	PlayerID       string          `json:"player_id,omitempty"`
 	PlayerName     string          `json:"player_name,omitempty"`
@@ -41,6 +65,7 @@ type RoomEvent struct {
 	Camp           string          `json:"camp,omitempty"`
 	CharRole       string          `json:"char_role,omitempty"`
 	ReconnectToken string          `json:"reconnect_token,omitempty"` // 断线重连令牌（仅发送给本人）
+	Emote          EmoteID         `json:"emote,omitempty"`           // 仅 emote 事件：player_id 发出的表情，不留存、不回放
 }
 
 // PlayerInfo represents basic player information for room events.

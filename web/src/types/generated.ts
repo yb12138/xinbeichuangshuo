@@ -4,11 +4,14 @@
 export const WS_COMMANDS = ["ReadBattleTurn", "BattleTurn", "ActionResult", "SyncState", "RequireAction", "NotifyTimeline", "SubmitAction", "RoomAction", "RoomEvent", "ChatMessage", "ProtocolError"] as const
 export type WSCommand = typeof WS_COMMANDS[number]
 
-export const ROOM_ACTION_TYPES = ["dissolve_room", "add_bot", "remove_bot", "takeover_player", "change_camp", "change_role", "start", "quick_start", "tutorial_continue", "tutorial", "ready"] as const
+export const ROOM_ACTION_TYPES = ["dissolve_room", "add_bot", "remove_bot", "takeover_player", "change_camp", "change_role", "start", "quick_start", "tutorial_continue", "tutorial", "ready", "emote"] as const
 export type RoomActionType = typeof ROOM_ACTION_TYPES[number]
 
 export const PLAYER_ACTION_TYPES = ["Start", "Quit", "Pass", "Help", "Attack", "Magic", "Buy", "Synthesize", "Extract", "Skill", "CannotAct", "Confirm", "Cancel", "Select", "Respond", "Cheat"] as const
 export type PlayerActionType = typeof PLAYER_ACTION_TYPES[number]
+
+export const EMOTE_IDS = ["greet", "praise", "taunt", "think", "sorry", "thanks", "hurry", "cheer"] as const
+export type EmoteID = typeof EMOTE_IDS[number]
 
 export type Element = 'Water' | 'Fire' | 'Earth' | 'Wind' | 'Thunder' | 'Light' | 'Dark'
 export type CardType = 'Attack' | 'Magic'
@@ -451,6 +454,7 @@ export interface RoomActionRequest {
   char_role?: string
   target_id?: string
   bot_name?: string
+  emote?: EmoteID
 }
 
 export interface RoomEvent {
@@ -465,6 +469,7 @@ export interface RoomEvent {
   camp?: string
   char_role?: string
   reconnect_token?: string
+  emote?: EmoteID
 }
 
 export interface SettlementResult {
